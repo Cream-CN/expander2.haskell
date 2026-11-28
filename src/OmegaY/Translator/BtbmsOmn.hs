@@ -401,12 +401,14 @@ toParents layers = go [] 0
            in walkFp parents j b k v p0 >>= \p ->
                 buildFp parents j pBlks b vb tb (k + 1) (fp ++ [p])
 
-    walkFp parents j b k v mp = case mp of
-      Nothing -> Left ErrParse
-      Just p
-        | p < 0 -> Left ErrParse
-        | val (layers !! p) b k >= v -> walkFp parents j b k v (advanceFp parents b k p)
-        | otherwise -> Right p
+    walkFp parents j b k v mp = walk 256 mp
+      where
+        walk _ Nothing = Left ErrParse
+        walk n (Just p)
+          | p < 0 = Left ErrParse
+          | n <= 0 = Left ErrRange
+          | val (layers !! p) b k >= v = walk (n - 1) (advanceFp parents b k p)
+          | otherwise = Right p
 
     advanceFp parents b k p
       | k == 0 =
@@ -433,24 +435,26 @@ toParents layers = go [] 0
                     Nothing -> Nothing
            in walkWp parents j b k tb p0 >>= \p -> Right (Just p)
 
-    walkWp parents j b k tb mp = case mp of
-      Nothing -> Left ErrParse
-      Just p
-        | p < 0 -> Left ErrParse
-        | otherwise ->
-            let pt = tail_ (layers !! p) b
-                pvb = case at (layers !! p) b of
-                  Just (v, _) -> v
-                  Nothing -> []
-                higher =
-                  any
-                    (\r -> case at pvb r of
-                      Just v -> v >= tb
-                      Nothing -> False)
-                    [k .. length pvb - 1]
-             in if pt < tb && not higher
-                  then Right p
-                  else walkWp parents j b k tb (advanceFp parents b k p)
+    walkWp parents j b k tb mp = walk 256 mp
+      where
+        walk _ Nothing = Left ErrParse
+        walk n (Just p)
+          | p < 0 = Left ErrParse
+          | n <= 0 = Left ErrRange
+          | otherwise =
+              let pt = tail_ (layers !! p) b
+                  pvb = case at (layers !! p) b of
+                    Just (v, _) -> v
+                    Nothing -> []
+                  higher =
+                    any
+                      (\r -> case at pvb r of
+                        Just v -> v >= tb
+                        Nothing -> False)
+                      [k .. length pvb - 1]
+               in if pt < tb && not higher
+                    then Right p
+                    else walk (n - 1) (advanceFp parents b k p)
 
 ancMasks0 :: Parents -> Int -> Int -> Int -> [Integer]
 ancMasks0 parents start stop k = go (start + 1) []
@@ -474,17 +478,16 @@ ancMasks0 parents start stop k = go (start + 1) []
            in go (j + 1) (masks ++ [bits1])
 
 rowKAncIs0 :: Parents -> Int -> Int -> Int -> Bool
-rowKAncIs0 parents idx k target = walk (Just idx)
+rowKAncIs0 parents idx k target = walk 256 (Just idx)
   where
-    walk mp = case mp of
-      Nothing -> False
-      Just p ->
-        if p <= target
-          then p == target
-          else
-            let (fp0, wp0) = parenAt parents p 0
-                np = if k < length fp0 then Just (fp0 !! k) else wp0
-             in walk np
+    walk _ Nothing = False
+    walk n (Just p)
+      | n <= 0 = False
+      | p <= target = p == target
+      | otherwise =
+          let (fp0, wp0) = parenAt parents p 0
+              np = if k < length fp0 then Just (fp0 !! k) else wp0
+           in walk (n - 1) np
 
 -- ---------------------------------------------------------------------------
 -- 块级展开与逆（_try_collapse_repl / _uncollapse_cols / _expand_fin_block /

@@ -59,7 +59,7 @@ main = do
             )
             translators
       | Just ident <- optTranslate o -> do
-          text <- readInput o
+          text <- fmap stripEol (readInput o)
           case byTranslatorId ident of
             Nothing -> putStrLn "ERR_NO_TRANSLATOR" >> exitFailure
             Just t -> putStrLn (runTranslator t text)
@@ -81,6 +81,14 @@ readInput :: Opts -> IO String
 readInput o = case optFile o of
   Just path -> readFile path
   Nothing -> getContents
+
+-- | 只给 @--translate@ 用：去掉结尾的 CR/LF。参考实现（Python / C++）都把
+--   行尾当非法字符，而从文件/管道读进来的输入必然带行尾，不剥掉会一律
+--   "无法解析输入"。只剥行尾，不动中间与行内空白。
+stripEol :: String -> String
+stripEol = reverse . dropWhile isEol . reverse
+  where
+    isEol c = c == '\n' || c == '\r'
 
 -- | 只认 --flag value、--list、--help；任何不认识的参数都直接报错，不做猜测。
 collect :: Opts -> [String] -> Either String Opts
