@@ -1,13 +1,18 @@
 -- | 唯一入口：简陋 CLI，全部参数具名，表达式从 --file 指定，缺省读 stdin。
 --
 --   expander2-hs --list
+--   expander2-hs --translators
 --   expander2-hs --id <id> [--term N] [--param N] [--file <path>]
+--   expander2-hs --translate <translator-id> [--file <path>]
 --
 -- 每个记号只有一种展开（对齐 C++ dev：FS / FS_alter 已移除，不做通用截断）。
+-- 互译器是对齐 C++ @kTranslatorTable@ 的另一类功能：不展开，只在两种记号
+-- 写法之间转换，保持序数意义；错误文本与结果共用同一条字符串通道。
 module Main (main) where
 
 import OmegaY.Notation.Types (Notation (..), expandNotation)
 import OmegaY.Registry (allNotations, byId)
+import OmegaY.Translator (Translator (..), byTranslatorId, runTranslator, translators)
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
 import System.IO (hPutStrLn, stderr)
@@ -15,7 +20,9 @@ import System.IO (hPutStrLn, stderr)
 data Opts = Opts
   { optHelp :: Bool
   , optList :: Bool
+  , optTranslators :: Bool
   , optId :: Maybe String
+  , optTranslate :: Maybe String
   , optTerm :: Int
   , optParam :: Int
   , optFile :: Maybe FilePath
@@ -26,7 +33,9 @@ opts0 =
   Opts
     { optHelp = False
     , optList = False
+    , optTranslators = False
     , optId = Nothing
+    , optTranslate = Nothing
     , optTerm = 0
     , optParam = 0
     , optFile = Nothing
@@ -40,13 +49,25 @@ main = do
     Right o
       | optHelp o -> usage
       | optList o -> mapM_ (\n -> putStrLn (nId n ++ "\t" ++ nName n)) allNotations
+      | optTranslators o ->
+          mapM_
+            ( \t ->
+                putStrLn
+                  ( trId t ++ "\t" ++ trDisplayName t ++ "\t"
+                      ++ trSource t ++ " → " ++ trTarget t
+                  )
+            )
+            translators
+      | Just ident <- optTranslate o -> do
+          text <- readInput o
+          case byTranslatorId ident of
+            Nothing -> putStrLn "ERR_NO_TRANSLATOR" >> exitFailure
+            Just t -> putStrLn (runTranslator t text)
       | otherwise ->
           case optId o of
-            Nothing -> hPutStrLn stderr "缺少 --id" >> usage >> exitFailure
+            Nothing -> hPutStrLn stderr "缺少 --id 或 --translate" >> usage >> exitFailure
             Just ident -> do
-              text <- case optFile o of
-                Just path -> readFile path
-                Nothing -> getContents
+              text <- readInput o
               case byId ident of
                 Nothing -> putStrLn "ERR_NO_NOTATION" >> exitFailure
                 Just n ->
@@ -54,12 +75,21 @@ main = do
                     Left err -> putStrLn ("ERR:" ++ err)
                     Right out -> putStrLn out
 
+-- | 输入统一走 --file，缺省读 stdin。互译器需要逐字节保真（含行尾），
+--   所以这里不做任何 trim。
+readInput :: Opts -> IO String
+readInput o = case optFile o of
+  Just path -> readFile path
+  Nothing -> getContents
+
 -- | 只认 --flag value、--list、--help；任何不认识的参数都直接报错，不做猜测。
 collect :: Opts -> [String] -> Either String Opts
 collect o [] = Right o
 collect o ("--help" : xs) = collect o {optHelp = True} xs
 collect o ("--list" : xs) = collect o {optList = True} xs
+collect o ("--translators" : xs) = collect o {optTranslators = True} xs
 collect o ("--id" : v : xs) = collect o {optId = Just v} xs
+collect o ("--translate" : v : xs) = collect o {optTranslate = Just v} xs
 collect o ("--term" : v : xs) = do
   n <- intArg "--term" v
   collect o {optTerm = n} xs
@@ -81,6 +111,8 @@ usage =
   mapM_
     (hPutStrLn stderr)
     [ "usage: expander2-hs --id <id> [--term N] [--param N] [--file <path>]"
-    , "       expander2-hs --list"
+    , "       expander2-hs --translate <translator-id> [--file <path>]"
+    , "       expander2-hs --list   列出全部记号"
+    , "       expander2-hs --translators   列出全部互译器"
     , "未给 --file 时表达式从 stdin 读。"
     ]
