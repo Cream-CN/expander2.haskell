@@ -45,7 +45,10 @@ def run(bin_path, tid, src):
         stderr=subprocess.PIPE,
     )
     out = p.stdout.decode("utf-8")
-    if out.endswith("\n"):
+    # Windows 上 GHC 的 stdout 是文本模式，行尾是 CRLF；先剥 CRLF 再剥 LF。
+    if out.endswith("\r\n"):
+        out = out[:-2]
+    elif out.endswith("\n"):
         out = out[:-1]
     return p.returncode, out, p.stderr.decode("utf-8")
 
