@@ -14,6 +14,7 @@ import Data.Maybe (fromMaybe)
 import Data.STRef (STRef, newSTRef, readSTRef, writeSTRef)
 import OmegaY.EntryGraph hiding (verticalIncrease)
 import OmegaY.Notation.Types (Notation, seqNotation)
+import OmegaY.Safe (headDef)
 
 -- C++ INT_MAX（32 位）；phantom 节点的值。
 kInfinity :: Int
@@ -388,7 +389,7 @@ omegaYLimit kind g m0 seq fsTerm = do
       if null childCol
         then pure seq
         else do
-          let childTop = head childCol
+          let childTop = headDef (-1) childCol
           cE <- node g childTop
           let br = downL cE
           if br < 0

@@ -19,6 +19,7 @@ module OmegaY.Mrss
   ) where
 
 import Data.Char (isDigit, isSpace)
+import OmegaY.Safe (headDef)
 
 data Expr = Atom Int | Node [Expr]
   deriving (Eq, Show)
@@ -169,7 +170,7 @@ replaceLast seq bad diff term =
       result1 = result0 ++ copies
    in if not (null bad) && not (null result1)
         then
-          let rootVal = lastValue (head bad)
+          let rootVal = lastValue (headDef (Atom 0) bad)
               loop r extra
                 | lastValue (last r) <= rootVal && extra < term =
                     loop (r ++ [addValue e (diff * (term + extra + 1)) | e <- bad]) (extra + 1)

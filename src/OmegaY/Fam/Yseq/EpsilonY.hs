@@ -8,6 +8,7 @@ import Control.Monad (when)
 import Control.Monad.ST (ST, runST)
 import Data.STRef (STRef, newSTRef, readSTRef, writeSTRef)
 import OmegaY.Notation.Types (Notation, seqNotation)
+import OmegaY.Safe (atDef, headDef, headMaybe)
 
 -- Entry 与 arena（对齐 epsilon_y_detail::Entry / Arena）
 
@@ -111,7 +112,7 @@ rowDifference r1 r2 = go 0 0
   -- k 从 i-1 向下到 0；条件 r1[k] < row[0]（row[0] 随前插变化）
   prepend (-1) row = row
   prepend k row =
-    if k >= 0 && k < length r1 && r1 !! k < head row
+    if k >= 0 && k < length r1 && r1 !! k < headDef 0 row
       then prepend (k - 1) (r1 !! k : row)
       else prepend (k - 1) row
 
@@ -134,8 +135,8 @@ merge :: [[Int]] -> [Int]
 merge d
   | null d = []
   | otherwise =
-      let base = rowGenerator (length (head d))
-          ret1 = (head base - 1) : drop 1 base
+      let base = rowGenerator (length (headDef [] d))
+          ret1 = (headDef 0 base - 1) : drop 1 base
           upRet = foldl (\r i ->
                      let sz = length (d !! i)
                          pos = length r - sz
@@ -144,7 +145,7 @@ merge d
                    ret1 [0 .. length d - 2]
           pos = length upRet - length (last d)
           l = upRet !! pos
-          upRet2 = take pos upRet ++ [l + head (last d)] ++ drop (pos + 1) upRet
+          upRet2 = take pos upRet ++ [l + headDef 0 (last d)] ++ drop (pos + 1) upRet
        in 0 : upRet2
 
 proc :: [Int] -> [Int]
@@ -152,9 +153,9 @@ proc d =
   if length d > 2 && d !! 0 == 0 && d !! 1 > 0
     then let div = divide d
           in if length div > 1
-               then [length (head div) - 1]
-               else if length div == 1 && length (head div) > 2
-                 then [length (head div) - 2]
+               then [length (headDef [] div) - 1]
+               else if length div == 1 && length (headDef [] div) > 2
+                 then [length (headDef [] div) - 2]
                  else d
     else d
 
@@ -262,7 +263,7 @@ drawMountainImpl s d = do
           then makeRoot
           else do
             mNow <- readSTRef mRef
-            pure (head (mNow !! pc))
+            maybe makeRoot pure (headMaybe (atDef [] mNow pc))
     eVal <- gV e
     eCol <- gC e
     first <- newEnt eVal [1] eCol 0 0 0 (Just parent) Nothing Nothing Nothing
@@ -271,7 +272,8 @@ drawMountainImpl s d = do
   drawCol mRef i = do
     mNow <- readSTRef mRef
     let col = mNow !! i
-    loop mRef i (head col)
+    it0 <- maybe makeRoot pure (headMaybe col)
+    loop mRef i it0
   loop mRef i it = do
     v <- gV it
     if v <= 1
@@ -353,7 +355,9 @@ getOdsImpl m = do
                 oNow <- readSTRef oRef
                 pure (oNow !! pc)
               else makeRoot
-    col0 <- head <$> pure col
+    col0 <- case col of
+      (x : _) -> pure x
+      [] -> makeRoot
     c0 <- gC col0
     e <- newEnt lv [1] c0 0 0 0 (Just parent) Nothing Nothing Nothing
     oNow <- readSTRef oRef
@@ -491,7 +495,7 @@ copyElementImpl m b t it op i d f = do
   cOk <- if c < 0 || c >= length m
            then if tCol >= 0 && tCol < length m then pure tCol else pure 0
            else pure c
-  let r0 = head (m !! cOk)
+  r0 <- maybe makeRoot pure (headMaybe (atDef [] m cOk))
   rFinal <- case refIt of
     Nothing -> pure r0
     Just rI -> do
@@ -591,7 +595,7 @@ copyElementImpl m b t it op i d f = do
 copyCloumn :: [[EEnt s]] -> Maybe (EEnt s) -> EEnt s -> Int -> Int
            -> [Int] -> [Int] -> Bool -> ST s [[EEnt s]]
 copyCloumn m b t c i ex d f = do
-  let it0 = head (m !! c)
+  it0 <- maybe makeRoot pure (headMaybe (atDef [] m c))
   let m' = m ++ [[]]
   newColRef <- newSTRef []
   let loop it = do
@@ -727,7 +731,7 @@ expandImpl s n d f = do
                             loopN (i + 1) mNow'
                           else loopN (i + 1) mNow
           mFinal <- loopN 0 m2
-          mapM (\col -> if null col then pure 0 else gV (head col)) mFinal
+          mapM (\col -> maybe (pure 0) gV (headMaybe col)) mFinal
 
 expandEpsilonY :: [Int] -> Int -> [Int]
 expandEpsilonY seq term

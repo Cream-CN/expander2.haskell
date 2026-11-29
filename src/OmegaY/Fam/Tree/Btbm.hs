@@ -6,6 +6,7 @@ module OmegaY.Fam.Tree.Btbm
   ) where
 
 import Data.Char (isDigit)
+import OmegaY.Safe (headDef)
 
 -- 数据
 
@@ -293,7 +294,7 @@ standardCase e tLayer index =
                       ascendReplace prefixExpr r ((j - 1) * (t - r)) Nothing
                         (Expr [])
                     newCol =
-                      head (eCols newCol0)
+                      headDef [] (eCols newCol0)
                       ++ [ Entry (enValue (colRoot !! k))
                            (ascendReplace (enHeight (colRoot !! k)) r
                               (j * (t - r)) Nothing (Expr []))
@@ -308,7 +309,7 @@ standardCase e tLayer index =
                       ascendReplace prefixExpr r ((j - 1) * (t - r)) Nothing
                         (Expr [])
                     newCol =
-                      head (eCols newCol0)
+                      headDef [] (eCols newCol0)
                       ++ [ Entry (enValue (colRoot !! k))
                            (ascendReplace (enHeight (colRoot !! k)) r
                               (j * (t - r))

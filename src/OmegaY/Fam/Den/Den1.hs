@@ -7,6 +7,7 @@ module OmegaY.Fam.Den.Den1
 import Data.List (sortOn)
 import Data.Ord (Down (..))
 import OmegaY.Fam.Den.Share
+import OmegaY.Safe (headDef, tailDef)
 
 -- 类型与显示
 
@@ -17,7 +18,7 @@ data Den1Expr = Den1Expr
 -- | TS: toShort —— 主行 slice(1, -step) 再补最后一个值。
 toShortRow :: [Int] -> [Int]
 toShortRow row =
-  appendSliceExceptTail row 1 (if null row then 0 else head row)
+  appendSliceExceptTail row 1 (headDef 0 row)
     ++ (if null row then [] else [last row])
 
 toString :: Den1Expr -> String
@@ -25,13 +26,13 @@ toString e
   | otherwise =
       concatMap rowStr (drop 1 (d1Rows e))
         ++ ";"
-        ++ parentStr (if null (d1Rows e) then [] else head (d1Rows e))
+        ++ parentStr (headDef [] (d1Rows e))
  where
   rowStr row =
     "("
       ++ joinComma (drop 1 row)
       ++ ")"
-      ++ show (head row)
+      ++ show (headDef 0 row)
   parentStr ps = joinComma ps
   joinComma [] = ""
   joinComma [x] = show x
@@ -100,7 +101,7 @@ cut raw
   | null (d1Rows raw) = Den1Expr []
   | otherwise =
       let rows = init (d1Rows raw)
-          parents = if null rows then [] else initRow (head rows)
+          parents = initRow (headDef [] rows)
           initRow p = if null p then [] else init p
           rows' = if null rows then [] else [parents] ++ drop 1 rows
        in Den1Expr rows'
@@ -130,8 +131,8 @@ computeParent rOld rowIdx start end oldHeight tmin =
 applyRow :: [Int] -> [Int] -> [Int]
 applyRow s t =
   let tvals = drop 1 t
-      step = head t
-   in (if null s then 0 else head s)
+      step = headDef 0 t
+   in headDef 0 s
         : [apValue (s !! k) tvals step | k <- [1 .. length s - 1]]
 
 copy :: Den1Expr -> Int -> Den1Expr
@@ -140,20 +141,20 @@ copy raw flag
   | otherwise =
       let active = last (d1Rows raw)
           expr = cut raw
-          begin = active !! (1 + head active)
+          begin = active !! (1 + headDef 0 active)
           end = if flag >= 0 then begin + flag else length (d1Rows raw) + 1
           oldHeight = length (d1Rows raw) - 1
           copied =
             [ applyRow ((d1Rows raw) !! i) active | i <- [begin .. end - 1] ]
           parentsNew =
-            [ computeParent (head (d1Rows raw)) rowIdx begin (end - 1) oldHeight (last active)
+            [ computeParent (headDef [] (d1Rows raw)) rowIdx begin (end - 1) oldHeight (last active)
             | rowIdx <- [begin .. end - 1]
             ]
           rows' = d1Rows expr ++ copied
        in Den1Expr (applyParents rows' parentsNew)
  where
   applyParents rows parents =
-    if null rows then parents : [] else [head rows ++ parents] ++ drop 1 rows
+    if null rows then parents : [] else [headDef [] rows ++ parents] ++ drop 1 rows
 
 extend :: Den1Expr -> Den1Expr
 extend raw
@@ -161,30 +162,31 @@ extend raw
   | otherwise =
       let active = last (d1Rows raw)
           expr = cut raw
-          begin = active !! (1 + head active)
+          begin = active !! (1 + headDef 0 active)
           oldHeight = length (d1Rows raw) - 1
           copied =
             [ applyRow ((d1Rows raw) !! i) active | i <- [begin .. length (d1Rows raw) - 1] ]
           parentsNew =
-            [ computeParent (head (d1Rows raw)) rowIdx begin oldHeight oldHeight (last active)
+            [ computeParent (headDef [] (d1Rows raw)) rowIdx begin oldHeight oldHeight (last active)
             | rowIdx <- [begin .. length (d1Rows raw) - 1]
             ]
           rows' = d1Rows expr ++ copied
        in Den1Expr (applyParents rows' parentsNew)
  where
   applyParents rows parents =
-    if null rows then parents : [] else [head rows ++ parents] ++ drop 1 rows
+    if null rows then parents : [] else [headDef [] rows ++ parents] ++ drop 1 rows
 
 comp :: Den1Expr -> Int -> [Int] -> Den1Expr
 comp raw i t =
   let rows0 = take i (d1Rows raw)
       u = length t
       ri = (d1Rows raw) !! i
-      shortRow = length ri < head ri * 2 + 1
-      li = if shortRow then head ri else head ri + 1
+      step = headDef 0 ri
+      shortRow = length ri < step * 2 + 1
+      li = if shortRow then step else step + 1
       ci =
         if shortRow
-          then appendSliceExceptTail ri 1 (head ri) ++ appendSliceFrom ri (1 + head ri)
+          then appendSliceExceptTail ri 1 step ++ appendSliceFrom ri (1 + step)
           else appendSliceFrom ri 1
       -- 第一批：对 r=0..u-1 构造新行，落到 rows0 的 i+r 位置
       batch1 =
@@ -208,21 +210,21 @@ comp raw i t =
                 (k : _) -> k
                 [] -> (-1)
             flag =
-              isAncestor (head (d1Rows raw)) i ii
-                && (findIdx == (-1) || findIdx <= head rawRow)
+              isAncestor (headDef [] (d1Rows raw)) i ii
+                && (findIdx == (-1) || findIdx <= headDef 0 rawRow)
             vals' =
               if flag
                 then vals ++ t ++ [i + 1 + uu | uu <- [0 .. u - 1]]
                 else vals
             valsSorted = sortDesc vals'
          in ( ii + u
-            , (head rawRow + (if flag then u else 0)) : valsSorted
+            , (headDef 0 rawRow + (if flag then u else 0)) : valsSorted
             )
       batch2 = map buildLater laterRows
       -- 合成主体行：先 rows0，再把 batch1/batch2 按位置写入/追加
       placed = foldl applyBatch rows0 (batch1 ++ batch2)
       -- 父标号列表
-      parentsOld = head (d1Rows raw)
+      parentsOld = headDef [] (d1Rows raw)
       parents0 = take (min i (length parentsOld)) parentsOld
       parents1 = parents0 ++ [i + r | r <- [0 .. u - 1]]
       parentsFinal =
@@ -253,20 +255,20 @@ comp raw i t =
 fullcomp :: Den1Expr -> Int -> Den1Expr
 fullcomp expr i =
   let row = (d1Rows expr) !! i
-      t0 = [row `atV` head row]
+      t0 = [row `atV` headDef 0 row]
       t1 = build t0
-      t2 = if null t1 then [] else tail t1
+      t2 = tailDef [] t1
       t3 = if null t2 then [] else init t2
    in if null t3 then expr else comp expr i t3
  where
   build t =
-    let rowIdx = head t
+    let rowIdx = headDef 0 t
         v = if rowIdx >= 0 && rowIdx < length (d1Rows expr)
               then ((d1Rows expr) !! rowIdx) `atV` 2
               else 0
         t' = v : t
         row = (d1Rows expr) !! i
-        th = row `atV` (head row + 1)
+        th = row `atV` (headDef 0 row + 1)
      in if t' !! 0 > th then build t' else t'
 
 expand :: Den1Expr -> Int -> Bool -> Den1Expr
@@ -274,7 +276,7 @@ expand raw fsTerm longer
   | null (d1Rows raw) = raw
   | otherwise =
       let active = last (d1Rows raw)
-          idx = 1 + head active
+          idx = 1 + headDef 0 active
        in if null active || idx >= length active || active !! idx == 0
             then cut raw
             else
@@ -296,7 +298,7 @@ expand raw fsTerm longer
                     foldl
                       ( \e i ->
                           let row = (d1Rows e) !! i
-                           in if length row <= head row * 2 + 1
+                           in if length row <= headDef 0 row * 2 + 1
                                 then fullcomp e i
                                 else e
                       )

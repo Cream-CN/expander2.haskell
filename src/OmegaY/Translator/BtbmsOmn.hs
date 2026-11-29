@@ -41,6 +41,7 @@ import Data.Bits ((.&.), (.|.), shiftL, shiftR)
 import Data.List (dropWhileEnd, intercalate, sortOn)
 import Data.Maybe (fromMaybe, listToMaybe)
 import OmegaY.Translator.Types (kParseError, kRangeError)
+import OmegaY.Safe (headDef, tailDef, headMaybe)
 
 -- ---------------------------------------------------------------------------
 -- 内部错误通道：ErrParse 对应 Python ValueError / 解析失败；ErrRange 对应 OutOfRange。
@@ -169,7 +170,7 @@ forest left pos0 s = go pos0 []
                     in if any (\e -> beParent e < 0) ents'
                       then Left ErrParse
                       else
-                        if left /= 0 && (null ents' || beParent (head ents') < fromIntegral (left - 1))
+                        if left /= 0 && (maybe True (\e -> beParent e < fromIntegral (left - 1)) (headMaybe ents'))
                           then Left ErrParse
                           else go p3 (ents' : cols)
 
@@ -1794,7 +1795,7 @@ shiftMn x d = map (map (\(p, s) -> (p + d, s))) x
 splitBt :: BtExpr -> Either Err [BtExpr]
 splitBt x =
   let starts = [j | (j, c) <- zip [0 ..] x, null c]
-  in if null starts || head starts /= 0
+  in if null starts || headDef 0 starts /= 0
        then Left ErrParse
        else
          let cuts = drop 1 starts ++ [length x]
@@ -1803,7 +1804,7 @@ splitBt x =
 splitMn :: MnExpr -> Either Err [MnExpr]
 splitMn x =
   let starts = [j | (j, c) <- zip [0 ..] x, null c]
-  in if null starts || head starts /= 0
+  in if null starts || headDef 0 starts /= 0
        then Left ErrParse
        else
          let cuts = drop 1 starts ++ [length x]
@@ -1962,12 +1963,12 @@ omegaYToOmnCore seq = go [] [] 0 seq
     go mountain mnCols i rest
       | null rest = Right (reverse mnCols)
       | otherwise =
-          let val = head rest
+          let val = headDef 0 rest
            in if val < 1
                 then Left ErrParse
                 else do
                   (nodes, mnCol, mountain') <- buildCol mountain i val
-                  go (mountain ++ [nodes]) (mnCol : mnCols) (i + 1) (tail rest)
+                  go (mountain ++ [nodes]) (mnCol : mnCols) (i + 1) (tailDef [] rest)
 
     buildCol mountain i val =
       let phantom = YNode Nothing i [] Nothing Nothing Nothing
@@ -2063,10 +2064,10 @@ omnToOmegaYCore mn = go [] [] 0 mn
     go mountain seq i rest
       | null rest = Right (reverse seq)
       | otherwise = do
-          (nodes, mountain') <- buildCol mountain i (head rest)
+          (nodes, mountain') <- buildCol mountain i (headDef [] rest)
           let bottom = lookupNode nodes 1
               seq' = maybe id (:) (rnVal bottom) seq
-          go (mountain ++ [nodes]) seq' (i + 1) (tail rest)
+          go (mountain ++ [nodes]) seq' (i + 1) (tailDef [] rest)
 
     buildCol mountain i colEntries = do
       let phantom = RNode Nothing i [] Nothing Nothing
@@ -2077,7 +2078,9 @@ omnToOmegaYCore mn = go [] [] 0 mn
       let ordered = sortByKey nodes1
           setLast = map (\(k, n) -> if k == fst (last ordered) then (k, n {rnVal = Just 1}) else (k, n)) ordered
       ordered' <- backward mountain setLast
-      let stored = reverse (drop 1 ordered') ++ [head ordered']
+      let stored = case ordered' of
+            (x : xs) -> reverse xs ++ [x]
+            [] -> []
       Right (stored, mountain)
 
     entry mountain i (nodes, curY) (px, sep) = do

@@ -18,6 +18,7 @@ module OmegaY.Fam.Aw2mn.Aw2mnShare
   ) where
 
 import Data.List (foldl')
+import OmegaY.Safe (headDef)
 
 -- 数据类型
 
@@ -78,7 +79,7 @@ mountainIsLimit :: Expr -> Bool
 mountainIsLimit m = not (null m) && not (null (last m))
 
 mountainIsOne :: Expr -> Bool
-mountainIsOne m = length m == 1 && null (head m)
+mountainIsOne m = length m == 1 && null (headDef [] m)
 
 -- 显示
 

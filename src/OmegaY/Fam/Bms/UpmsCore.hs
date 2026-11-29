@@ -6,6 +6,7 @@ module OmegaY.Fam.Bms.UpmsCore
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import OmegaY.Matrix
+import OmegaY.Safe (headDef)
 
 -- Cols 基础
 
@@ -17,7 +18,7 @@ colCount = length
 rowCount :: Cols -> Int
 rowCount c
   | null c = 0
-  | otherwise = length (head c)
+  | otherwise = length (headDef [] c)
 
 -- Ancestor cache: (col, a) -> set of ancestor columns
 

@@ -6,6 +6,7 @@ module OmegaY.Fam.M1ynss.Btl
 import Control.Exception (try, SomeException, evaluate)
 import System.IO.Unsafe (unsafePerformIO)
 import OmegaY.Fam.M1ynss.PP
+import OmegaY.Safe (headDef, headMaybe)
 
 data BNode = BNode
   { bCols :: [BColumn]
@@ -89,13 +90,13 @@ colCmp a b = goL 0
 removeBase :: BNode -> Int -> BNode
 removeBase e base =
   BNode
-    [ col { cLower = if null (cLower col) then [] else repIdx 0 (head (cLower col) - base) (cLower col)
+    [ col { cLower = if null (cLower col) then [] else repIdx 0 (headDef 0 (cLower col) - base) (cLower col)
           , cHigher = map (`removeBase` base) (cHigher col) }
     | col <- bCols e ]
 
 higherRemoveBase :: BColumn -> [BNode]
 higherRemoveBase c =
-  let base = head (cLower c) + 1
+  let base = headDef 0 (cLower c) + 1
    in map (`removeBase` base) (cHigher c)
 
 isOneLineColumn :: BColumn -> Int -> Bool
@@ -172,7 +173,7 @@ computeParents e n = goNode e [] [] []
                     then Star
                     else Lower
               | cMark (cs' !! pLast) < cMark col && pLast `elem` os =
-                  if length (cHigher col) == 1 && null (bCols (head (cHigher col)))
+                  if length (cHigher col) == 1 && maybe False (null . bCols) (headMaybe (cHigher col))
                     then MarkStar
                     else Mark
               | otherwise = Higher

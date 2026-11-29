@@ -3,6 +3,7 @@
 module OmegaY.Fam.Dbms.SOmega2 (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common
+import OmegaY.Safe (headDef)
 
 data HP = HP !Bool !Int deriving (Show) -- higher, num
 data HE = HE !Int !HP deriving (Show)
@@ -189,7 +190,7 @@ parseH t = do
     ('(' : r) -> Just (True, skipSp r)
     _ -> Just (False, s2)
   (items, s4) <-
-    if null s3 || head s3 == ')'
+    if null s3 || headDef '\0' s3 == ')'
       then Just ([], s3)
       else do
         (e, s3') <- parseItem s3

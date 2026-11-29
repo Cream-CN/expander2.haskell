@@ -5,6 +5,7 @@ module OmegaY.Fam.Mn.TOmegaMn
 
 import Data.List (intercalate)
 import OmegaY.Notation.Types (Notation, textAlterNotation)
+import OmegaY.Safe (headDef)
 
 errText :: String
 errText = "解析失败，请确认你没有使用全角括号，逗号，分号"
@@ -19,7 +20,7 @@ isLimit :: TExpr -> Bool
 isLimit m = not (null m) && not (null (last m))
 
 isOne :: TExpr -> Bool
-isOne m = length m == 1 && null (head m)
+isOne m = length m == 1 && null (headDef [] m)
 
 sepAllEmpty :: TExpr -> Bool
 sepAllEmpty = all null

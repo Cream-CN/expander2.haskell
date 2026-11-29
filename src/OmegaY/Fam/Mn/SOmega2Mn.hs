@@ -4,6 +4,7 @@ module OmegaY.Fam.Mn.SOmega2Mn
   ) where
 
 import OmegaY.Notation.Types (Notation, textAlterNotation)
+import OmegaY.Safe (headDef)
 
 errText :: String
 errText = "解析失败，请确认你没有使用全角括号，逗号，分号"
@@ -53,7 +54,7 @@ setAt i x xs = take i xs ++ [x] ++ drop (i + 1) xs
 -- ---------- 显示 ----------
 sepDisplay :: Sep -> String
 sepDisplay s =
-  replicate (if length s > 1 then s !! 1 else 0) ';' ++ replicate (if null s then 0 else head s) ','
+  replicate (if length s > 1 then s !! 1 else 0) ';' ++ replicate (headDef 0 s) ','
 
 entryDisplay :: SEntry -> String
 entryDisplay e = sepDisplay (seSep e) ++ show (seValue e)
@@ -66,7 +67,7 @@ mountainDisplay = concatMap columnDisplay
 
 -- ---------- 山结构辅助 ----------
 sepIsOne :: Sep -> Bool
-sepIsOne s = length s == 1 && head s == 1
+sepIsOne s = length s == 1 && headDef 0 s == 1
 
 sepDimension :: Sep -> Int
 sepDimension s = go 0
@@ -183,7 +184,7 @@ stretchDataTop m v =
                 else StretchData threshold stretchTo0 False
         else
           let threshold0 = topRightSep
-              threshold = if null threshold0 then [] else setAt 0 (head threshold0 - 1) threshold0
+              threshold = if null threshold0 then [] else setAt 0 (headDef 0 threshold0 - 1) threshold0
               stretchTo = threshold
               force =
                 if sepIsOne topRightSep then False
