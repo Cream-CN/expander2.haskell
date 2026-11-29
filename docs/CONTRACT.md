@@ -52,12 +52,25 @@ Haskell 输出与预言机输出在空白、全半角、换行数量上完全相
 
 ### 4.2 构建与运行
 
-4.2.1 工程入口为 `app/Main.hs`：
+4.2.1 工程入口为 `app/Main.hs`。发布版和调试版各有固定入口，参数真源都是 `ghc-flags.mk`：
 
 ```sh
-.\build.ps1                                 # Windows -> .build\expander2-hs.exe
+.\build-release.ps1 -Profile fast           # Windows（PowerShell）-> .build\expander2-hs.exe
+.\build-debug.ps1                           # Windows（PowerShell）-> .debug-build\expander2-hs-d.exe
+build-release.cmd -Profile fast             # Windows（cmd.exe）
+build-debug.cmd                             # Windows（cmd.exe）
+./build-release.sh -Profile fast            # sh/bash/dash/zsh、WSL、Git Bash、macOS、Linux
+./build-debug.sh                            # 同上，-O0 -g3
+./build-release.fish -Profile fast          # fish（转交 build.sh）
+./build-debug.fish                          # fish（转交 build.sh）
+make PROFILE=fast                           # GNU make，release
 printf '1,2,3' | ./.build/expander2-hs --id omega-y-sequence --term 2
 ```
+
+也可以走通用入口加 `-Mode release|debug`（`build.sh`、`build.cmd`、`build.ps1`、`build.fish` 都认）。
+发布版档位 `fast|strong|extreme(默认)|compat`；调试版固定 `-O0 -g3` 并强制关 LLVM，忽略档位。
+可选 `-Llvm auto|on|off`、`-Jobs N`、`-Ghc <path>`、`-Info`（只打印命令）、
+`-Clean`（只删本模式产物目录：release 删 `.build*`，debug 删 `.debug-build*`）。
 
 ```powershell
 ghc -O1 -isrc -iapp -outputdir .build -o .build\expander2-hs.exe app\Main.hs
