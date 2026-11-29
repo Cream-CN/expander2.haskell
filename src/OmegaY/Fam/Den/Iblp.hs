@@ -5,6 +5,7 @@ module OmegaY.Fam.Den.Iblp
   ) where
 
 import OmegaY.Fam.Den.Share
+import OmegaY.Safe (headDef, tailDef)
 
 -- 类型与显示
 
@@ -21,7 +22,7 @@ toString :: Den3Expr -> String
 toString e = concatMap rowStr (d3Rows e)
  where
   rowStr row =
-    "(" ++ joinComma (map entryStr (drop 1 row)) ++ ")" ++ show (deValue (head row))
+    "(" ++ joinComma (map entryStr (drop 1 row)) ++ ")" ++ show (deValue (headDef (DenEntry 0 False) row))
   joinComma [] = ""
   joinComma [x] = x
   joinComma (x : xs) = x ++ "," ++ joinComma xs
@@ -81,7 +82,7 @@ seqFrom expr i j =
         then Nothing
         else
           let val0 = deValue (row !! j)
-              step = deValue (head row)
+              step = deValue (headDef (DenEntry 0 False) row)
               threshold =
                 if j + step >= 0 && j + step < length row
                   then deValue (row !! (j + step))
@@ -94,7 +95,7 @@ seqFrom expr i j =
                       v = siRow (last rec)
                    in if v /= threshold
                         then Nothing
-                        else Just (init (tail rec))
+                        else Just (init (tailDef [] rec))
  where
   walk rec thr =
     let v = siRow (last rec)
@@ -104,7 +105,7 @@ seqFrom expr i j =
               then rec
               else
                 let r2 = (d3Rows expr) !! (v - 1)
-                    idx = 1 + deValue (head r2)
+                    idx = 1 + deValue (headDef (DenEntry 0 False) r2)
                     rec1 = init rec ++ [SeqItem (siRow (last rec)) idx]
                     v' =
                       if idx >= 0 && idx < length r2
@@ -117,15 +118,15 @@ applyRow :: Den3Row -> Den3Row -> Den3Row
 applyRow s t =
   let sVals = map deValue (drop 1 s)
       tVals = map deValue (drop 1 t)
-      step = deValue (head t)
-   in DenEntry (deValue (head s)) False
+      step = deValue (headDef (DenEntry 0 False) t)
+   in DenEntry (deValue (headDef (DenEntry 0 False) s)) False
         : [DenEntry (apValue x tVals step) False | x <- sVals]
 
 copy :: Den3Expr -> Int -> Den3Expr
 copy raw flag =
   let active = last (d3Rows raw)
       expr = cut raw
-      begin = deValue (active !! (1 + deValue (head active)))
+      begin = deValue (active !! (1 + deValue (headDef (DenEntry 0 False) active)))
       end = if flag >= 0 then begin + flag else length (d3Rows raw) + 1
       offset = length (d3Rows raw) - begin
       a1 = deValue (last active)
@@ -182,11 +183,11 @@ copy raw flag =
                                     of
                                       (e : _) -> e
                                       [] -> 0
-                                  kk = k - deValue (head active)
+                                  kk = k - deValue (headDef (DenEntry 0 False) active)
                                   activeMarked =
                                     kk >= 1 && kk < length active
                                       && deMarked (active !! kk)
-                                  tj = j + deValue (head target) - 1
+                                  tj = j + deValue (headDef (DenEntry 0 False) target) - 1
                                   lhs =
                                     tj < 0 || tj >= length target
                                       || deValue (target !! tj) <= a1
@@ -220,7 +221,7 @@ compTo raw r rec =
           entries
           [length row - 1, length row - 2 .. 1]
       q = length newEntries - length entries
-      nrow = DenEntry (deValue (head row) + q) False : newEntries
+      nrow = DenEntry (deValue (headDef (DenEntry 0 False) row) + q) False : newEntries
    in setRow r nrow raw
  where
   setRow idx nrow expr =
@@ -232,12 +233,13 @@ compFrom raw r t =
   let q = length t
       rr = (d3Rows raw) !! r
       firstVal = if length rr > 1 then deValue (rr !! 1) else 0
-      shortRow = length rr < deValue (head rr) * 2 + 1
-      lr = if shortRow then deValue (head rr) else deValue (head rr) + 1
+      step0 = deValue (headDef (DenEntry 0 False) rr)
+      shortRow = length rr < step0 * 2 + 1
+      lr = if shortRow then step0 else step0 + 1
       cr =
         if shortRow
-          then appendSliceExceptTail rr 1 (deValue (head rr))
-                 ++ appendSliceFrom rr (1 + deValue (head rr))
+          then appendSliceExceptTail rr 1 step0
+                 ++ appendSliceFrom rr (1 + step0)
           else appendSliceFrom rr 1
       makeRow step entries = DenEntry step False : sortEntriesDesc entries
       newRows =
@@ -249,7 +251,7 @@ compFrom raw r t =
         | qq <- [0 .. q - 1]
         ]
       origRow =
-        makeRow (deValue (head rr) + q)
+        makeRow (step0 + q)
           ( drop 1 rr
               ++ [DenEntry x False | x <- t]
               ++ [DenEntry (firstVal + 1 + uu) False | uu <- [0 .. q - 1]]
@@ -271,7 +273,7 @@ compFrom raw r t =
              | ii <- [r + 1 .. length (d3Rows raw) - 1]
              , let src = (d3Rows raw) !! ii
              , let nrow =
-                       head src
+                       headDef (DenEntry 0 False) src
                          : [ if deValue e > firstVal then e { deValue = deValue e + q } else e
                            | e <- drop 1 src
                            ]
@@ -289,7 +291,7 @@ expand raw fsTerm longer
   | null (d3Rows raw) = raw
   | otherwise =
       let active = last (d3Rows raw)
-          idx = 1 + deValue (head active)
+          idx = 1 + deValue (headDef (DenEntry 0 False) active)
        in if idx >= length active || deValue (active !! idx) == 0
             then cut raw
             else
@@ -315,10 +317,10 @@ expand raw fsTerm longer
                     | otherwise =
                         let e1 = compTo expr r rec
                             row = (d3Rows e1) !! r
-                         in if not (length row <= deValue (head row) * 2 + 1)
+                         in if not (length row <= deValue (headDef (DenEntry 0 False) row) * 2 + 1)
                               then loop (e1, rec) (r + 1)
                               else
-                                let step = deValue (head row)
+                                let step = deValue (headDef (DenEntry 0 False) row)
                                     pr =
                                       if 1 + step < length row
                                         then deValue (row !! (1 + step))
@@ -329,7 +331,7 @@ expand raw fsTerm longer
                                           else 0
                                       ]
                                     t1 = buildT e1 row t0 pr
-                                    t2 = if null t1 then [] else tail t1
+                                    t2 = tailDef [] t1
                                     t3 = if null t2 then [] else init t2
                                  in if null t3
                                       then loop (e1, rec) (r + 1)
@@ -349,13 +351,13 @@ expand raw fsTerm longer
                in final
  where
   buildT e row t pr =
-    let rowIdx = head t - 1
+    let rowIdx = headDef 0 t - 1
         v =
           if rowIdx >= 0 && rowIdx < length (d3Rows e) && length ((d3Rows e) !! rowIdx) > 2
             then deValue (((d3Rows e) !! rowIdx) !! 2)
             else 0
         t' = v : t
-     in if head t' > pr then buildT e row t' pr else t'
+     in if headDef 0 t' > pr then buildT e row t' pr else t'
   setAt idx v xs = [ if k == idx then v else x | (k, x) <- zip [0 ..] xs ]
 
 -- 极限

@@ -9,6 +9,7 @@ import Debug.Trace (trace)
 import Control.Monad.ST (ST, runST)
 import Data.STRef (STRef, newSTRef, readSTRef, writeSTRef)
 import OmegaY.Notation.Types (Notation, seqNotation)
+import OmegaY.Safe (atDef, headDef, headMaybe)
 
 -- Element
 
@@ -202,7 +203,8 @@ drawMountain s d = do
         if pc >= 0
           then do
             mNow <- readSTRef mRef
-            sP root (Just (head (mNow !! pc)))
+            hd <- maybe mkRoot pure (headMaybe (atDef [] mNow pc))
+            sP root (Just hd)
           else do
             fake <- mkRoot
             sP root (Just fake)
@@ -210,7 +212,8 @@ drawMountain s d = do
     writeSTRef mRef (mNow ++ [[root]])
   drawCol mRef i = do
     mNow <- readSTRef mRef
-    loop mRef i (head (mNow !! i))
+    it0 <- maybe mkRoot pure (headMaybe (atDef [] mNow i))
+    loop mRef i it0
   loop mRef i it = do
     v <- gV it
     if v <= 1
@@ -353,7 +356,8 @@ getTpElement m t no = do
             Nothing -> pure tp
             Just fE -> loop fE
           else pure tp
-  loop (head (m !! tCol))
+  it0 <- maybe mkRoot pure (headMaybe (atDef [] m tCol))
+  loop it0
 
 getBootIndex :: [Int] -> [Int] -> ST s Int
 getBootIndex s d = do
@@ -606,7 +610,7 @@ copyElementImpl m b t it op i d f = do
             let c = refCol + (tCol - bCol) * (i + 1)
             if c >= 0 && c < length m
               then do
-                let r0 = head (m !! c)
+                r0 <- maybe mkRoot pure (headMaybe (atDef [] m c))
                 rid <- maybe (pure 0) gId itRef
                 r <- chaseFoot r0 rid
                 off <- gOff it
@@ -634,13 +638,13 @@ copyElementImpl m b t it op i d f = do
                     tpRow <- gR tp
                     tCol <- gC t
                     bCol <- gC b
-                    if compareRow (head offs) (rowDifference brRow tpRow) Nothing <= 0
+                    if compareRow (headDef [] offs) (rowDifference brRow tpRow) Nothing <= 0
                       then do
                         let c = tCol + (tCol - bCol) * i
                         rid <- gId tp
                         if c >= 0 && c < length m
                           then do
-                            let r0 = head (m !! c)
+                            r0 <- maybe mkRoot pure (headMaybe (atDef [] m c))
                             r <- chaseFoot r0 rid
                             rRow <- gR r
                             pure (rRow ++ (offs !! i))
@@ -651,7 +655,7 @@ copyElementImpl m b t it op i d f = do
                         rid <- gId br
                         if c >= 0 && c < length m
                           then do
-                            let r0 = head (m !! c)
+                            r0 <- maybe mkRoot pure (headMaybe (atDef [] m c))
                             r <- chaseFoot r0 rid
                             rRow <- gR r
                             pure (rRow ++ (offs !! i))
@@ -705,7 +709,7 @@ copyElementImpl m b t it op i d f = do
 copyCloumnImpl :: [[GEnt s]] -> GEnt s -> GEnt s -> Int -> Int
                -> [Int] -> [Int] -> Bool -> ST s [[GEnt s]]
 copyCloumnImpl m b t c i ex d f = do
-  let it0 = head (m !! c)
+  it0 <- maybe mkRoot pure (headMaybe (atDef [] m c))
   let m' = m ++ [[]]
   newColRef <- newSTRef []
   itRef <- newSTRef it0
@@ -819,7 +823,7 @@ expandElements s n d f = do
                     mNow' <- loopJ (bCol + 1) mNow
                     loopN (i + 1) mNow'
           mFinal <- loopN 0 m2
-          mapM (\col -> if null col then pure 0 else gV (head col)) mFinal
+          mapM (\col -> maybe (pure 0) gV (headMaybe col)) mFinal
 
 expandImpl :: [Int] -> Int -> [Int] -> Bool -> ST s [Int]
 expandImpl seq n d f = do

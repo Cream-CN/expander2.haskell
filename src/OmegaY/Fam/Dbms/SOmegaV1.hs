@@ -3,6 +3,7 @@
 module OmegaY.Fam.Dbms.SOmegaV1 (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common
+import OmegaY.Safe (headDef, headMaybe)
 
 type Height = [Int]
 data E = E !Int !Height deriving (Show)
@@ -94,7 +95,7 @@ parseH t = do
   s1 <- expect '(' (skipSp t)
   let s2 = skipSp s1
   (displayed, s3) <-
-    if null s2 || head s2 == ')'
+    if null s2 || headDef '\0' s2 == ')'
       then Just ([], s2)
       else do
         (n, s2') <- parseNum s2
@@ -160,7 +161,7 @@ expand expr index shorter
     right = n - 1
     rc = expr !! right
     E r h = last rc
-    rh = head h
+    rh = headDef 0 h
     newH = computeNewH h (expr !! rh) r
     result0 = init expr
     newCol0 = init rc
@@ -177,7 +178,7 @@ expand expr index shorter
 exprValid :: Expr -> Bool
 exprValid expr =
   let n = length expr
-   in all (\col -> all (\(E v h) -> v >= 0 && v < n && not (null h) && head h >= 0 && head h < n) col) expr
+   in all (\col -> all (\(E v h) -> v >= 0 && v < n && maybe False (\x -> x >= 0 && x < n) (headMaybe h)) col) expr
 
 expandTextImpl :: String -> Int -> Bool -> String
 expandTextImpl text term longer =

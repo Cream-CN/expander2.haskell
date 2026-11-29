@@ -15,6 +15,7 @@ import Data.Maybe (fromMaybe)
 import Data.STRef (STRef, newSTRef, readSTRef, writeSTRef)
 import OmegaY.EntryGraph
 import OmegaY.Notation.Types
+import OmegaY.Safe (headDef)
 
 data MagmaKind = Medium | Strong
   deriving (Eq, Show)
@@ -289,7 +290,7 @@ magmaExpand kind seq term
       -- 定位 BR 与宽度、顶级切片
       n0 <- mLen m0
       childCol <- mRead m0 (n0 - 1)
-      let childTop = head childCol
+      let childTop = headDef (-1) childCol
       cE <- node g childTop
       brE <- node g (downL cE)
       let br = downL cE

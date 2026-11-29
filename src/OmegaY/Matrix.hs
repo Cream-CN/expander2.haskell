@@ -5,8 +5,6 @@ module OmegaY.Matrix
   , buildMatrix
   , fromColumns
   , toColumns
-  , matRows
-  , matCols
   , matAt
   , matSet
   , matResizeCols

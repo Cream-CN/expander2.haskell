@@ -4,6 +4,7 @@ module OmegaY.Fam.Mn.SAOmega2Mn
   ) where
 
 import OmegaY.Notation.Types (Notation, textAlterNotation)
+import OmegaY.Safe (headDef)
 
 errText :: String
 errText = "解析失败，请确认你没有使用全角括号，逗号，分号"
@@ -54,7 +55,7 @@ setAt i x xs = take i xs ++ [x] ++ drop (i + 1) xs
 -- ---------- 显示 ----------
 sepDisplay :: Sep -> String
 sepDisplay s =
-  replicate (if length s > 1 then s !! 1 else 0) ';' ++ replicate (if null s then 0 else head s) ','
+  replicate (if length s > 1 then s !! 1 else 0) ';' ++ replicate (headDef 0 s) ','
 
 entryDisplay :: AEntry -> String
 entryDisplay e = sepDisplay (aeSep e) ++ (if aeMark e then "*" else "") ++ show (aeValue e)
@@ -67,7 +68,7 @@ mountainDisplay = concatMap columnDisplay
 
 -- ---------- 山结构辅助 ----------
 sepIsOne :: Sep -> Bool
-sepIsOne s = length s == 1 && head s == 1
+sepIsOne s = length s == 1 && headDef 0 s == 1
 
 sepDimension :: Sep -> Int
 sepDimension s = go 0
@@ -172,7 +173,7 @@ stretchDataTop m v =
       top = length (m !! right) - 1
       (ri, rj) = parentP m v (right, top)
       topRightSep = aeSep ((m !! right) !! top)
-   in if not (null topRightSep) && head topRightSep /= 0
+   in if not (null topRightSep) && headDef 0 topRightSep /= 0
         then Nothing
         else
           let threshold = sFn (m !! ri) (rj - 1)
@@ -192,7 +193,7 @@ stretchDataList m v mi =
             let refJ' = incRef refJ j
                 sep = aeSep ((m !! ri) !! j)
                 acc' =
-                  if not (null sep) && head sep /= 0
+                  if not (null sep) && headDef 0 sep /= 0
                     then acc ++ [Nothing]
                     else
                       let threshold = sFn (m !! ri) (j - 1)
@@ -215,11 +216,11 @@ subtract1 m0 v sdTop =
         | sepIsOne topRightSep = popped
         | sepDimension topRightSep == 0 =
             let newSep0 = topRightSep
-                newSep = if null newSep0 then [] else setAt 0 (head newSep0 - 1) newSep0
+                newSep = if null newSep0 then [] else setAt 0 (headDef 0 newSep0 - 1) newSep0
                 vParent = if rj == 0 then [] else (v !! ri) !! (rj - 1)
                 vBottom = if top == 0 then [] else (v !! right) !! (top - 1)
              in if verticalCompare (verticalIncrease vParent newSep) vBottom > 0
-                  then setAt right ((popped !! right) ++ [AEntry (ri + 1) newSep (not (null topRightSep) && head topRightSep == 0)]) popped
+                  then setAt right ((popped !! right) ++ [AEntry (ri + 1) newSep (not (null topRightSep) && headDef 0 topRightSep == 0)]) popped
                   else popped
         | otherwise =
             case sdTop of
