@@ -1,15 +1,4 @@
-# =============================================================================
-# expander2.haskell - GNU make 入口（POSIX sh：WSL / Git Bash / MSYS2）
-#
-#   make                      -> .build/expander2-hs          （只建这一个 CLI）
-#   make PROFILE=fast         -> 换优化档（fast / strong / extreme / compat）
-#   make JOBS=6               -> ghc -j6；JOBS=0 表示不传 -j
-#   make list | info | clean | help
-#
-# 优化参数的真源是 ghc-flags.mk（build.ps1 读同一份），GHC 路径也来自那里的
-# GHC_HOME，找不到才退回 PATH。原生 Windows 的 cmd/PowerShell 直接用 .\build.ps1。
-# 按项目要求：任何 profile 都不含 -march=native / -mcpu=native。
-# =============================================================================
+
 
 include ghc-flags.mk
 

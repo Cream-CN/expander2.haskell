@@ -156,7 +156,7 @@ usage =
     ]
 
 -- | 分页显示长文本：终端里每 22 行一屏，空格/回车继续，@q@ 退出；
---   输出被重定向或输入不是终端时整篇直出（便于 @| less@ 或写文件）。
+--   输出被重定向或输入不是终端时整篇直出。
 pageLines :: [String] -> IO ()
 pageLines ls = do
   tOut <- hIsTerminalDevice stdout
@@ -179,7 +179,7 @@ pageLines ls = do
       case more of
         [] -> pure ()
         _ -> do
-          putStr "-- 更多：空格/回车继续，q 退出 --"
+          putStr "更多：空格/回车继续，q 退出"
           hFlush stdout
           k <- hGetChar stdin
           putStrLn ""

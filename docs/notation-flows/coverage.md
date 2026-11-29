@@ -1,10 +1,43 @@
 # 覆盖核对表（119 个 id）
 
-由 `coverage.py` 现场生成：`python docs/notation-flows/coverage.py --write`。
-id 顺序取 `src/OmegaY/Registry.hs` 的 `idOrder`；族归属取各族 `Family.hs` 里出现的 id；
-「已写」列取手册里的 `### `id`` 小标题。
+## 1 范围
 
-## 按族汇总
+1.1 本文记录注册表 119 个记号在各族手册中的书写覆盖情况，含按族汇总与逐 id 核对两表。
+
+1.2 本文不规定记号的实现行为；记号的解析、展开与输出行为见各族手册。
+
+1.3 本文由 `coverage.py` 现场生成，生成命令见 5.3。
+
+## 2 规范性引用文件
+
+- `src/OmegaY/Registry.hs`：id 顺序取自 `idOrder`。
+- 各族 `Family.hs`：族归属取自其中出现的 id。
+- 各族手册：「已写」列取手册里的 `### `id`` 小标题。
+- `docs/notation-flows/coverage.py`：核对脚本。
+
+## 3 术语和定义
+
+3.1 id（记号）
+由注册表登记、经 `--id` 选择的展开单元，标识串记为 id。
+
+3.2 族归属
+记号按其构造点所在模块归入的族，取自各族 `Family.hs`。
+
+3.3 已写
+该 id 在对应族手册中是否设有 `### `id`` 小节，取值 `OK` 或缺失标记。
+
+3.4 覆盖
+已写小节的 id 占注册表全部 id 的比例，按族与逐 id 两个口径核对。
+
+## 4 要求
+
+4.1 id 顺序应取 `src/OmegaY/Registry.hs` 的 `idOrder`；族归属应取各族 `Family.hs` 里出现的 id；「已写」列应取手册里的 `### `id`` 小标题。
+
+## 5 记录
+
+### 5.1 按族汇总
+
+表 1 族 → id 数 → 手册文件。
 
 | 族 | id 数 | 手册文件 |
 |---|---|---|
@@ -26,9 +59,11 @@ id 顺序取 `src/OmegaY/Registry.hs` 的 `idOrder`；族归属取各族 `Family
 | Xy | 3 | `docs/notation-flows/Xy/README.md` |
 | YMagma | 2 | `docs/notation-flows/YMagma/README.md` |
 | Yseq | 2 | `docs/notation-flows/Yseq/README.md` |
-| **合计** | **119** | 应为 119 |
+| 合计 | 119 | 应为 119 |
 
-## 逐 id 核对
+### 5.2 逐 id 核对
+
+表 2 逐 id 核对记录，次序与 `idOrder` 一致。
 
 | # | id | 族 | 手册 | 已写 |
 |---|---|---|---|---|
@@ -151,3 +186,7 @@ id 顺序取 `src/OmegaY/Registry.hs` 的 `idOrder`；族归属取各族 `Family
 | 117 | `ard` | G11242 | `G11242/README.md` | OK |
 | 118 | `ard2` | G11242 | `G11242/README.md` | OK |
 | 119 | `ipd` | G11242 | `G11242/README.md` | OK |
+
+### 5.3 生成命令
+
+5.3.1 本表由 `coverage.py` 现场生成，命令为 `python docs/notation-flows/coverage.py --write`。

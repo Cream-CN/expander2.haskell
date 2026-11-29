@@ -1,20 +1,4 @@
-# =============================================================================
-# expander2.haskell / GHC 优化参数 —— 唯一真源（single source of truth）
-#
-#   * Makefile        : include 本文件，直接使用下面的变量
-#   * build.ps1       : 用正则解析 DEFAULT_PROFILE / GHC_HOME / PROFILE_*
-#
-# 改这里 -> 两套构建入口（PowerShell / make）同时生效。
-# 不要在任何入口脚本里另抄一份参数，否则两方迟早对不上。
-#
-# 约定（GHC 9.14.1 上已逐条实测可用）：
-#   * GHC 没有 -O3，最高标准优化等级是 -O2（-O 等价 -O1，-O0 关优化）；
-#   * -fsimplifier-phases=4 / -fmax-simplifier-iterations 必须写在 -O2 之后，
-#     否则会被 -O2 压回默认值；
-#   * 按项目要求禁用 -march=native / -mcpu=native，任何 profile 里都不许出现
-#     （build.ps1 会主动拦截这两个 flag）；
-#   * LLVM 后端（-fllvm -optlo/-optlc）不写在这里，由各入口的 LLVM 开关追加。
-# =============================================================================
+
 
 DEFAULT_PROFILE := extreme
 
