@@ -91,13 +91,10 @@ predecessor e = init e
 towerIndex :: Ordinal -> Int
 towerIndex a
   | isOne a = 0
-  | otherwise = case a of
-      [t]
-        | tCoeff t == 1 && not (isZero (tExp t)) ->
-            case towerIndex (tExp t) of
-              k | k < 0 -> -1
-                | otherwise -> k + 1
-      _ -> -1
+  | length a /= 1 || tCoeff (head a) /= 1 || isZero (tExp (head a)) = -1
+  | otherwise = case towerIndex (tExp (head a)) of
+      k | k < 0 -> -1
+        | otherwise -> k + 1
 
 -- 序数比较
 

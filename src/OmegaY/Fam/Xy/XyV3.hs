@@ -24,7 +24,6 @@ import Data.STRef
   , writeSTRef
   )
 import OmegaY.Notation.Types (Notation, seqNotation)
-import OmegaY.Safe (headDef, colHeadDef, tailDef)
 
 -- Entry 与 Arena
 --
@@ -192,11 +191,11 @@ mergeV3 d
   | null d = []
   | otherwise = 0 : ret3
  where
-  ret0 = rowGenerator (length (headDef [] d))
-  ret1 = setAt 0 (headDef 0 ret0 - 1) ret0
+  ret0 = rowGenerator (length (head d))
+  ret1 = setAt 0 (head ret0 - 1) ret0
   ret2 = foldl step ret1 [0 .. length d - 2]
   step r i = let k = length r - length (d !! i) in setAt k (atI r k + 1) r
-  ret3 = let k = length ret2 - length (last d) in setAt k (atI ret2 k + headDef 0 (last d)) ret2
+  ret3 = let k = length ret2 - length (last d) in setAt k (atI ret2 k + head (last d)) ret2
 
 getFootRowV3 :: Maybe [Int] -> [Int] -> [Int] -> [Int]
 getFootRowV3 mParentRow row d =
@@ -330,7 +329,7 @@ drawMountain w s d = do
         if vCloumn pe >= 0
           then do
             m <- readSTRef mRef
-            pure (colHeadDef 0 m (vCloumn pe))
+            pure (head (m !! vCloumn pe))
           else alloc w makeRoot
       Nothing -> alloc w makeRoot
     first <- alloc w (V3 (vValue e) [1] i 0 0 0 (Just parent) Nothing Nothing Nothing)
@@ -360,7 +359,7 @@ drawMountain w s d = do
                   p2 <- climbParent p1 footVal
                   modN w foot (\x -> x {vParent = p2})
                   loop foot
-        loop (colHeadDef 0 m i)
+        loop (head (m !! i))
       climbParent p fv = case p of
         Nothing -> pure Nothing
         Just pid -> do
@@ -375,7 +374,7 @@ getOds w m = go m []
   go [] acc = pure (reverse acc)
   go (col : rest) acc = do
     le <- getN w (last col)
-    fe <- getN w (headDef 0 col)
+    fe <- getN w (head col)
     parent <- if vValue le <= 1
       then alloc w makeRoot
       else case vParent le of
@@ -412,7 +411,7 @@ getBootIndex w s d = do
       if vValue te - vValue be > 1 && length d == 1
         then do
           o <- getOds w m
-          let subD = if length d == 1 || length (divideV3 d) == 1 then d else mergeV3 (tailDef [] (divideV3 d))
+          let subD = if length d == 1 || length (divideV3 d) == 1 then d else mergeV3 (tail (divideV3 d))
           boot <- getBootIndex w o subD
           m2 <- readSTRef mRef
           pure (fst boot, length (m2 !! fst boot) - 1)
@@ -498,7 +497,7 @@ copyElement w mRef mb _tId itId d = do
 copyCloumn :: World s -> STRef s [[Int]] -> Maybe Int -> Int -> Int -> Int -> [Int] -> [Int] -> ST s ()
 copyCloumn w mRef mb tId c _i ex d = do
   mm <- readSTRef mRef
-  let it0 = colHeadDef 0 mm c
+  let it0 = head (mm !! c)
   modifySTRef' mRef (++ [[]])
   finalIt <- step it0
   m2 <- readSTRef mRef
@@ -652,7 +651,7 @@ expand_impl w s n d f = do
           ex <- if crossDim
             then do
               o <- getOds w m0
-              let subD = if length d == 1 || length (divideV3 d) == 1 then d else mergeV3 (tailDef [] (divideV3 d))
+              let subD = if length d == 1 || length (divideV3 d) == 1 then d else mergeV3 (tail (divideV3 d))
               expand_impl w o n subD False
             else do
               case vFoot t of
@@ -693,7 +692,7 @@ expand_impl w s n d f = do
               when (j >= 0 && j < length m5) $ copyCloumn w mRef (Just bId) tId j i ex d
           m6 <- readSTRef mRef
           mapM
-            (\col -> if null col then pure 0 else vValue <$> getN w (headDef 0 col))
+            (\col -> if null col then pure 0 else vValue <$> getN w (head col))
             m6
 
 -- 入口

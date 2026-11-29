@@ -32,7 +32,6 @@ module OmegaY.Fam.Tree.Tbm
   ) where
 
 import Data.Char (isDigit)
-import OmegaY.Safe (headDef)
 
 -- 数据
 
@@ -124,7 +123,7 @@ verticalAdd v1 v2
   | null v2 = v1
   | otherwise = take i v1 ++ v2
  where
-  first2 = headDef (Expr []) v2
+  first2 = head v2
   i = dropTrailing (length v1)
   dropTrailing k
     | k > 0 && exprCmp (v1 !! (k - 1)) first2 < 0 = dropTrailing (k - 1)
@@ -153,7 +152,7 @@ parents (Expr mcols) v = allRows
       | otherwise =
         let value = eValue (col !! j)
             pos = if j /= 0 then v !! i !! (j - 1) else []
-            p0 = if j == 0 then i - 1 else fst (headDef (0, 0) acc)
+            p0 = if j == 0 then i - 1 else fst (head acc)
         in case walk p0 j pos value of
              Nothing -> acc
              Just pair -> goEntries (j + 1) (pair : acc)

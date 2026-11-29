@@ -15,7 +15,6 @@ import Data.STRef
   )
 import OmegaY.Fam.Xy.Common
 import OmegaY.Notation.Types (Notation, seqNotation)
-import OmegaY.Safe (headDef, colHeadDef)
 
 dXY :: [Int]
 dXY = [1, 0, 1]
@@ -39,7 +38,7 @@ drawMountain w mref = do
  where
   drawCol d (i, _) = do
     m <- readSTRef mref
-    let itId = colHeadDef 0 m i
+    let itId = head (m !! i)
     climb itId [itId]
    where
     climb curId stack = do
@@ -304,23 +303,25 @@ copyElement w mref headId maxRow = do
               else do
                 foot <- allocE w (E (e_value cur) row (e_cloumn cur) (e_no cur) (e_parent cur) (Just curId) Nothing [] [])
                 modE w curId (\e -> e { e_foot = Just foot })
-                let hp = p
-                hpe <- getE w hp
-                case e_foot hpe of
+                case e_parent cur of
                   Nothing -> pure ()
-                  Just hpf -> do
-                    hpfe <- getE w hpf
-                    if compareRow (e_row hpfe) row <= 0
-                      then do
-                        footE <- getE w foot
-                        case e_parent footE of
-                          Nothing -> pure ()
-                          Just fp -> do
-                            fpe <- getE w fp
-                            case e_foot fpe of
+                  Just hp -> do
+                    hpe <- getE w hp
+                    case e_foot hpe of
+                      Nothing -> pure ()
+                      Just hpf -> do
+                        hpfe <- getE w hpf
+                        if compareRow (e_row hpfe) row <= 0
+                          then do
+                            footE <- getE w foot
+                            case e_parent footE of
                               Nothing -> pure ()
-                              Just fpf -> modE w foot (\e -> e { e_parent = Just fpf })
-                      else pure ()
+                              Just fp -> do
+                                fpe <- getE w fp
+                                case e_foot fpe of
+                                  Nothing -> pure ()
+                                  Just fpf -> modE w foot (\e -> e { e_parent = Just fpf })
+                          else pure ()
                 modifySTRef' mref (\mm -> take (length mm - 1) mm ++ [last mm ++ [foot]])
                 go foot
 
@@ -369,7 +370,7 @@ copyElt w mref bId tId j i len ex (k, src) = do
           Nothing -> allocE w makeRootV12
           Just p -> pure p
         srcCol <- (!! j) <$> readSTRef mref
-        firstSrc <- getE w (headDef 0 srcCol)
+        firstSrc <- getE w (head srcCol)
         allocE w (E 0 [0] l (e_no firstSrc) (Just par) Nothing Nothing [] [])
       else do
         let belowId = last newCol
@@ -403,9 +404,9 @@ calcMaxRow w m bE srcE i len =
     then do
       let kk = if i < length (e_dimseq srcE) then e_dimseq srcE !! i else 0
           rowDif =
-            if null (e_row srcE) || headDef 0 (e_row srcE) - 1 == 0
+            if null (e_row srcE) || head (e_row srcE) - 1 == 0
               then []
-              else (headDef 0 (e_row srcE) - 1) : [e_row srcE !! jj | jj <- [1 .. length (e_row srcE) - 2]]
+              else (head (e_row srcE) - 1) : [e_row srcE !! jj | jj <- [1 .. length (e_row srcE) - 2]]
           beg = 1 : replicate (kk - 1) 0
       pure (rowAddition beg rowDif)
     else if e_no srcE > 0
@@ -578,7 +579,7 @@ expandImpl w s0 n d memo = do
                 pce <- getE w pc
                 mm <- readSTRef mref
                 if e_cloumn pce >= 0 && e_cloumn pce < length mm && not (null (mm !! e_cloumn pce))
-                  then pure (colHeadDef 0 mm (e_cloumn pce))
+                  then pure (head (mm !! e_cloumn pce))
                   else allocE w makeRootV12
             ne <- allocE w (E (e_value ee) [0] (e_cloumn ee) 0 (Just p) Nothing Nothing [] [])
             modifySTRef' mref (\mm -> mm ++ [[ne]])) s0
@@ -607,9 +608,11 @@ expandImpl w s0 n d memo = do
                     then do
                       cb <- getReferenceChain w bId
                       modE w bId (\e -> e { e_chain = cb })
-                      let tp = bId0
-                      ctp <- getReferenceChain w tp
-                      modE w tp (\e -> e { e_chain = ctp })
+                      case e_parent tE of
+                        Nothing -> pure ()
+                        Just tp -> do
+                          ctp <- getReferenceChain w tp
+                          modE w tp (\e -> e { e_chain = ctp })
                       expandElementDimensionSequence w mref bId t n memo
                     else pure ()
                   -- ex 分支：以 t.foot 为条件
@@ -626,7 +629,7 @@ expandImpl w s0 n d memo = do
                             mapM_ (\col -> do
                               let lastE = last col
                               le <- getE w lastE
-                              firstE <- getE w (headDef 0 col)
+                              firstE <- getE w (head col)
                               p <- if e_value le <= 1
                                 then allocE w makeRootV12
                                 else case e_parent le of
@@ -702,7 +705,7 @@ expandImpl w s0 n d memo = do
                   mapM_ (\i ->
                     mapM_ (\j -> copyCloumn w mref bId' t' j i len ex) [e_cloumn bE2 + 1 .. e_cloumn tE5]) [0 .. n - 1]
                   mFinal <- readSTRef mref
-                  mapM (valOf w . headDef 0) mFinal
+                  mapM (valOf w . head) mFinal
  where
   lengthM mref = do
     mm <- readSTRef mref

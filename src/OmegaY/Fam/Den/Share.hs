@@ -21,7 +21,6 @@ module OmegaY.Fam.Den.Share
 import Data.Char (isDigit)
 import Data.List (sortOn)
 import Data.Ord (Down (..))
-import OmegaY.Safe (headDef)
 
 data DenEntry = DenEntry
   { deValue :: !Int
@@ -107,7 +106,7 @@ pleasantUntil rows tcheck
   | null tcheck = (-1)
   | otherwise = go 0
  where
-  tmax = headDef 0 tcheck
+  tmax = head tcheck
   tmin = last tcheck
   go n
     | n >= length rows = (-1)
@@ -130,7 +129,7 @@ apValue :: Int -> [Int] -> Int -> Int
 apValue x tvals step
   | null tvals = x
   | x < last tvals = x
-  | inRange step && x >= tvals !! step = x - tvals !! step + headDef 0 tvals
+  | inRange step && x >= tvals !! step = x - tvals !! step + head tvals
   | otherwise = case lastIndexOf tvals x of
       Nothing -> x
       Just j -> if j < step then x else tvals !! (j - step)

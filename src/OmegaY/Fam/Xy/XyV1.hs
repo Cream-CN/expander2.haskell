@@ -14,7 +14,6 @@ import Data.STRef
   )
 import OmegaY.Fam.Xy.Common
 import OmegaY.Notation.Types (Notation, seqNotation)
-import OmegaY.Safe (headDef, colHeadDef)
 
 dXY :: [Int]
 dXY = [1, 0, 1]
@@ -42,7 +41,7 @@ drawMountain w mref = do
  where
   drawCol d (i, col) = do
     m <- readSTRef mref
-    let itId = colHeadDef 0 m i
+    let itId = head (m !! i)
     (topId, stack) <- climb itId [itId]
     writeSTRef mref (take i m ++ [reverse stack] ++ drop (i + 1) m)
     pure topId
@@ -110,7 +109,7 @@ fetchDimensionSequence w tId = do
             Just hp -> do
               hpe <- getE w hp
               let seq' =
-                    if length (e_row hpe) < headDef 0 seq
+                    if length (e_row hpe) < head seq
                       then length (e_row hpe) : seq
                       else seq
               loopUp hp seq'
@@ -315,7 +314,7 @@ expandImpl w s0 n d = do
                       mapM_ (\i -> do
                         mapM_ (\j -> copyCol w mref bId t j i len dimSeq' index ex) [e_cloumn bE + 1 .. e_cloumn tE]) [0 .. n - 1]
                       mFinal <- readSTRef mref
-                      mapM (valOf w . headDef 0) mFinal
+                      mapM (valOf w . head) mFinal
 
 buildOuter :: World s -> STRef s [Int] -> Int -> ST s ()
 buildOuter w outerRef e = do
@@ -375,7 +374,7 @@ copyRowElt w mref bId tId j i len dimSeq index (k, src) = do
           Nothing -> allocE w makeRootV12
           Just p -> pure p
         srcCol <- (!! j) <$> readSTRef mref
-        firstSrc <- getE w (headDef 0 srcCol)
+        firstSrc <- getE w (head srcCol)
         allocE w (E 0 [0] l (e_no firstSrc) (Just par) Nothing Nothing [] [])
       else do
         let belowId = last newCol

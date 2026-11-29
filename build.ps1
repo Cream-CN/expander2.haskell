@@ -11,8 +11,6 @@
     .\build.ps1 -Clean              # 清掉 .build* 后退出
 #>
 param(
-  [ValidateSet('release', 'debug')]
-  [string]$Mode = 'release',
   [ValidateSet('fast', 'strong', 'extreme', 'compat')]
   [string]$Profile = '',
   [ValidateSet('auto', 'on', 'off')]
@@ -49,15 +47,9 @@ foreach ($line in Get-Content -LiteralPath $mkPath) {
   }
 }
 
-$prof = if ($Mode -eq 'debug') { 'debug' } elseif ($Profile -ne '') { $Profile } elseif ($Compat) { 'compat' } else { $defaultProfile }
-if ($Mode -eq 'debug') {
-  $optFlags = '-O0 -g3'
-  $Llvm = 'off'
-  if ($Profile -ne '' -or $Compat) { Write-Host "debug 模式忽略 -Profile / -Compat（固定 -O0 -g3）" }
-} else {
-  $optFlags = $profileFlags[$prof.ToUpper()]
-  if (-not $optFlags) { throw "未知 profile：$prof" }
-}
+$prof = if ($Profile -ne '') { $Profile } elseif ($Compat) { 'compat' } else { $defaultProfile }
+$optFlags = $profileFlags[$prof.ToUpper()]
+if (-not $optFlags) { throw "未知 profile：$prof" }
 
 # GHC：显式 -Ghc > GHC_HOME 下的 ghc > PATH
 $ghcExe = 'ghc'
@@ -86,9 +78,8 @@ $argsList += $llvmFlags
 $argsList += @('-rtsopts', '-with-rtsopts=-A64m', '-isrc', '-iapp', '--make')
 if ($Jobs -gt 0) { $argsList += "-j$Jobs" }
 
-$outdir = if ($Mode -eq 'debug') { '.debug-build' } else { '.build' }
-$binBase = if ($Mode -eq 'debug') { 'expander2-hs-d' } else { 'expander2-hs' }
-$bin = "$outdir\$binBase.exe"
+$outdir = '.build'
+$bin = '.build\expander2-hs.exe'
 $argsList += @('-outputdir', $outdir, '-o', $bin, 'app\Main.hs')
 
 Push-Location $root
@@ -99,7 +90,7 @@ try {
   Write-Host $shown
   & $ghcExe @argsList
   if ($LASTEXITCODE -ne 0) { throw "ghc 编译失败（exit $LASTEXITCODE）" }
-  Write-Host "built: $bin  (mode=$Mode, profile=$prof, llvm=$(if ($llvmOn) { 'on' } else { 'off' }))"
+  Write-Host "built: $bin  (profile=$prof, llvm=$(if ($llvmOn) { 'on' } else { 'off' }))"
 } finally {
   Pop-Location
 }

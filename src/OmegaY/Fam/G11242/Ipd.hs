@@ -13,7 +13,6 @@ import Data.Maybe (fromMaybe)
 import qualified Data.Map.Strict as M
 import OmegaY.Fam.G11242.State
 import OmegaY.Notation.Types (Notation, textNotation)
-import OmegaY.Safe (headMaybe)
 
 cap :: Int
 cap = -1
@@ -465,7 +464,7 @@ parseIpd raw = do
       (v, i1) <- integerAt s 1 kLevel
       g0 <- seedGraph v
       expansionLoop s n True i1 0 g0
-    else if maybe False isDigit (headMaybe s)
+    else if not (null s) && isDigit (head s)
       then do
         (v, i1) <- integerAt s 0 kColumns
         g0 <- makeGraph (replicate v [])
@@ -478,7 +477,7 @@ parseIpd raw = do
  where
   isAlias s0 =
     not (null s0)
-      && maybe False (\c -> toLower c `elem` "at") (headMaybe s0)
+      && toLower (head s0) `elem` "at"
       && length s0 > 1
       && isDigit (s0 !! 1)
 

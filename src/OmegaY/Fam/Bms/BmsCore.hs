@@ -9,7 +9,6 @@ module OmegaY.Fam.Bms.BmsCore
 import Data.Array (Array, listArray, (!))
 import qualified Data.Array as A
 import OmegaY.Matrix
-import OmegaY.Safe (headDef, tailDef)
 
 data Version
   = V1 | V2 | V21 | V22 | V23 | V3 | V31 | V32 | V33 | V4
@@ -72,7 +71,7 @@ getConcestor s m c = go p0
     p0 = [ getParent s r c | r <- [0 .. m - 1] ]
     go p
       | any (== (-1)) p = -1
-      | all (== headDef 0 p) (tailDef [] p) = headDef 0 p
+      | all (== head p) (tail p) = head p
       | otherwise =
           let maxr = foldl (\mr i -> if p !! i > p !! mr then i else mr) (m - 1) [0 .. m - 1]
               p' = updateAt maxr (getParent s maxr (p !! maxr)) p

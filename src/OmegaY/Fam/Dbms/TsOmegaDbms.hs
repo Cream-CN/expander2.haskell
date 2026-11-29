@@ -4,7 +4,6 @@ module OmegaY.Fam.Dbms.TsOmegaDbms (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common
 import Data.List (sortBy)
-import OmegaY.Safe (headDef, tailDef)
 
 -- Height = [HeightEntry{anchor, position}]
 data HeightEntry = HE !Int Expr deriving (Show)
@@ -81,11 +80,11 @@ ordAdd a b =
               _ ->
                 let lExp = fst (last left)
                     lCoeff = snd (last left)
-                    r0 = headDef (ordZero, 0) right
+                    r0 = head right
                  in if cmpOrd lExp (fst r0) < 0
                       then ordAdd (ordFromTerms (init left)) b
                       else if cmpOrd lExp (fst r0) == 0
-                        then ordFromTerms (init left ++ [(lExp, lCoeff + snd r0)] ++ tailDef [] right)
+                        then ordFromTerms (init left ++ [(lExp, lCoeff + snd r0)] ++ tail right)
                         else ordFromTerms (left ++ right)
 
 ordPowOmega :: OrdO -> OrdO
@@ -100,8 +99,8 @@ ordMul a b
             [ let tExp = fst t
                   tCoeff = snd t
                in if ordIsZero tExp
-                    then ordFromTerms ((fst (headDef (ordZero, 0) left), snd (headDef (ordZero, 0) left) * tCoeff) : tailDef [] left)
-                    else ordFromTerms [(ordAdd (fst (headDef (ordZero, 0) left)) tExp, tCoeff)]
+                    then ordFromTerms ((fst (head left), snd (head left) * tCoeff) : tail left)
+                    else ordFromTerms [(ordAdd (fst (head left)) tExp, tCoeff)]
             | t <- ordTerms b
             ]
 
@@ -249,10 +248,10 @@ concatenate = foldl step []
 pureLow :: Col -> Bool
 pureLow col =
   length col == 1 &&
-  let (_, Height [HE a p]) = headDef (0, Height [HE 0 []]) col in a == 0 && null p
+  let (_, Height [HE a p]) = head col in a == 0 && null p
 
 lowCol :: Col -> Int -> Bool
-lowCol col parent = pureLow col && fst (headDef (0, Height [HE 0 []]) col) == parent
+lowCol col parent = pureLow col && fst (head col) == parent
 
 tailTemplate :: Expr -> Int -> Either String Expr
 tailTemplate expr cut =
@@ -284,7 +283,7 @@ cleanMatrixPadding expr =
    in if pureLow (last expr)
         then
           let lastCol = last result0
-              (p, _) = headDef (0, Height [HE 0 []]) lastCol
+              (p, _) = head lastCol
            in init result0 ++ [[(p, Height [HE 0 []])]]
         else result0
 
@@ -333,7 +332,7 @@ convertMatrixOne expr toRel
             | otherwise =
                 let col = prefix !! i
                     last = i == length prefix - 1
-                    allGe = all (\(p, Height entries) -> p >= 1 && let HE a _ = headDef (HE 0 []) entries in a >= 1) col
+                    allGe = all (\(p, Height entries) -> p >= 1 && let HE a _ = head entries in a >= 1) col
                  in if allGe
                       then
                         let candidate = shiftCol col (-1)
@@ -343,10 +342,10 @@ convertMatrixOne expr toRel
                               else fallback i col last acc
                       else fallback i col last acc
           fallback i col last acc =
-            if last && pureLow col && fst (headDef (0, Height [HE 0 []]) col) > 1
-              then loop (i + 1) ([(fst (headDef (0, Height [HE 0 []]) col) - 1, Height [HE 0 []])] : acc)
+            if last && pureLow col && fst (head col) > 1
+              then loop (i + 1) ([(fst (head col) - 1, Height [HE 0 []])] : acc)
               else
-                let parent = fst (headDef (0, Height [HE 0 []]) col) - 1
+                let parent = fst (head col) - 1
                     newCol = if parent > 0 then [(parent, Height [HE 0 []])] else []
                  in Right (rootSubstitute (reverse (newCol : acc)) (drop i prefix))
       loop 2 restored0
@@ -412,7 +411,7 @@ relativePower :: OrdO -> Either String Expr
 relativePower exponent
   | isEps exponent = let OrEpsilon e = exponent in Right e
   | null (ordTerms exponent) = Right [[]]
-  | length (ordTerms exponent) > 1 || snd (headDef (ordZero, 0) (ordTerms exponent)) > 1 = do
+  | length (ordTerms exponent) > 1 || snd (head (ordTerms exponent)) > 1 = do
       let init0 = [[]]
       foldl (\acc t -> do
                 r <- acc
@@ -427,7 +426,7 @@ relativePower exponent
           Right (suspend lowTemplate r)
         Just maxAtom -> do
           let me = case maxAtom of OrEpsilon e -> e
-          ta <- ordTailAfter maxAtom (fst (headDef (ordZero, 0) (ordTerms exponent)))
+          ta <- ordTailAfter maxAtom (fst (head (ordTerms exponent)))
           let quotient = ordPowOmega ta
           r <- relativeFromCnf quotient
           Right (suspend me r)
@@ -450,7 +449,7 @@ relativeFromCnf value
 
 tsOmegaToCnf :: Expr -> Either String OrdO
 tsOmegaToCnf expr =
-  if not (null expr) && not (null (headDef [] expr)) then Left "must start empty"
+  if not (null expr) && not (null (head expr)) then Left "must start empty"
   else do
     m <- convertMatrix expr True
     relativeToCnf m
@@ -463,7 +462,7 @@ cnfToTsOmega value = do
 -- ---------- root components / matrix add / tail ----------
 rootComponents :: Expr -> Either String [Expr]
 rootComponents expr =
-  if null expr || not (null (headDef [] expr)) then Left "invalid root"
+  if null expr || not (null (head expr)) then Left "invalid root"
   else do
     let roots = [i | i <- [0 .. length expr - 1], null (expr !! i)]
     Right [ sliceComponent expr (roots !! j)
@@ -476,7 +475,7 @@ matrixAdd a b = do
   right <- rootComponents b
   if null right then Right a
   else
-    let left' = reverse (dropWhile (\c -> cmpExpr c (headDef [] right) < 0) (reverse left))
+    let left' = reverse (dropWhile (\c -> cmpExpr c (head right) < 0) (reverse left))
      in Right (concatenate (left' ++ right))
 
 matrixTail :: Expr -> Expr -> Either String Expr
@@ -641,8 +640,8 @@ splitTop text sep = go 0 [] "" []
            in case ch of
              '(' -> go (i + 1) (')' : closing) (acc ++ [ch]) out
              '{' -> go (i + 1) ('}' : closing) (acc ++ [ch]) out
-             ')' -> if null closing || headDef '\0' closing /= ch then Left "mismatch" else go (i + 1) (tailDef [] closing) (acc ++ [ch]) out
-             '}' -> if null closing || headDef '\0' closing /= ch then Left "mismatch" else go (i + 1) (tailDef [] closing) (acc ++ [ch]) out
+             ')' -> if null closing || head closing /= ch then Left "mismatch" else go (i + 1) (tail closing) (acc ++ [ch]) out
+             '}' -> if null closing || head closing /= ch then Left "mismatch" else go (i + 1) (tail closing) (acc ++ [ch]) out
              _ -> if ch == sep && null closing
                     then go (i + 1) closing [] (reverse acc : out)
                     else go (i + 1) closing (acc ++ [ch]) out
@@ -657,10 +656,10 @@ closingIdx text start = go start []
            in case ch of
              '(' -> go (i + 1) (')' : closing)
              '{' -> go (i + 1) ('}' : closing)
-             ')' -> if null closing || headDef '\0' closing /= ch then Left "mismatch"
-                    else if null (tailDef [] closing) then Right i else go (i + 1) (tailDef [] closing)
-             '}' -> if null closing || headDef '\0' closing /= ch then Left "mismatch"
-                    else if null (tailDef [] closing) then Right i else go (i + 1) (tailDef [] closing)
+             ')' -> if null closing || head closing /= ch then Left "mismatch"
+                    else if null (tail closing) then Right i else go (i + 1) (tail closing)
+             '}' -> if null closing || head closing /= ch then Left "mismatch"
+                    else if null (tail closing) then Right i else go (i + 1) (tail closing)
              _ -> go (i + 1) closing
 
 parseIndex :: String -> Either String Int
@@ -695,11 +694,11 @@ parseOrdinal raw =
                 if all (\c -> c >= '0' && c <= '9') source
                   then ordNatural (read source)
                   else if source == "w" then Right ordOmega
-                  else if length source >= 2 && headDef '\0' source == 'w' && (source !! 1) == '^'
+                  else if length source >= 2 && head source == 'w' && (source !! 1) == '^'
                     then do
                       e <- parseOrdinal (drop 2 source)
                       Right (ordPowOmega e)
-                    else case headDef '\0' source of
+                    else case head source of
                       '(' -> do
                         end <- closingIdx source 0
                         if end == length source - 1
@@ -715,8 +714,8 @@ matchEntry entry =
    in if null digits then Left "bad entry"
       else
         let rest = drop (length digits) entry
-            rest2 = if not (null rest) && headDef '\0' rest == '^' then tailDef [] rest else rest
-         in if null rest2 || headDef '\0' rest2 /= '(' then Left "bad entry"
+            rest2 = if not (null rest) && head rest == '^' then tail rest else rest
+         in if null rest2 || head rest2 /= '(' then Left "bad entry"
             else do
               end <- closingIdx rest2 0
               if end == length rest2 - 1
@@ -727,7 +726,7 @@ matchEntry entry =
 
 stripOuterParens :: String -> String
 stripOuterParens inner =
-  if not (null inner) && headDef '\0' inner == '('
+  if not (null inner) && head inner == '('
     then
       case closingIdx inner 0 of
         Right end | end == length inner - 1 -> stripOuterParens (take (end - 1) (drop 1 inner))
@@ -742,14 +741,14 @@ fromDisplay text =
     go s result =
       if null s then Right result
       else
-        if headDef '\0' s /= '(' then Left "bad column"
+        if head s /= '(' then Left "bad column"
         else do
           end <- closingIdx s 0
           let inside = take (end - 1) (drop 1 s)
           marked <- splitTop inside ':'
           if length marked > 2 then Left "bad column index"
           else do
-            let content = headDef "" marked
+            let content = head marked
             col <- if content /= "" && content /= "0"
                      then do
                        entries <- splitTop content ','

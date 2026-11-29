@@ -7,7 +7,6 @@ module OmegaY.Fam.Bmlike.Wmm
 import qualified Data.Map.Strict as Map
 import OmegaY.Matrix
 import OmegaY.Fam.Bmlike.Share
-import OmegaY.Safe (colHeadDef)
 
 expandFs :: String -> Int -> String
 expandFs text term = run text term True
@@ -231,7 +230,7 @@ wmmExpand input fsterm = result
   root =
     if counts !! r == 1
       then parentOn m0 vertM (Cell lnzX lnzY)
-      else Cell (last columns) (colHeadDef 0 collection (last columns))
+      else Cell (last columns) (head (collection !! last columns))
 
   width = lnzX - cx root
   height = lnzY - cy root

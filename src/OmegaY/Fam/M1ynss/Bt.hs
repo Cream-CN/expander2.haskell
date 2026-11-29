@@ -37,7 +37,6 @@ module OmegaY.Fam.M1ynss.Bt
   ) where
 
 import OmegaY.Fam.M1ynss.PP
-import OmegaY.Safe (headDef)
 
 -- 数据类型
 
@@ -119,7 +118,7 @@ btRemoveBase a base =
   where
     fixCol col =
       let arr = bArr col
-          arr' = if null arr then arr else repIdx 0 (headDef 0 arr - base) arr
+          arr' = if null arr then arr else repIdx 0 (head arr - base) arr
        in BtColumn arr' (map (`btRemoveBase` base) (bHigher col))
 
 repIdx :: Int -> Int -> [Int] -> [Int]
@@ -127,7 +126,7 @@ repIdx k v xs = take k xs ++ [v] ++ drop (k + 1) xs
 
 btHighestWithoutBase :: BtColumn -> [BtNode]
 btHighestWithoutBase c =
-  let base = headDef 0 (bArr c) + 1
+  let base = if null (bArr c) then 0 else head (bArr c) + 1
    in map (`btRemoveBase` base) (bHigher c)
 
 btIsOneLineColumn :: BtColumn -> Int -> Bool
@@ -145,7 +144,7 @@ btIsSpecialColumn c =
         else
           let h = bHigher c !! hr
               vr = length (btCols h) - 1
-           in vr >= 0 && btIsOneLineColumn (btCols h !! vr) (headDef 0 (bArr c) + 1)
+           in vr >= 0 && btIsOneLineColumn (btCols h !! vr) (if null (bArr c) then 0 else head (bArr c) + 1)
 
 -- 父树
 

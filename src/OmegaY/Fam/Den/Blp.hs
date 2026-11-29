@@ -5,7 +5,6 @@ module OmegaY.Fam.Den.Blp
   ) where
 
 import OmegaY.Fam.Den.Share
-import OmegaY.Safe (headDef, tailDef)
 
 -- 类型与显示
 
@@ -220,7 +219,7 @@ compFrom raw r t =
   let q = length t
       rr = (deRows raw) !! r
       es = drEntries rr
-      firstVal = if null es then 0 else deValue (headDef (DenEntry 0 False) es)
+      firstVal = if null es then 0 else deValue (head es)
       shortRow = length es < drStep rr * 2
       lr = if shortRow then drStep rr else drStep rr + 1
       cr =
@@ -313,7 +312,7 @@ expand raw index shorter
                                             else 0
                                         ]
                                       t1 = buildT e1 step es1 t0
-                                      t2 = tailDef [] t1
+                                      t2 = if null t1 then [] else tail t1
                                       t3 = if null t2 then [] else init t2
                                    in if null t3
                                         then (e1, already)
@@ -331,7 +330,7 @@ expand raw index shorter
                in expr2
  where
   buildT e step es t =
-    let rowIdx = headDef 0 t - 1
+    let rowIdx = head t - 1
         v =
           if rowIdx >= 0 && rowIdx < length (deRows e)
             then
@@ -342,7 +341,7 @@ expand raw index shorter
         t' = v : t
         th =
           if step < length es then deValue (es !! step) else 0
-     in if headDef 0 t' > th then buildT e step es t' else t'
+     in if head t' > th then buildT e step es t' else t'
   setAt idx v xs = [ if k == idx then v else x | (k, x) <- zip [0 ..] xs ]
 
 -- 极限

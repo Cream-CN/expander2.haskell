@@ -3,7 +3,6 @@
 module OmegaY.Fam.Dbms.Up2V2 (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common
-import OmegaY.Safe (headMaybe)
 
 data H = H !Int !Int deriving (Show) -- h0, h1
 data E = E !Int !H deriving (Show)
@@ -152,7 +151,7 @@ heightAfter col r = go (reverse col)
 
 parentAt :: Col -> Maybe H -> Int
 parentAt col mh = case mh of
-  Nothing -> maybe (-1) (\(E v _) -> v) (headMaybe col)
+  Nothing -> if null col then -1 else let E v _ = head col in v
   Just h -> go col
     where
       go [] = -1

@@ -20,7 +20,6 @@ module OmegaY.Fam.Dbms.MnUp2
   ) where
 
 import OmegaY.Fam.Dbms.Common
-import OmegaY.Safe (headDef)
 
 -- Entry = (value 0-based, sep)
 type Entry = (Int, Int)
@@ -81,7 +80,7 @@ smnFromDisplay s = go (skipSp s)
       let s1 = skipSp t0
        in case s1 of
             ('0' : rest) ->
-              if null rest || headDef '\0' rest `elem` [':', ' ', '(']
+              if null rest || head rest == ':' || head rest == ' ' || head rest == '('
                 then Just ([], skipIdx rest)
                 else goUnparen [] s1
             _ -> goUnparen [] s1

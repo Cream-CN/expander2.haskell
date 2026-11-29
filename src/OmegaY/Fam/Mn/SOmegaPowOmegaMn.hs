@@ -5,7 +5,6 @@ module OmegaY.Fam.Mn.SOmegaPowOmegaMn
 
 import Data.List (intercalate)
 import OmegaY.Notation.Types (Notation, textAlterNotation)
-import OmegaY.Safe (headDef)
 
 errText :: String
 errText = "解析失败，请确认你没有使用全角括号，逗号，分号"
@@ -52,7 +51,7 @@ setAt i x xs = take i xs ++ [x] ++ drop (i + 1) xs
 sepDisplay :: Sep -> String
 sepDisplay s
   | length s <= 2 =
-      replicate (if length s > 1 then s !! 1 else 0) ';' ++ replicate (headDef 0 s) ','
+      replicate (if length s > 1 then s !! 1 else 0) ';' ++ replicate (if null s then 0 else head s) ','
   | otherwise = "[" ++ intercalate "," (map show (reverse s)) ++ "]"
 
 entryDisplay :: PEntry -> String
@@ -66,7 +65,7 @@ mountainDisplay = concatMap columnDisplay
 
 -- ---------- 山结构辅助 ----------
 sepIsOne :: Sep -> Bool
-sepIsOne s = length s == 1 && headDef 0 s == 1
+sepIsOne s = length s == 1 && head s == 1
 
 sepDimension :: Sep -> Int
 sepDimension s = go 0

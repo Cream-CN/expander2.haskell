@@ -8,7 +8,6 @@ module OmegaY.Fam.Bmlike.Bhm
 
 import OmegaY.Matrix
 import OmegaY.Fam.Bmlike.Share
-import OmegaY.Safe (headDef)
 
 -- | FS 公共文本封装（对齐 @bmlike::expand_text_with@）。
 fsWith :: String -> Int -> Bool -> (Matrix -> Int -> Bool -> Matrix) -> String
@@ -138,7 +137,7 @@ body m index shorter = result
 
   aMap r = ascensionThresholds pTab r roots top
   vMap r = ascensionVector m r top
-  threshold = extend m (headDef 0 roots) (vMap (headDef 0 roots)) (aMap (headDef 0 roots))
+  threshold = extend m (head roots) (vMap (head roots)) (aMap (head roots))
 
   final =
     let chosen = pick 0

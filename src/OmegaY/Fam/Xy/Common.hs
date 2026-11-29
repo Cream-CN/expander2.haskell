@@ -22,7 +22,6 @@ import Control.Monad.ST (ST)
 import Data.Array.MArray (newArray, readArray, writeArray)
 import Data.Array.ST (STArray)
 import Data.STRef (STRef, newSTRef, readSTRef, writeSTRef)
-import OmegaY.Safe (headDef)
 
 data E = E
   { e_value :: Int
@@ -128,7 +127,7 @@ rowAddition r1 r2
   | null r2 = r1
   | otherwise =
       let k = length r1 - length r2
-          b0 = headDef 0 r2 + atM r1 k
+          b0 = head r2 + atM r1 k
           b = b0 : drop 1 r2
        in take k r1 ++ b
 
@@ -160,7 +159,7 @@ isDimensionLimitedV12 it mparentRow d =
     && length (e_row it) == atM d 0
     && case mparentRow of
       Nothing -> True
-      Just prow -> length prow < atM d 0 || headDef 0 (e_row it) > headDef 0 prow
+      Just prow -> length prow < atM d 0 || head (e_row it) > head prow
 
 -- | 整数序列 → Entry 序列。parent 指向左侧最近较小元素；无则指向新合成根。
 --   返回 [entry id]（按原始顺序）。对应 xy-v1/v2 toSequence。

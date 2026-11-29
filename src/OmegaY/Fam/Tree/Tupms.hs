@@ -29,8 +29,6 @@ import OmegaY.Fam.Tree.Tbm
   , kParseError
   )
 
-import OmegaY.Safe (headMaybe)
-
 constColumn :: Int -> [Expr] -> Column
 constColumn value vertical = map (\seg -> Entry value seg) vertical
 
@@ -178,7 +176,7 @@ tupmsAscensionThreshold m@(Expr mcols) v p r b = stA (loop heap0 st0)
                    [1 .. valueT - valueR - 1]
         xInit = columnSub (columnTruncate (mcols !! i) prevPos) (mcols !! r)
         yInit = columnSub (columnTruncate (mcols !! yStart) prevPos) (mcols !! r)
-        mm = max (maybe 0 eValue (headMaybe (mcols !! i))) (maybe 0 eValue (headMaybe (mcols !! yStart)))
+        mm = max (eValue (head (mcols !! i))) (eValue (head (mcols !! yStart)))
         xInit' = map (\e -> e { eValue = eValue e + mm }) xInit
         yInit' = map (\e -> e { eValue = eValue e + mm }) yInit
         rootCache = if not (stRootSet st !! yStart)

@@ -6,7 +6,6 @@ module OmegaY.Fam.Bmlike.Bsm
 import qualified Data.Map.Strict as Map
 import OmegaY.Matrix
 import OmegaY.Fam.Bmlike.Share
-import OmegaY.Safe (headDef)
 
 expandText :: String -> Int -> String
 expandText text term =
@@ -117,7 +116,7 @@ expandBody m term = result
        in p : (if p < 0 then [] else go p)
 
   -- roots：从 special_roots[0] 沿 LNZ-1 行回溯。
-  headSpecial = headDef (-1) specialRoots
+  headSpecial = if null specialRoots then (-1) else head specialRoots
   rawRoots = takeWhile (/= (-1)) (goR headSpecial)
    where
     goR cur = cur : goR (if lnz > 0 then parentAtOf pTab cur (lnz - 1) else cur - 1)
@@ -132,7 +131,7 @@ expandBody m term = result
     | null roots = prefix
     | otherwise = pickAndExpand
 
-  r0 = headDef (-1) roots
+  r0 = head roots
   del0 = delta m endCol r0 lnz
   threshold = expansionAppend m r0 endCol del0 pTab roots
   testRoot = [ bmAt m y r0 | y <- [lnz + 1 .. rows - 1] ]

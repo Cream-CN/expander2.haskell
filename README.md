@@ -3,32 +3,6 @@
 [![Haskell](https://img.shields.io/badge/Haskell-%235D4F85?logo=haskell&labelColor=333333)](https://www.haskell.org/)[![GHC](https://img.shields.io/badge/GHC-9.14.1-%235D4F85?logo=haskell&labelColor=333333)](https://www.haskell.org/ghc/)
 
 
-## 构建
-
-发布版和调试版各有一套固定入口，参数真源都是 `ghc-flags.mk`；同一模式内换脚本不会重编（缓存互通）。
-
-| 模式 | 产物 | 参数 |
-|---|---|---|
-| release | `.build/expander2-hs` | `-Profile fast\|strong\|extreme(默认)\|compat` 的 `-O2…` 开通 |
-| debug | `.debug-build/expander2-hs-d` | 固定 `-O0 -g3`，强制关 LLVM |
-
-- PowerShell：`.\build-release.ps1` / `.\build-debug.ps1`
-- cmd.exe：`build-release.cmd` / `build-debug.cmd`
-- POSIX：`./build-release.sh` / `./build-debug.sh`（sh / dash / bash / zsh / ksh、WSL、Git Bash、macOS、Linux）
-- fish：`./build-release.fish` / `./build-debug.fish`
-
-也可以直接用通用入口，加 `-Mode`（`--mode`）：`build.sh -Mode debug`、`build.cmd -Mode release` 等。
-
-```sh
-.\build-release.ps1 -Profile fast -Jobs 6   # Windows PowerShell 发布版
-build-debug.cmd -Jobs 6                     # Windows cmd 调试版
-./build-debug.sh -Jobs 6                    # 任意 POSIX shell 调试版
-```
-
-档位：`fast` / `strong` / `extreme`（默认）/ `compat`；`-Llvm auto|on|off`、`-Ghc <path>`、
-`-Info`（只打印命令）、`-Clean`（只删本模式的产物目录，release 删 `.build*`、debug 删 `.debug-build*`）。
-换机器或排错先用 `-Profile compat`；`make` / `make fast` / `make PROFILE=strong` 走 release。
-
 原仓库：`Cream-CN/Expander2`，将计算部分移植为 Haskell
 
 声明：该项目的绝大多数代码系使用人工智能合成
