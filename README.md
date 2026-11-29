@@ -38,6 +38,19 @@ expander2-hs --translate omn-to-btbms --file in.txt
 python3 test/translator/run.py --bin .build/expander2-hs
 ```
 
+## 版本与版权
+
+```bash
+expander2-hs --version      # 版本号 + 编译器 + 构建档 + 编译时刻（UTC）
+expander2-hs --copyright    # 版权横幅与致谢名单
+expander2-hs --license      # GPLv3 全文；终端里每 22 行一屏，空格/回车继续，q 退出
+```
+
+`--license` 在输出被重定向时（`| less`、`> LICENSE.txt`）不分页，整篇直出，与仓库
+根目录 `LICENSE` 逐字节一致。版本号与编译时刻在 `src/OmegaY/Info.hs`（编译期取
+UTC 时间戳），许可证正文在 `src/OmegaY/LicenseText.hs`（由 `LICENSE` 生成）。
+用 `-DDEBUG` 编译时，横幅里的构建档显示 `Debug`，否则为 `Release`。
+
 ## 许可证
 
 本项目以 **GNU 通用公共许可证第 3 版（GPLv3）** 发布，完整条款见 [LICENSE](LICENSE)。

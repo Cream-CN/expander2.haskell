@@ -2,6 +2,7 @@
 --
 --   expander2-hs --list
 --   expander2-hs --translators
+--   expander2-hs --version | --copyright | --license
 --   expander2-hs --id <id> [--term N] [--param N] [--file <path>]
 --   expander2-hs --translate <translator-id> [--file <path>]
 --
@@ -10,15 +11,32 @@
 -- 写法之间转换，保持序数意义；错误文本与结果共用同一条字符串通道。
 module Main (main) where
 
+import OmegaY.Info (copyrightText, versionText)
+import OmegaY.LicenseText (licenseText)
 import OmegaY.Notation.Types (Notation (..), expandNotation)
 import OmegaY.Registry (allNotations, byId)
 import OmegaY.Translator (Translator (..), byTranslatorId, runTranslator, translators)
 import System.Environment (getArgs)
 import System.Exit (exitFailure)
-import System.IO (hPutStrLn, stderr)
+import System.IO
+  ( BufferMode (..)
+  , hFlush
+  , hGetChar
+  , hGetEcho
+  , hIsTerminalDevice
+  , hPutStrLn
+  , hSetBuffering
+  , hSetEcho
+  , stderr
+  , stdin
+  , stdout
+  )
 
 data Opts = Opts
   { optHelp :: Bool
+  , optVersion :: Bool
+  , optCopyright :: Bool
+  , optLicense :: Bool
   , optList :: Bool
   , optTranslators :: Bool
   , optId :: Maybe String
@@ -32,6 +50,9 @@ opts0 :: Opts
 opts0 =
   Opts
     { optHelp = False
+    , optVersion = False
+    , optCopyright = False
+    , optLicense = False
     , optList = False
     , optTranslators = False
     , optId = Nothing
@@ -48,6 +69,9 @@ main = do
     Left err -> hPutStrLn stderr err >> usage >> exitFailure
     Right o
       | optHelp o -> usage
+      | optVersion o -> putStr versionText
+      | optCopyright o -> putStr copyrightText
+      | optLicense o -> pageLines (lines licenseText)
       | optList o -> mapM_ (\n -> putStrLn (nId n ++ "\t" ++ nName n)) allNotations
       | optTranslators o ->
           mapM_
@@ -94,6 +118,9 @@ stripEol = reverse . dropWhile isEol . reverse
 collect :: Opts -> [String] -> Either String Opts
 collect o [] = Right o
 collect o ("--help" : xs) = collect o {optHelp = True} xs
+collect o ("--version" : xs) = collect o {optVersion = True} xs
+collect o ("--copyright" : xs) = collect o {optCopyright = True} xs
+collect o ("--license" : xs) = collect o {optLicense = True} xs
 collect o ("--list" : xs) = collect o {optList = True} xs
 collect o ("--translators" : xs) = collect o {optTranslators = True} xs
 collect o ("--id" : v : xs) = collect o {optId = Just v} xs
@@ -122,5 +149,38 @@ usage =
     , "       expander2-hs --translate <translator-id> [--file <path>]"
     , "       expander2-hs --list   列出全部记号"
     , "       expander2-hs --translators   列出全部互译器"
+    , "       expander2-hs --version       显示版本与编译信息"
+    , "       expander2-hs --copyright     显示版权与致谢"
+    , "       expander2-hs --license       显示 GPLv3 全文（终端内分页）"
     , "未给 --file 时表达式从 stdin 读。"
     ]
+
+-- | 分页显示长文本：终端里每 22 行一屏，空格/回车继续，@q@ 退出；
+--   输出被重定向或输入不是终端时整篇直出（便于 @| less@ 或写文件）。
+pageLines :: [String] -> IO ()
+pageLines ls = do
+  tOut <- hIsTerminalDevice stdout
+  tIn <- hIsTerminalDevice stdin
+  if not (tOut && tIn)
+    then mapM_ putStrLn ls
+    else do
+      hSetBuffering stdin NoBuffering
+      echo0 <- hGetEcho stdin
+      hSetEcho stdin False
+      pages ls
+      hSetEcho stdin echo0
+      hSetBuffering stdin LineBuffering
+  where
+    pageSize = 22
+    pages [] = pure ()
+    pages rest = do
+      let (pg, more) = splitAt pageSize rest
+      mapM_ putStrLn pg
+      case more of
+        [] -> pure ()
+        _ -> do
+          putStr "-- 更多：空格/回车继续，q 退出 --"
+          hFlush stdout
+          k <- hGetChar stdin
+          putStrLn ""
+          if k == 'q' || k == 'Q' then pure () else pages more
