@@ -1,4 +1,4 @@
--- | epsilon-y（ε-Y）：忠实移植 C++ @notation/epsilon-y.hpp@。
+-- 对应 C++ notation/epsilon-y.hpp
 module OmegaY.Fam.Mrss.EpsilonY
   ( epsilonYNotation
   ) where

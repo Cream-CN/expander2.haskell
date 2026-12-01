@@ -1,4 +1,4 @@
--- | xy-v2（X-Y V2）：忠实移植 C++ @notation/xy-v2.hpp@。
+-- 对应 C++ notation/xy-v2.hpp
 module OmegaY.Fam.Xy.XyV2
   ( xyV2Notation
   , expandXyV2
@@ -501,7 +501,6 @@ expandElementDimensionSequence w mref bId tId n memo = do
           ne <- allocE w (E (length (e_row tpE)) [0] 0 0 Nothing Nothing Nothing [] [])
           modifySTRef' cRef (++ [ne])) [tailStart .. length tParentChain - 1]
         c <- readSTRef cRef
-        -- 设置 row/cloumn/parent
         mapM_ (\(k, eid) -> do
           e <- getE w eid
           modE w eid (\ee -> ee { e_row = [0], e_cloumn = k })
@@ -520,7 +519,6 @@ expandElementDimensionSequence w mref bId tId n memo = do
               case smaller of
                 (kk : _) -> modE w eid (\ee -> ee { e_parent = Just (c !! kk) })
                 [] -> pure ()) (zip [0 ..] c)
-        -- 末元素
         t <- getE w tId
         last <- allocE w (E (length (e_row t) + 1) [0] (length c) 0 Nothing Nothing Nothing [] [])
         if length tParentChain - 1 < length c
@@ -529,7 +527,6 @@ expandElementDimensionSequence w mref bId tId n memo = do
         modifySTRef' cRef (++ [last])
         c2 <- readSTRef cRef
         let len = length c2 - length chainB
-        -- memo 查找
         entries <- readSTRef memo
         hit <- findMemo w entries c2 n dXY
         ex <- case hit of
@@ -568,7 +565,6 @@ expandImpl w s0 n d memo = do
         then mapM (valOf w) (init s0)
         else do
           c <- getBootCloumn w s0
-          -- 建 m
           mref <- newSTRef []
           mapM_ (\e -> do
             ee <- getE w e
@@ -696,7 +692,6 @@ expandImpl w s0 n d memo = do
                         when (length (m6 !! tcol) >= 2) $
                           modE w ((m6 !! tcol) !! (length (m6 !! tcol) - 2)) (\e -> e { e_foot = Just head })) [e_no bE .. length bcolCol - 1]
                     else pure ()
-                  -- 复制循环
                   bE2 <- getE w bId'
                   tE5 <- getE w t'
                   mapM_ (\i ->

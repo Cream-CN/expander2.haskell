@@ -1,4 +1,3 @@
--- | e0MN 与 strong e0MN：基于 mnordshare 的序数记号。
 module OmegaY.Fam.Mn.E0Mn
   ( e0MnNotation
   , strongE0MnNotation
@@ -10,7 +9,6 @@ import OmegaY.Fam.Mn.MnOrdShare
 errText :: String
 errText = "解析失败，请确认你没有使用全角括号，逗号，分号"
 
--- | C++ expand_text_impl(text, term, longer)：shorter = !longer。
 expandImpl :: Bool -> Bool -> String -> Int -> String
 expandImpl strong longer text term0 =
   let term = max 1 term0

@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | Sω^2DBMS（id: s-omega-square-dbms）。忠实移植 s_omega_square_dbms.hpp。
 module OmegaY.Fam.Dbms.SOmegaSquare (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common

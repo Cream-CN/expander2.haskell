@@ -1,5 +1,4 @@
--- | TUPMS（超限 UPMS）。复用 TBM 全部原语，仅重写提升阈值（延迟堆 UPMS 判定）
---   与 FS 包装。移植自 @Header/notation/tupms.hpp@。
+-- 对应 C++ notation/tupms.hpp
 module OmegaY.Fam.Tree.Tupms
   ( expandText
   ) where
@@ -64,7 +63,6 @@ tupmsAscensionThreshold m@(Expr mcols) v p r b = stA (loop heap0 st0)
   ncols = length mcols
   right = ncols - 1
 
-  -- 初始化
   initA = [ if k < r then []
            else if k == r then b
            else []

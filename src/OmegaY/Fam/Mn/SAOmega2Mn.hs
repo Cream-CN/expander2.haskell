@@ -1,4 +1,4 @@
--- | SAω2MN：带 mark 的 Sω2MN 变体，移植 sa_omega2_mn.hpp。
+-- 对应 C++ sa_omega2_mn.hpp
 module OmegaY.Fam.Mn.SAOmega2Mn
   ( saOmega2MnNotation
   ) where
@@ -52,7 +52,7 @@ columnCompare a b = lexCmp a b entryCompare
 setAt :: Int -> a -> [a] -> [a]
 setAt i x xs = take i xs ++ [x] ++ drop (i + 1) xs
 
--- ---------- 显示 ----------
+-- 显示
 sepDisplay :: Sep -> String
 sepDisplay s =
   replicate (if length s > 1 then s !! 1 else 0) ';' ++ replicate (headDef 0 s) ','
@@ -66,7 +66,7 @@ columnDisplay c = "(" ++ concatMap entryDisplay c ++ ")"
 mountainDisplay :: AMountain -> String
 mountainDisplay = concatMap columnDisplay
 
--- ---------- 山结构辅助 ----------
+-- 山结构辅助
 sepIsOne :: Sep -> Bool
 sepIsOne s = length s == 1 && headDef 0 s == 1
 
@@ -156,7 +156,7 @@ magmaIndices m v (ri, rj) result0 = goM (length result0) result0
                             then acc'
                             else goJ (j + 1) (acc' ++ [result !! pi' !! pj1])
 
--- ---------- 展开核心 ----------
+-- 展开核心
 sFn :: AColumn -> Int -> Sep
 sFn c j
   | j > length c = sFn c (j - 1)
@@ -304,7 +304,7 @@ expandA m index shorter
               let v = map columnVerticals current
                in subtract1 current v (stretchDataTop current v)
 
--- ---------- 解析 ----------
+-- 解析
 isDigitC :: Char -> Bool
 isDigitC c = c >= '0' && c <= '9'
 
@@ -342,7 +342,7 @@ fromDisplayA s0 = go 0 []
                 Nothing -> Nothing
                 Just (col, j1) -> go j1 (acc ++ [col])
 
--- ---------- 入口 ----------
+-- 入口
 expandImpl :: Bool -> String -> Int -> String
 expandImpl longer text term0 =
   let term = max 1 term0

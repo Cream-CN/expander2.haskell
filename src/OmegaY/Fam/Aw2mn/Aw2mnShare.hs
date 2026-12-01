@@ -1,4 +1,4 @@
--- | Aω2MN 族共享核心（移植自 aw2mn_share.hpp）。
+-- 对应 C++ aw2mn_share.hpp
 module OmegaY.Fam.Aw2mn.Aw2mnShare
   ( Entry(..)
   , Column
@@ -289,13 +289,11 @@ subtract1 a0 v0 kind =
       topRightSep = eSep ((a0 !! rightmost) !! topmost)
       (brI, brJ) = parent a0 v0 (rightmost, topmost)
 
-      -- pop_back
       aPopped = updateColumn a0 rightmost (take topmost (a0 !! rightmost))
 
       alpha = if brJ - 1 >= 0 then (v0 !! brI) !! (brJ - 1) else []
       workingVertical0 = if topmost - 1 >= 0 then (v0 !! rightmost) !! (topmost - 1) else []
 
-      -- copy_entries_loop: 收集要追加的 entries，并更新 working vertical
       collectEntries :: Vertical -> (Vertical, [Entry])
       collectEntries wv
         | verticalCompare alpha wv <= 0 = (wv, [])
@@ -404,7 +402,6 @@ extend' a0 isSmall weak kind rightmost topmost =
 
       width = rightmost - brI
 
-      -- magma_checks_list
       magmaChecksList =
         let brRow = replicate (length (a0 !! brI)) (-1)
             computeRow i =
@@ -444,7 +441,6 @@ extend' a0 isSmall weak kind rightmost topmost =
         | idx >= length refs = Nothing
         | otherwise = refs !! idx
 
-      -- stretch_threshold, stretch_value
       nTop = length topSeparators
       (stretchThreshold, stretchValue) =
         let loop i (thAcc, svAcc)
@@ -491,7 +487,6 @@ extend' a0 isSmall weak kind rightmost topmost =
         | otherwise = entrySep ++ replicate sv []
         where sv = if br < nTop then stretchValue !! br else 0
 
-      -- Main column-copying loop
       maxDx = if isSmall then 0 else width
       fromJust' (Just v) = v
       finalA = loopDx 0 a

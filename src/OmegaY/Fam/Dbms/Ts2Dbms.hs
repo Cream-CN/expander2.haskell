@@ -1,13 +1,11 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | TS2DBMS（id: ts-2-dbms）。忠实移植 ts2dbms.hpp。
--- 解析失败一律返回 Left（边界映射为 errParse）；展开资源超限返回 Left（映射为 errResource）。
 module OmegaY.Fam.Dbms.Ts2Dbms (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common
 import Data.List (sortBy)
 import OmegaY.Safe (headDef, tailDef)
 
--- ---------- 类型 ----------
+-- 类型
 data Height = Height !Int Expr deriving (Show)  -- anchor, level
 type E = (Int, Height)                           -- parent, height
 type Col = [E]
@@ -17,7 +15,7 @@ data OrdO = OrEpsilon Expr | OrCnf [(OrdO, Integer)] deriving (Show)
 errP = errParse
 errR = errResource
 
--- ---------- Ordinal 基础 ----------
+-- Ordinal 基础
 ordZero :: OrdO
 ordZero = OrCnf []
 
@@ -140,7 +138,7 @@ maxEpsilonAtom (OrCnf ts) =
         Just a -> if cmpOrd atom a > 0 then Just atom else Just a
       Nothing -> acc
 
--- ---------- 矩阵比较 ----------
+-- 矩阵比较
 cmpHeight :: Height -> Height -> Int
 cmpHeight (Height _ la) (Height _ lb) = cmpExpr la lb
 
@@ -365,7 +363,7 @@ cnfToTs2 value = do
   r <- relativeFromCnf value
   convertMatrix r False
 
--- ---------- compute new height ----------
+-- compute new height
 data Step = StepOrdinary (Maybe Height) | StepLimit Expr
 
 computeNewHeight :: Height -> Expr -> Int -> Step
@@ -389,7 +387,7 @@ computeNewHeight (Height anchor alpha) expr root =
                 else StepOrdinary (Just (Height root (init alpha)))
             else StepOrdinary (heightOf col)
 
--- ---------- 显示 ----------
+-- 显示
 isSimpleExp :: String -> Bool
 isSimpleExp e = e == "w" || (not (null e) && all (\c -> c >= '0' && c <= '9') e)
 
@@ -440,7 +438,7 @@ displayExpr = concatMap colD
       let s = case entryDisplay e of Right x -> x; Left _ -> ""
        in s ++ (if null acc then "" else "," ++ acc)) "" cs
 
--- ---------- 解析 ----------
+-- 解析
 stripWs :: String -> String
 stripWs = concatMap (\c -> if c == ' ' || c == '\t' || c == '\r' || c == '\n' then "" else [c])
 
@@ -583,7 +581,7 @@ fromDisplay text =
               then Left "entries must decrease"
               else Right (colSoFar ++ [(parent, Height anchor level)])
 
--- ---------- 展开 ----------
+-- 展开
 expandF :: Expr -> Int -> Bool -> Bool -> Either String Expr
 expandF expr index shorter alter =
   if index < 0 then Left "bad index"
@@ -632,7 +630,7 @@ fundamentalSeq expr index alter =
             StepLimit _ -> expandF expr index True alter
             StepOrdinary _ -> expandF expr index (not alter) alter
 
--- ---------- 边界 ----------
+-- 边界
 expandTextImpl :: String -> Int -> Bool -> String
 expandTextImpl text term alter =
   let term' = if term < 1 then 1 else term

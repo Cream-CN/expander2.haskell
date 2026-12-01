@@ -1,4 +1,3 @@
--- | nMN（1MN/2MN/3MN）：基于 smnshare::expand 的参数化模板。
 module OmegaY.Fam.Mn.NMn
   ( nMnNotation
   ) where
@@ -9,7 +8,6 @@ import OmegaY.Fam.Mn.SmnShare
 errText :: String
 errText = "解析失败，请确认你没有使用全角括号，逗号，分号"
 
--- | C++ NMnNotation<N>::expand_text_impl。
 expandImpl :: Int -> Bool -> String -> Int -> String
 expandImpl n longer text term0 =
   let term = max 1 term0

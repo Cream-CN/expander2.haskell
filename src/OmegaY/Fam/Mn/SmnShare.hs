@@ -1,4 +1,4 @@
--- | smnshare：Mountain（value + int sep）的共享运算，对齐 C++ smnshare.hpp。
+-- 对应 C++ smnshare.hpp
 module OmegaY.Fam.Mn.SmnShare
   ( Entry(..)
   , Column
@@ -6,21 +6,17 @@ module OmegaY.Fam.Mn.SmnShare
   , Vertical
   , Position(..)
   , kUndefSep
-  -- * 比较
   , numCompare
   , sepCompare
   , verticalCompare
   , entryCompare
   , columnCompare
   , mountainCompare
-  -- * 显示
   , sepDisplay
   , entryDisplay
   , columnDisplay
   , mountainDisplay
-  -- * 解析（标准非 simple 语法，smnshare::from_display）
   , fromDisplay
-  -- * 山结构辅助
   , columnVerticals
   , verticalIncrease
   , findIndexBelow

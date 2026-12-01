@@ -1,4 +1,4 @@
--- | IPD（11242 家族）：忠实移植 C++ @notation/ipd11242.hpp@。
+-- 对应 C++ notation/ipd11242.hpp
 module OmegaY.Fam.G11242.Ipd
   ( ipdNotation
   , expandIpd
@@ -99,7 +99,6 @@ nodeAt c i = coNodes c IM.! i
 ordCmp :: Int -> Int -> Int
 ordCmp x y = (if x > y then 1 else 0) - (if x < y then 1 else 0)
 
--- | 节点唯一化（hash-consing）。
 make :: Int -> Int -> [Int] -> M Core Int
 make d h children = do
   tickC
@@ -127,7 +126,6 @@ seed d n p j
   | n == 0 = pure 0
   | otherwise = make d cap (replicate (n - 1) 0)
 
--- | 共享树比较：返回 -1 / 0 / 1。
 cmp :: Int -> Int -> Int -> M Core Int
 cmp d a c0 = do
   tickC
@@ -254,7 +252,7 @@ lower d t p j n = do
         lowVals <- mapM (\(i, low) -> do
           st <- get
           let nd = nodeAt st t
-                              
+
               k = length (ndChildren nd)
               ch = take i (ndChildren nd) ++ [low] ++ replicate (k - i - 1) m
           make d (ndH nd) ch) lowered
@@ -452,7 +450,7 @@ appendAt :: Int -> [a] -> [[a]] -> [[a]]
 appendAt i xs cols =
   take i cols ++ [cols !! i ++ xs] ++ drop (i + 1) cols
 
--- ---------------- 解析 ----------------
+-- 解析
 
 parseIpd :: String -> M Core Graph
 parseIpd raw = do
@@ -522,7 +520,6 @@ parseIpd raw = do
         parseEdges s0 n i6 j (acc ++ [Edge p d t])
     | otherwise = pure (acc, i)
 
--- | 从第 i 位读十进制整数，不超过 max。
 integerAt :: String -> Int -> Int -> M Core (Int, Int)
 integerAt s i maxV = do
   let (ds, _) = span isDigit (drop i s)
@@ -539,7 +536,6 @@ takeAt c s i =
     then pure (i + 1)
     else failM "格式错误"
 
--- | 项解析：@d@ 层、父列 @p@、列号 @j@。
 termAt :: String -> Int -> Int -> Int -> Int -> Int -> M Core (Int, Int)
 termAt s n i d p j = do
   enterC

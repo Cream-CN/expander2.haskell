@@ -1,4 +1,3 @@
--- | 9 个 TON 变体的 standard_q / builtq 实现，配置化。
 module OmegaY.Fam.Ton.Variants
   ( tonMConfig
   , tonIConfig

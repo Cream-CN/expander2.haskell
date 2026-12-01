@@ -1,14 +1,3 @@
--- | 唯一入口：简陋 CLI，全部参数具名，表达式从 --file 指定，缺省读 stdin。
---
---   expander2-hs --list
---   expander2-hs --translators
---   expander2-hs --version | --copyright | --license
---   expander2-hs --id <id> [--term N] [--param N] [--file <path>]
---   expander2-hs --translate <translator-id> [--file <path>]
---
--- 每个记号只有一种展开（对齐 C++ dev：FS / FS_alter 已移除，不做通用截断）。
--- 互译器是对齐 C++ @kTranslatorTable@ 的另一类功能：不展开，只在两种记号
--- 写法之间转换，保持序数意义；错误文本与结果共用同一条字符串通道。
 module Main (main) where
 
 import OmegaY.Info (copyrightText, versionText)
@@ -99,22 +88,19 @@ main = do
                     Left err -> putStrLn ("ERR:" ++ err)
                     Right out -> putStrLn out
 
--- | 输入统一走 --file，缺省读 stdin。互译器需要逐字节保真（含行尾），
---   所以这里不做任何 trim。
+-- 不 trim：互译器要求逐字节保真，行尾同样是输入的一部分。
 readInput :: Opts -> IO String
 readInput o = case optFile o of
   Just path -> readFile path
   Nothing -> getContents
 
--- | 只给 @--translate@ 用：去掉结尾的 CR/LF。参考实现（Python / C++）都把
---   行尾当非法字符，而从文件/管道读进来的输入必然带行尾，不剥掉会一律
---   "无法解析输入"。只剥行尾，不动中间与行内空白。
+-- 只给 --translate 用。参考实现把行尾当非法字符，而从文件 / 管道读入必然带 CR/LF，
+-- 不剥就一律解析失败。只剥结尾，行内空白一律不动。
 stripEol :: String -> String
 stripEol = reverse . dropWhile isEol . reverse
   where
     isEol c = c == '\n' || c == '\r'
 
--- | 只认 --flag value、--list、--help；任何不认识的参数都直接报错，不做猜测。
 collect :: Opts -> [String] -> Either String Opts
 collect o [] = Right o
 collect o ("--help" : xs) = collect o {optHelp = True} xs
@@ -155,8 +141,8 @@ usage =
     , "未给 --file 时表达式从 stdin 读。"
     ]
 
--- | 分页显示长文本：终端里每 22 行一屏，空格/回车继续，@q@ 退出；
---   输出被重定向或输入不是终端时整篇直出。
+-- 只在 stdout 与 stdin 都是终端时分页，管道 / 重定向整篇直出。
+-- 分页期间关回显，结束后必须把 echo 与缓冲模式恢复原值。
 pageLines :: [String] -> IO ()
 pageLines ls = do
   tOut <- hIsTerminalDevice stdout

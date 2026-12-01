@@ -1,6 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | up2mn-v1a（UP2MN v1A）。移植 up2mn_v1a.hpp。
--- 使用 0-based Expr（与 MnUp2 一致）。
 module OmegaY.Fam.Upmn.Up2MnV1a (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common

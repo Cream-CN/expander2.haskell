@@ -1,4 +1,3 @@
--- | LPMS / LPTSS 族核心。
 module OmegaY.Fam.Gms.LpmsCore
   ( runLpms
   ) where

@@ -1,8 +1,5 @@
--- | 自动生成，请勿手改（由仓库根目录 LICENSE 生成）。
--- 来源：LICENSE，GNU GPL v3 全文，674 行。
 module OmegaY.LicenseText (licenseText) where
 
--- | GNU GPLv3 全文，按行原样保留。
 licenseText :: String
 licenseText =
   unlines

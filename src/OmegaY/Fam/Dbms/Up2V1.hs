@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | UP2DBMS v1（id: up2dbms-v1）。
 module OmegaY.Fam.Dbms.Up2V1 (expandText, expandAlter) where
 import OmegaY.Fam.Dbms.Up2DbmsCore (expandWith)
 expandText :: String -> Int -> String

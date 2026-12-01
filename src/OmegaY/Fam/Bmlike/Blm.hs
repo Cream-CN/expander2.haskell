@@ -1,4 +1,4 @@
--- | BLM —— Bashicu Large Matrix。对齐 @Header/notation/blm.hpp@。
+-- 对应 C++ notation/blm.hpp
 module OmegaY.Fam.Bmlike.Blm
   ( expandText
   ) where
@@ -213,7 +213,6 @@ blmExpand input a = runST $ do
 
   loopD4 0
 
-  -- 第二阶段：c[d20]
   cArr <- readSTRef cRef
   d7 <- readSTRef d7Ref
   let cArr2 = foldl step cArr [0 .. d2]

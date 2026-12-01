@@ -1,6 +1,5 @@
 {-# LANGUAGE BangPatterns #-}
 
--- | CMS —— 变长列矩阵记号。
 module OmegaY.Fam.Bmlike.Cms
   ( expandText
   ) where
@@ -41,7 +40,7 @@ colsToString = concatMap fmt
     joinComma [x] = x
     joinComma (x : xs) = x ++ "," ++ joinComma xs
 
--- ParentCache（对齐 @cms.hpp@ 内部的 ParentCache）
+-- ParentCache（对齐 cms.hpp 内部的 ParentCache）
 
 data PCache = PCache
   { pcCols :: !Cols
@@ -157,7 +156,6 @@ expand input fsTerm =
 
         m2 = m2Prefix0 ++ added
 
-        -- colLoop
         colFinal = colLoop endcol
          where
           colLoop c =

@@ -1,4 +1,3 @@
--- | 记号族 bmlike（9 个 id）。
 module OmegaY.Fam.Bmlike.Family (familyNotations) where
 
 import OmegaY.Notation.Types
@@ -9,7 +8,6 @@ import qualified OmegaY.Fam.Bmlike.Dsm as Dsm
 import qualified OmegaY.Fam.Bmlike.Blm as Blm
 import qualified OmegaY.Fam.Bmlike.Wmm as Wmm
 
--- | 该族的记号清单（id 与 C++ kMetaArray 一致）。
 familyNotations :: [Notation]
 familyNotations =
   [ textAlterNotation "bsm" "BSM" [] Bsm.expandText Bsm.expandText ""

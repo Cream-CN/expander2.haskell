@@ -1,4 +1,3 @@
--- | ωMN：基于 Mountain（value + int sep），但 expand 与 nMN 不同。
 module OmegaY.Fam.Mn.OmegaMn
   ( omegaMnNotation
   ) where
@@ -133,7 +132,7 @@ adjustRightmost :: Mountain -> Int -> [[Vertical]] -> Position -> Int -> Int -> 
 adjustRightmost m0 trSep v0 brij topmost rightmost =
   let brI = pI brij; brJ = pJ brij
       -- C++ 先改 m[rightmost]，再取 br_col = m[BRij.i] 做切片拼接；
-      -- 当 BRij.i == rightmost 时读到的是**改过的**末列，不是原始列。
+      -- 当 BRij.i == rightmost 时读到的是改过的末列，不是原始列。
       newRight = if trSep == 0
                    then take topmost (m0 !! rightmost)
                    else

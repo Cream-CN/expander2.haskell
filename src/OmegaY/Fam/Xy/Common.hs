@@ -1,4 +1,3 @@
--- | Xy 族 v1/v2 共享底层：Entry arena（对应 C++ deque Arena）、行运算
 module OmegaY.Fam.Xy.Common
   ( E (..)
   , World
@@ -36,16 +35,12 @@ data E = E
   , e_dimseq :: [Int]
   }
 
--- | 安全下标（越界返回 0）。
 atM :: [Int] -> Int -> Int
 atM xs i = if i >= 0 && i < length xs then xs !! i else 0
 
 makeRootV12 :: E
 makeRootV12 = E 0 [1] (-1) 0 Nothing Nothing Nothing [] []
 
--- | Arena 世界：条目槽位数组 + 分配水位。对应 C++ deque Arena。
---   原来是 @STRef s (IntMap E)@：每分配/修改一次都要整表读取 + O(log n) 路径复制，
---   旧表版本随即变垃圾；连续 id 用槽位数组后读写都是 O(1)。
 data World s = World
   { wAr :: STRef s (STArray s Int E)
   , wCap :: STRef s Int
@@ -162,8 +157,6 @@ isDimensionLimitedV12 it mparentRow d =
       Nothing -> True
       Just prow -> length prow < atM d 0 || headDef 0 (e_row it) > headDef 0 prow
 
--- | 整数序列 → Entry 序列。parent 指向左侧最近较小元素；无则指向新合成根。
---   返回 [entry id]（按原始顺序）。对应 xy-v1/v2 toSequence。
 toSequenceV12 :: World s -> [Int] -> ST s [Int]
 toSequenceV12 w s = go 0 []
  where

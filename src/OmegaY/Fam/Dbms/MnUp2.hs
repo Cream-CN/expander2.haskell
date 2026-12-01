@@ -1,6 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | mnup2 共享实现（up2dbms v1 / v1b+ / v1c）。忠实移植 mnup2share.hpp + 其依赖的
---   smnshare from_display / mountain_display 片段。
 module OmegaY.Fam.Dbms.MnUp2
   ( Expr
   , Col
@@ -29,7 +27,7 @@ type Expr = [Col]
 type Vertical = [Int]
 type Pos = (Int, Int)
 
--- ---------------------------------------------------------------- smnshare 片段
+-- smnshare 片段
 -- from_display（非 simple）
 smnFromDisplay :: String -> Maybe Expr
 smnFromDisplay s = go (skipSp s)
@@ -115,7 +113,7 @@ exprValid e =
   let n = length e
    in all (\col -> all (\(v, _) -> v >= 0 && v < n) col) e
 
--- ---------------------------------------------------------------- 比较
+-- 比较
 entryCmp :: Entry -> Entry -> Int
 entryCmp (v1, s1) (v2, s2) =
   case cmpI v1 v2 of
@@ -217,7 +215,7 @@ relColCmp a b =
 toRelCol :: Col -> Int -> [RelEntry]
 toRelCol c r = map (relEntry r) c
 
--- ---------------------------------------------------------------- compute_up
+-- compute_up
 setAt :: Int -> a -> [a] -> [a]
 setAt i v xs = take i xs ++ [v] ++ drop (i + 1) xs
 

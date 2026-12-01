@@ -1,4 +1,4 @@
--- | g-y（G-Y）：忠实移植 C++ @notation/gy.hpp@。
+-- 对应 C++ notation/gy.hpp
 module OmegaY.Fam.Mrss.GY
   ( gYNotation
   ) where

@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | SωDBMS v1（id: s-omega-dbms）。忠实移植 s_omega_dbms_v1.hpp。
 module OmegaY.Fam.Dbms.SOmegaV1 (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common

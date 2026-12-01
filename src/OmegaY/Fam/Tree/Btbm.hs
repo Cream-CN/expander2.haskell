@@ -1,4 +1,3 @@
--- | BTBM / BTBM-weak / BBM 分层树形矩阵记号。
 module OmegaY.Fam.Tree.Btbm
   ( btbmExpandText
   , btbwExpandText

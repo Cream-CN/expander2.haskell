@@ -1,4 +1,4 @@
--- | Sω^ωMN：Sω2MN 的 S_default 变体，移植 s_omega_pow_omega_mn.hpp。
+-- 对应 C++ s_omega_pow_omega_mn.hpp
 module OmegaY.Fam.Mn.SOmegaPowOmegaMn
   ( sOmegaPowOmegaMnNotation
   ) where
@@ -48,7 +48,7 @@ columnCompare a b = lexCmp a b entryCompare
 setAt :: Int -> a -> [a] -> [a]
 setAt i x xs = take i xs ++ [x] ++ drop (i + 1) xs
 
--- ---------- 显示 ----------
+-- 显示
 sepDisplay :: Sep -> String
 sepDisplay s
   | length s <= 2 =
@@ -64,7 +64,7 @@ columnDisplay c = "(" ++ concatMap entryDisplay c ++ ")"
 mountainDisplay :: PMountain -> String
 mountainDisplay = concatMap columnDisplay
 
--- ---------- 山结构辅助 ----------
+-- 山结构辅助
 sepIsOne :: Sep -> Bool
 sepIsOne s = length s == 1 && headDef 0 s == 1
 
@@ -154,7 +154,7 @@ magmaIndices m v (ri, rj) result0 = goM (length result0) result0
                             then acc'
                             else goJ (j + 1) (acc' ++ [result !! pi' !! pj1])
 
--- ---------- 展开核心 ----------
+-- 展开核心
 sDefault :: Sep -> Sep
 sDefault bound =
   let d = sepDimension bound
@@ -299,7 +299,7 @@ expandP m index shorter
               let v = map columnVerticals current
                in subtract1 current v (stretchDataTop current v)
 
--- ---------- 解析 ----------
+-- 解析
 isDigitC :: Char -> Bool
 isDigitC c = c >= '0' && c <= '9'
 
@@ -387,7 +387,7 @@ fromDisplayP s0 = go 0 []
                       Nothing -> Nothing
                       Just (col, i2) -> go (skipSpaces i2) (acc ++ [col])
 
--- ---------- 入口 ----------
+-- 入口
 expandImpl :: Bool -> String -> Int -> String
 expandImpl longer text term0 =
   let term = max 1 term0

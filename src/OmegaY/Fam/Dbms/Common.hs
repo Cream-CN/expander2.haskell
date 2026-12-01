@@ -1,6 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | DBMS 族共享底层解析/显示助手。忠实移植 C++ 侧 sdbms_core.hpp / 各记号的
---   parse_column / skip_spaces / skip_index 骨架。
 module OmegaY.Fam.Dbms.Common
   ( Err
   , errParse
@@ -15,11 +13,9 @@ module OmegaY.Fam.Dbms.Common
   , cmpI
   ) where
 
--- | 解析失败统一文本（C++ 逐字）。
 errParse :: String
 errParse = "解析失败，请确认你没有使用全角括号，逗号，分号"
 
--- | 资源上限文本（仅 TS2DBMS / TSωDBMS）。
 errResource :: String
 errResource = "展开超出资源上限（表达式过大或下标过大）"
 
@@ -31,7 +27,6 @@ cmpI a b = if a < b then -1 else if a > b then 1 else 0
 sgn :: Int -> Int
 sgn v = if v < 0 then -1 else if v > 0 then 1 else 0
 
--- | 仅跳过空格（C++ skip_spaces 只认 ' '）。
 skipSp :: String -> String
 skipSp = dropWhile (== ' ')
 
@@ -75,7 +70,6 @@ parseCol entryP s0 = do
                   entriesLoop sr' (e : acc)
         _ -> Just (reverse acc, skipSp s)
 
--- | 删去列尾 value==-1 的条目（C++ while(!col.empty() && col.back().value==-1) pop_back）。
 dropTrailing :: [e] -> (e -> Int) -> [e]
 dropTrailing entries valOf =
   reverse (dropWhile ((== (-1)) . valOf) (reverse entries))

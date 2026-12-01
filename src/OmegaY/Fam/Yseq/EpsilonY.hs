@@ -1,4 +1,4 @@
--- | ε-Y 记号：忠实移植 C++ @notation/epsilon-y.hpp@。
+-- 对应 C++ notation/epsilon-y.hpp
 module OmegaY.Fam.Yseq.EpsilonY
   ( expandEpsilonY
   , epsilonYNotation

@@ -1,5 +1,4 @@
--- | 基础数列记号：空记号 / PrSS / PPS / PPS4 家族 / Second PPS4 / 2-pps4。
---   对齐 C++ 侧 @empty.hpp@、@prss.hpp@、@PPS-family.hpp@。
+-- 对应 C++ empty.hpp、prss.hpp、PPS-family.hpp
 module OmegaY.Notation.SeqBasic
   ( emptyNotation
   , prssNotation
@@ -20,8 +19,6 @@ import qualified Data.IntMap.Strict as IM
 import OmegaY.MVec
 import OmegaY.Notation.Types
 
--- | 按写入序列构造长度为 @total@ 的向量；同一位置多次写入时后者生效
---   （对齐 C++ 里 @result[position] = ...@ 的覆盖语义）。
 applyWrites :: Int -> [(Int, Int)] -> [Int]
 applyWrites total writes =
   let m = foldl (\acc (i, v) -> IM.insert i v acc) IM.empty writes
@@ -68,7 +65,6 @@ prssNotation = seqNotation "prss" "PrSS" ["PrSS", "原始数列", "数列", "入
 
 -- PPS（原始数列系统的第二版）
 
--- | @expand_pps1@：PPS 的单步展开。
 expandPps1 :: [Int] -> Int -> [Int]
 expandPps1 seq n0
   | null seq = seq
@@ -121,7 +117,6 @@ ppsNotation = seqNotation "pps" "PPS" ["PPS", "原始数列", "数列", "入门"
 data PPS4Variant = PPS4 | WPPS4 | TPPS4 | EWPPS4
   deriving (Eq)
 
--- | 对应 @expand_pps4_variant@。
 expandPps4Variant :: PPS4Variant -> [Int] -> Int -> [Int]
 expandPps4Variant variant seq n0
   | null seq = seq

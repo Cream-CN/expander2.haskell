@@ -1,10 +1,8 @@
--- | 记号族 gms（17 个 id）。实现者：仅在本目录内新增模块。
 module OmegaY.Fam.Gms.Family (familyNotations) where
 import OmegaY.Notation.Types (Notation, textNotation)
 import qualified OmegaY.Fam.Gms.GmsCore as G
 import qualified OmegaY.Fam.Gms.LpmsCore as L
 
--- | 该族的记号清单（id 与 C++ kMetaArray 完全一致）。
 familyNotations :: [Notation]
 familyNotations =
   [ textNotation "gms-gbms-omega-p" "GMS GBMS ω-P" []

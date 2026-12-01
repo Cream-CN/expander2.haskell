@@ -1,4 +1,4 @@
--- | xy-v3（X-Y V3）：忠实移植 C++ @notation/xy-v3.hpp@。
+-- 对应 C++ notation/xy-v3.hpp
 module OmegaY.Fam.Mrss.XyV3
   ( xyV3Notation
   ) where

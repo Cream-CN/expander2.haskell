@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | S2DBMS（id: s2dbms）。忠实移植 s2dbms.hpp。
 module OmegaY.Fam.Dbms.S2Dbms (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common

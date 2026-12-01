@@ -1,4 +1,4 @@
--- | s_omega2_mn 共享模块：Sep 为 [Int]（多维分隔符），对齐 C++ s_omega2_mn.hpp。
+-- 对应 C++ s_omega2_mn.hpp
 module OmegaY.Fam.Mn.SOmega2Share
   ( Sep
   , Entry(..)
@@ -7,21 +7,17 @@ module OmegaY.Fam.Mn.SOmega2Share
   , Vertical
   , Position(..)
   , StretchData(..)
-  -- * 比较
   , numCompare
   , sepCompare
   , verticalCompare
   , entryCompare
   , columnCompare
   , mountainCompare
-  -- * 显示
   , sepDisplay
   , entryDisplay
   , columnDisplay
   , mountainDisplay
-  -- * 解析
   , fromDisplay
-  -- * 山结构辅助
   , sepIsOne
   , sepDimension
   , sepAdd

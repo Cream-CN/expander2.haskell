@@ -1,4 +1,3 @@
--- | GMS —— General Matrix System 族核心。
 module OmegaY.Fam.Gms.GmsCore
   ( System (..)
   , Proj (..)

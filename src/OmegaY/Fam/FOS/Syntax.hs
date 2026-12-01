@@ -1,12 +1,3 @@
--- | FOS 族共享语法层：嵌套序列的解析、打印与基础度量。
---
---   语法（纯 ASCII）：
---
---   > term  = number | "(" [ term { "," term } ] ")"
---   > expr  = term
---
---   语义上 @term@ 是文章里的“项/序列”：@N n@ 是自然数项，@S xs@ 是序列项。
---   本模块只做语法与结构度量，不实现任何记号的展开。
 module OmegaY.Fam.FOS.Syntax
   ( Term (..)
   , parseExpr
@@ -28,7 +19,6 @@ module OmegaY.Fam.FOS.Syntax
 
 import Data.Char (isDigit, isSpace)
 
--- | 项：自然数或序列。
 data Term
   = N !Int
   | S [Term]
@@ -39,7 +29,6 @@ errParse = "ERR:FOS 解析失败，请使用 ASCII 括号与逗号"
 errEmpty = "ERR:FOS 表达式为空"
 errBudget = "ERR:FOS 表达式超出预算"
 
--- | 解析顶层表达式。允许省略最外层括号（此时按单项处理）。
 parseExpr :: String -> Either String Term
 parseExpr s0
   | null (dropWhile isSpace s0) = Left errEmpty
@@ -49,6 +38,7 @@ parseExpr s0
         [] -> Right t
         _ -> Left errParse
 
+-- 预算：嵌套深度 128、数字 10 位、int32 上限，超出按 errBudget 报错。
 parseTerm :: Int -> String -> Either String (Term, String)
 parseTerm d s
   | d > 128 = Left errBudget
@@ -84,12 +74,10 @@ parseList d s =
           (')' : rest2) -> Right (S (reverse (t : acc)), rest2)
           _ -> Left errParse
 
--- | 打印项。
 renderTerm :: Term -> String
 renderTerm (N n) = show n
 renderTerm (S xs) = "(" ++ intercalateComma (map renderTerm xs) ++ ")"
 
--- | 顶层打印统一带外层括号（空序列打印为 @()@）。
 renderTop :: Term -> String
 renderTop t@(S _) = renderTerm t
 renderTop t = renderTerm (S [t])
@@ -99,7 +87,6 @@ intercalateComma [] = ""
 intercalateComma [x] = x
 intercalateComma (x : xs) = x ++ "," ++ intercalateComma xs
 
--- | 最靠右的自然数及其相对深度（直接子项为 1，向内一层加 1）。
 lastNatural :: Term -> Maybe (Int, Int)
 lastNatural (N v) = Just (v, 0)
 lastNatural (S []) = Nothing
@@ -107,9 +94,7 @@ lastNatural (S xs) = do
   (v, d) <- lastNatural (last xs)
   pure (v, d + 1)
 
--- | 序列阶数：按 fos1 p3 的“末数”规则。
---
---   末数是 k 阶元素时，末数为 1 则阶数为 k-1，否则为 k。
+-- 阶数按末数规则：末数为 1 时节数 = 深度 - 1，否则 = 末数深度。
 termLevel :: Term -> Int
 termLevel (N _) = 0
 termLevel (S []) = 0
@@ -126,7 +111,6 @@ termDepth :: Term -> Int
 termDepth (N _) = 0
 termDepth (S xs) = 1 + maximum (0 : map termDepth xs)
 
--- | 自然数项的标准写法 @n = (0,1,...,n-1)@（FOSnn 的简写约定）。
 natTerm :: Int -> Term
 natTerm n = S [N i | i <- [0 .. n - 1]]
 
@@ -138,8 +122,7 @@ asSeq :: Term -> Maybe [Term]
 asSeq (S xs) = Just xs
 asSeq _ = Nothing
 
--- | bFOS 的结构比较：先按元素逐个字典序；双方都是自然数时按数值；
---   自然数与序列比较时，把自然数按 @(0,1,...,n-1)@ 展开后再比。
+-- 自然数与序列比较时先把自然数展开成 (0,1,...,n-1) 再逐项字典序比较。
 cmpTerm :: Term -> Term -> Ordering
 cmpTerm = go
  where
@@ -159,8 +142,8 @@ cmpTerm = go
   fromN (N v) = v
   fromN _ = 0
 
--- | 严格比较：自然数与序列不互相展开，形状不同直接按“自然数 < 序列”定序。
---   仅用于需要稳定全序的容器；语义比较请用 'cmpTerm'。
+-- 只按形状：自然数一律 < 序列，两个方向都不展开。给需要稳定全序的容器用，
+-- 语义比较用 cmpTerm。
 cmpTermStrict :: Term -> Term -> Ordering
 cmpTermStrict (N a) (N b) = compare a b
 cmpTermStrict (N _) (S _) = LT

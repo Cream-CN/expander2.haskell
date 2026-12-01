@@ -1,32 +1,7 @@
--- | BTBMS / ωMN / ω-Y 三向互译器（核心逻辑逐段提取自用户上传的 Python 参考实现
---   @134258a.py@：@Exact bidirectional BTBMS <-> omegaMN converter@）。
---
--- 覆盖范围：@[0, V(omega^2))@，其中
---
---     V(omega^2) = (0)(1^(2)(2)) = ()(,,1)(,2)(,1)(,4,,4)(,5,,4)
---
--- 即高度 < @omega^2@ 的全部列（任意有限多个 omega 块 @omega*m + k@）。
---
--- 三层算法（与 Python 实现逐段对应）：
---
---   1. 文本 <-> 分层多重列代数 @MultiCol@（@_bt_to_layers@ / @_mn_to_layers@
---      与 @_layers_to_bt@ / @_layers_to_mn@）；
---   2. 普通列（ordinary）与三角列（triangular）互转（@_ordinary_to_triangular@
---      / @_triangular_to_ordinary@）；
---   3. 按空列切分成分，逐成分互译后平移拼接（@_split_bt@ / @_split_mn@）。
---
--- 错误映射（硬性，对齐 C++ 契约）：
---
---   * Python @OutOfRange@ -> 'kRangeError'（输入合法但超出覆盖范围）；
---   * Python @ValueError@ / 解析失败 -> 'kParseError'；
---   * 空输入 -> 'kParseError'。注意这是与 Python 参考的**有意差异**：Python 对
---     空串返回 @""@（对齐其脚本契约），本互译器对齐 C++ 契约，空串一律判解析失败。
---
--- ω-Y 序列文本约定：裸逗号分隔的正整数串，无括号、无空格，例如 @1,3,4,2@；
--- 序列化与解析都使用同一约定。
---
--- 本模块为纯函数：无副作用、不抛异常、不使用 @error@ / @undefined@ / 不安全的
--- 模式匹配；整数一律使用 'Integer'，不依赖固定宽度整数的溢出行为。
+-- BTBMS / ωMN / ω-Y 三向互译，取自 Python 参考实现 134258a.py，覆盖 [0, V(ω²))。
+-- 文本约定：BTBMS / ωMN 是括号列写法，ω-Y 是裸逗号分隔的正整数。
+-- 错误：超出覆盖范围 -> kRangeError，其余解析失败 -> kParseError；空串也算解析失败，
+-- 这点与 Python 参考有意不同。全程 Integer，不依赖定宽溢出。
 module OmegaY.Translator.BtbmsOmn
   ( btbmsToOmn
   , omnToBtbms
@@ -43,32 +18,21 @@ import Data.Maybe (fromMaybe, listToMaybe)
 import OmegaY.Translator.Types (kParseError, kRangeError)
 import OmegaY.Safe (headDef, tailDef, headMaybe)
 
--- ---------------------------------------------------------------------------
 -- 内部错误通道：ErrParse 对应 Python ValueError / 解析失败；ErrRange 对应 OutOfRange。
--- ---------------------------------------------------------------------------
 
 data Err = ErrParse | ErrRange
   deriving (Eq)
 
--- | 内部错误 -> 对外错误文本（常量从 Types.hs 引用）。
 errText :: Err -> String
 errText ErrParse = kParseError
 errText ErrRange = kRangeError
 
--- ---------------------------------------------------------------------------
--- 数据类型（与 Python TypeAlias 逐一对齐）
---
---   Block    = (v, t)：一个 omega 块的有限行值序列 v 与尾系数 t
---   MultiCol = [Block]：一列的 transfinite 分层表示
---   BtExpr   = [[(parent, height)]]
---   MnExpr   = [[(parent, sep)]]
---   ParentCol = [([父行], 弱父 Maybe)]
--- ---------------------------------------------------------------------------
+-- Block = (v, t)：omega 块的有限行值序列 v + 尾系数 t；MultiCol = [Block] 是一列的分层
+-- 表示。BtExpr / MnExpr 都是 (父列, 高度或 sep) 的列列表。
 
 type Block = ([Integer], Integer)
 type MultiCol = [Block]
 
--- | BT 条目：父列编号 + 高度森林（递归，故用数据类型打破类型同义词循环）。
 data BtEntry = BtEntry
   { beParent :: Integer
   , beHeight :: BtExpr
@@ -89,7 +53,6 @@ boundBtbms = "(0)(1^(2)(2))"
 boundOmn :: String
 boundOmn = "()(,,1)(,2)(,1)(,4,,4)(,5,,4)"
 
--- | 边界表达式（模块级常量；字面量由安全解析构造，失败时退化为空森林）。
 boundBt :: BtExpr
 boundBt = case parseBt boundBtbms of
   Right v -> v
@@ -100,9 +63,7 @@ boundMn = case parseMn boundOmn of
   Right v -> v
   Left _ -> []
 
--- ---------------------------------------------------------------------------
 -- 安全小工具
--- ---------------------------------------------------------------------------
 
 at :: [a] -> Int -> Maybe a
 at xs i = listToMaybe (drop i xs)
@@ -119,12 +80,10 @@ readDigits = foldl (\a c -> a * 10 + fromIntegral (fromEnum c - fromEnum '0')) 0
 isDigitC :: Char -> Bool
 isDigitC c = c >= '0' && c <= '9'
 
--- | Python @int.bit_length()@。
 bitLen :: Integer -> Int
 bitLen 0 = 0
 bitLen n = 1 + bitLen (n `shiftR` 1)
 
--- | 列表字典序比较（对齐 Python list/tuple 比较）。
 cmpList :: (a -> a -> Ordering) -> [a] -> [a] -> Ordering
 cmpList _ [] [] = EQ
 cmpList _ [] _ = LT
@@ -137,11 +96,8 @@ cmpPair :: Ordering -> Ordering -> Ordering
 cmpPair EQ o = o
 cmpPair o _ = o
 
--- ---------------------------------------------------------------------------
--- 解析器（parse_bt / parse_mn）
--- ---------------------------------------------------------------------------
+-- 解析器
 
--- | BTBMS 文本 -> 表达式；失败返回 'ErrParse'。
 parseBt :: String -> Either Err BtExpr
 parseBt s =
   case forest 0 0 s of
@@ -150,7 +106,6 @@ parseBt s =
       | otherwise -> Left ErrParse
     Left e -> Left e
 
--- | 递归下降解析一列森林。@left@ 为可见左界（Python @left@）。
 forest :: Int -> Int -> String -> Either Err (BtExpr, Int)
 forest left pos0 s = go pos0 []
   where
@@ -174,7 +129,6 @@ forest left pos0 s = go pos0 []
                           then Left ErrParse
                           else go p3 (ents' : cols)
 
--- | 解析一列内部的若干条目；返回（逆序累积后已反转的条目, 结束位置）。
 parseEntries :: Int -> Int -> String -> [BtEntry] -> Either Err ([BtEntry], Int)
 parseEntries p j s acc =
   if take 1 (drop p s) == ")"
@@ -204,7 +158,6 @@ parseEntries p j s acc =
         then parseEntries (p + 1) j s acc
         else Right (reverse acc, p)
 
--- | ωMN 文本 -> 表达式；失败返回 'ErrParse'。
 parseMn :: String -> Either Err MnExpr
 parseMn s = go 0 []
   where
@@ -230,9 +183,7 @@ parseMn s = go 0 []
                         then Left ErrParse
                         else entries p2 cols ((parent, sep) : acc)
 
--- ---------------------------------------------------------------------------
--- 序列化（show_bt / show_mn）
--- ---------------------------------------------------------------------------
+-- 序列化
 
 showBt :: BtExpr -> String
 showBt = concatMap showCol
@@ -248,10 +199,7 @@ showMn = concatMap showCol
     showCol c = "(" ++ concatMap showEntry c ++ ")"
     showEntry (p, d) = replicate (fromIntegral d + 1) ',' ++ show (p + 1)
 
--- ---------------------------------------------------------------------------
--- MultiCol 代数（_norm / _val / _tail / _cmp / _seq_cmp / _inc0 / _dec0 /
--- _shift0 / _shift_below / _trunc_only / _trunc_and_unpack）
--- ---------------------------------------------------------------------------
+-- MultiCol 代数
 
 norm :: [Block] -> MultiCol
 norm blocks =
@@ -365,9 +313,7 @@ truncAndUnpack c k1 =
        in norm (([val c 0 i | i <- [0 .. k1 - 1]] ++ v1, t1) : drop 2 c)
     else norm [([val c 0 i | i <- [0 .. k1 - 1]], 0)]
 
--- ---------------------------------------------------------------------------
--- 父项表（_to_parents / _anc_masks_0 / _row_k_anc_is_0）
--- ---------------------------------------------------------------------------
+-- 父项表
 
 toParents :: [MultiCol] -> Either Err Parents
 toParents layers = go [] 0
@@ -490,15 +436,11 @@ rowKAncIs0 parents idx k target = walk 256 (Just idx)
               np = if k < length fp0 then Just (fp0 !! k) else wp0
            in walk (n - 1) np
 
--- ---------------------------------------------------------------------------
--- 块级展开与逆（_try_collapse_repl / _uncollapse_cols / _expand_fin_block /
--- _undo_expand_fin_block / _expand_w_block / _undo_expand_w_block）
--- ---------------------------------------------------------------------------
+-- 块级展开与逆
 
 eqMc :: MultiCol -> MultiCol -> Bool
 eqMc a b = cmpMc a b == EQ
 
--- | 折叠 repl 中重复平移的副本（Python @_try_collapse_repl@，原地修改 -> 纯函数）。
 tryCollapseRepl :: [MultiCol] -> MultiCol -> Int -> Int -> Bool -> Either Err [MultiCol]
 tryCollapseRepl repl0 yHead b kb isFinStage = go repl0 True
   where
@@ -594,7 +536,6 @@ tryCollapseRepl repl0 yHead b kb isFinStage = go repl0 True
           unshifted <- mapM (\t -> shiftBelow (repl !! t) lvl (- delta) rLim) [bi + l .. stopC - 1]
           Right $ take bi repl ++ unshifted ++ drop stopC repl
 
--- | @_uncollapse_cols@ 的逆操作；返回（新 stop, 父项表）。
 uncollapseCols :: [MultiCol] -> Int -> Int -> Int -> Int -> Int -> Bool -> Either Err (Int, Parents)
 uncollapseCols cols0 yIdx s stop b kb isFinStage = do
   parents0 <- toParents (take stop cols0)
@@ -669,7 +610,7 @@ firstJust f (x : xs) = case f x of
   Just y -> Just y
   Nothing -> firstJust f xs
 
--- 关联表（Python dict）：t_sh 键 (列, 块)；f_sh 键 (列, 块, 行)。
+-- 关联表：t_sh 键 (列, 块)，f_sh 键 (列, 块, 行)。
 type TMap = [((Int, Int), Bool)]
 type FMap = [((Int, Int, Int), Bool)]
 
@@ -684,7 +625,6 @@ extendThresh cols stop thresh
   | stop < length cols && cmpMc (cols !! stop) thresh >= EQ = extendThresh cols (stop + 1) thresh
   | otherwise = stop
 
--- | Python @_expand_fin_block@。
 expandFinBlock :: [MultiCol] -> Int -> Either Err [MultiCol]
 expandFinBlock matrix b = go matrix 0
   where
@@ -772,7 +712,6 @@ expandFinBlock matrix b = go matrix 0
       (newBlks, tSh', fSh') <- foldM step ([], tSh, fSh) (zip [0 ..] c)
       Right (newBlks, tSh', fSh')
 
--- | Python @_undo_expand_fin_block@。
 undoExpandFinBlock :: [MultiCol] -> Int -> Either Err [MultiCol]
 undoExpandFinBlock matrix b = go matrix (length matrix - 1)
   where
@@ -821,7 +760,6 @@ undoExpandFinBlock matrix b = go matrix (length matrix - 1)
 
 data UndoMode = FinMode | WMode deriving (Eq)
 
--- | 展开逆过程的逐列还原（fin / w 共用，差异由模式参数给出）。
 undoRows ::
   [MultiCol]
   -> Int
@@ -879,7 +817,6 @@ undoRows cols yIdx s stop parents x b kb reaches mode = loop s [] [] []
           (newBlks, tSh', fSh') <- foldM step ([], tSh, fSh) (zip [0 ..] c)
           loop (pos + 1) (norm newBlks : repl) tSh' fSh'
 
--- | Python @_expand_w_block@。
 expandWBlock :: [MultiCol] -> Int -> Either Err [MultiCol]
 expandWBlock matrix b = go matrix 0
   where
@@ -959,7 +896,6 @@ expandWBlock matrix b = go matrix 0
       (newBlks, tSh', fSh') <- foldM step ([], tSh, fSh) (zip [0 ..] c)
       Right (newBlks, tSh', fSh')
 
--- | Python @_undo_expand_w_block@。
 undoExpandWBlock :: [MultiCol] -> Int -> Either Err [MultiCol]
 undoExpandWBlock matrix b = go matrix (length matrix - 1)
   where
@@ -1006,11 +942,7 @@ undoExpandWBlock matrix b = go matrix (length matrix - 1)
                                              else take yIdx cols ++ repl ++ drop stop cols
                                      go cols' (j - 1)
 
--- ---------------------------------------------------------------------------
--- Stage 3：普通列 <-> 三角列（_expand_at / _undo_tail / _ord_to_tri_stage3 /
--- _is_in_active_w_span / _tri_to_ord_stage3 / _ordinary_to_triangular /
--- _triangular_to_ordinary）
--- ---------------------------------------------------------------------------
+-- 普通列 <-> 三角列
 
 expandAt :: [MultiCol] -> Int -> Int -> MultiCol -> Int -> Either Err ([MultiCol], Bool)
 expandAt cols j k1 y end = do
@@ -1663,9 +1595,7 @@ unfoldWRuns cols j k k1 xW xwBound subStart subStop allowFinal mCtxStop pSub _pW
           advance pSub' (i + 1)
       | otherwise = i
 
--- ---------------------------------------------------------------------------
 -- 桥接：BTBMS <-> MultiCol <-> ωMN
--- ---------------------------------------------------------------------------
 
 cmpBtExpr :: BtExpr -> BtExpr -> Ordering
 cmpBtExpr a b = cmpList cmpCol a b
@@ -1902,10 +1832,7 @@ triangularToOrdinary matrix
           c2 <- undoExpandFinBlock c1 (b + 1)
           loop c2 (b + 1) bMax
 
--- ---------------------------------------------------------------------------
--- ω-Y <-> ωMN 山脉互译（_vcmp / _vinc / _dim_diff / omega_y_to_omn /
--- omn_to_omega_y）
--- ---------------------------------------------------------------------------
+-- ω-Y <-> ωMN 山脉互译
 
 vcmp :: [Integer] -> [Integer] -> Ordering
 vcmp a b
@@ -2141,9 +2068,7 @@ setVal nodes k v = Right (map (\(kk, n) -> if kk == k then (kk, n {rnVal = v}) e
 sortByKey :: [(Int, a)] -> [(Int, a)]
 sortByKey = sortOn fst
 
--- ---------------------------------------------------------------------------
--- 公开 API：六向互译（String -> Either String String）
--- ---------------------------------------------------------------------------
+-- 公开 API：六向互译
 
 splitComma :: String -> [String]
 splitComma s =
@@ -2190,7 +2115,6 @@ omnToBtbmsExpr x = do
       bt <- mnCompToBt c
       go (out ++ shiftBt bt (fromIntegral (length out))) cs
 
--- | BTBMS 文本 → ωMN 文本。
 btbmsToOmn :: String -> Either String String
 btbmsToOmn s
   | null s = Left kParseError
@@ -2200,7 +2124,6 @@ btbmsToOmn s
         Left e -> Left (errText e)
         Right out -> Right (showMn out)
 
--- | ωMN 文本 → BTBMS 文本。
 omnToBtbms :: String -> Either String String
 omnToBtbms s
   | null s = Left kParseError
@@ -2210,7 +2133,6 @@ omnToBtbms s
         Left e -> Left (errText e)
         Right out -> Right (showBt out)
 
--- | ω-Y 序列文本 → ωMN 文本。
 omegaYToOmn :: String -> Either String String
 omegaYToOmn s
   | null s = Left kParseError
@@ -2220,7 +2142,6 @@ omegaYToOmn s
         Left e -> Left (errText e)
         Right mn -> Right (showMn mn)
 
--- | ωMN 文本 → ω-Y 序列文本（逗号分隔正整数）。
 omnToOmegaY :: String -> Either String String
 omnToOmegaY s
   | null s = Left kParseError
@@ -2230,13 +2151,11 @@ omnToOmegaY s
         Left e -> Left (errText e)
         Right seq -> Right (intercalate "," (map show seq))
 
--- | ω-Y 序列文本 → BTBMS 文本。
 omegaYToBtbms :: String -> Either String String
 omegaYToBtbms s = do
   mnStr <- omegaYToOmn s
   omnToBtbms mnStr
 
--- | BTBMS 文本 → ω-Y 序列文本。
 btbmsToOmegaY :: String -> Either String String
 btbmsToOmegaY s = do
   omnStr <- btbmsToOmn s

@@ -1,4 +1,4 @@
--- | DEN1 记号（id=den1），逐行对齐 C++ @Header/notation/den1.hpp@。
+-- 对应 C++ notation/den1.hpp
 module OmegaY.Fam.Den.Den1
   ( expandText
   , expandTextAlter
@@ -15,7 +15,6 @@ data Den1Expr = Den1Expr
   { d1Rows :: [[Int]]
   }
 
--- | TS: toShort —— 主行 slice(1, -step) 再补最后一个值。
 toShortRow :: [Int] -> [Int]
 toShortRow row =
   appendSliceExceptTail row 1 (headDef 0 row)
@@ -106,7 +105,6 @@ cut raw
           rows' = if null rows then [] else [parents] ++ drop 1 rows
        in Den1Expr rows'
 
--- | isAncestor(R, i, j)：R 为父标号列表，j 为 1 起主行下标。
 isAncestor :: [Int] -> Int -> Int -> Bool
 isAncestor r i j = go j
  where
@@ -188,7 +186,6 @@ comp raw i t =
         if shortRow
           then appendSliceExceptTail ri 1 step ++ appendSliceFrom ri (1 + step)
           else appendSliceFrom ri 1
-      -- 第一批：对 r=0..u-1 构造新行，落到 rows0 的 i+r 位置
       batch1 =
         [ ( i + r
           , (li + r)
@@ -199,7 +196,6 @@ comp raw i t =
           )
         | r <- [0 .. u - 1]
         ]
-      -- 后续行平移
       m x = if x < i then x else x + u
       laterRows = [ii | ii <- [i .. length (d1Rows raw) - 1]]
       buildLater ii =
@@ -221,9 +217,7 @@ comp raw i t =
             , (headDef 0 rawRow + (if flag then u else 0)) : valsSorted
             )
       batch2 = map buildLater laterRows
-      -- 合成主体行：先 rows0，再把 batch1/batch2 按位置写入/追加
       placed = foldl applyBatch rows0 (batch1 ++ batch2)
-      -- 父标号列表
       parentsOld = headDef [] (d1Rows raw)
       parents0 = take (min i (length parentsOld)) parentsOld
       parents1 = parents0 ++ [i + r | r <- [0 .. u - 1]]
@@ -293,7 +287,6 @@ expand raw fsTerm longer
                       else
                         let e = foldl (\e _ -> extend e) expr0 [1 .. fsTerm]
                          in if longer then copy e 1 else cut e
-                  -- 对复制区逐行 fullcomp
                   expr2 =
                     foldl
                       ( \e i ->

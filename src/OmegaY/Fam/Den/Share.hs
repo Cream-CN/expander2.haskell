@@ -1,4 +1,4 @@
--- | DEN 族公共骨架，逐行对齐 C++ @Header/notation/denshare.hpp@。
+-- 对应 C++ notation/denshare.hpp
 module OmegaY.Fam.Den.Share
   ( DenEntry (..)
   , maxInt32
@@ -28,13 +28,11 @@ data DenEntry = DenEntry
   , deMarked :: !Bool
   } deriving (Eq, Show)
 
--- | INT_MAX（C++ 侧 parse_digits 的截断上限）。
 maxInt32 :: Int
 maxInt32 = 2147483647
 
 -- 文本解析（对齐 TextParser）
 
--- | 只跳过空格 @' '@（不跳 tab / 换行）。
 skipSpaces :: String -> String
 skipSpaces = dropWhile (== ' ')
 
@@ -47,7 +45,6 @@ matchLit lit s =
   let n = length lit
    in if take n s == lit then Just (drop n s) else Nothing
 
--- | 解析一串十进制数字（先跳过空格）；越 10 位按 INT_MAX 截断。
 parseDigits :: String -> Maybe (Int, String)
 parseDigits s0 =
   let s = skipSpaces s0
@@ -67,15 +64,12 @@ parseDigits s0 =
 rowValuesE :: [DenEntry] -> [Int]
 rowValuesE = map deValue
 
--- | 越界读 0。
 atV :: [Int] -> Int -> Int
 atV xs i = if i >= 0 && i < length xs then xs !! i else 0
 
--- | 越界读 0。
 atE :: [DenEntry] -> Int -> Int
 atE es i = if i >= 0 && i < length es then deValue (es !! i) else 0
 
--- | 越界读空行。
 rowAtE :: [[a]] -> Int -> [[a]]
 rowAtE rows i = if i >= 0 && i < length rows then [rows !! i] else []
 
@@ -101,7 +95,6 @@ containsAnyNotIn :: [Int] -> Int -> Int -> [Int] -> Bool
 containsAnyNotIn v i1 i2 tcheck =
   any (\i -> i < length v && not (v !! i `elem` tcheck)) [i1 .. i2]
 
--- | 第一个"不愉快"行下标；找不到返回 -1。
 pleasantUntil :: [[Int]] -> [Int] -> Int
 pleasantUntil rows tcheck
   | null tcheck = (-1)

@@ -1,4 +1,3 @@
--- | 记号族 dbms（15 个 id）。实现者：仅在本目录内新增模块。
 module OmegaY.Fam.Dbms.Family (familyNotations) where
 import OmegaY.Notation.Types (Notation, textAlterNotation)
 import qualified OmegaY.Fam.Dbms.Up1Dbms as Up1
@@ -47,12 +46,10 @@ familyNotations =
       SΩSq.expandText SΩSq.expandAlter ""
   , textAlterNotation "ts-2-dbms" "TS2DBMS" ["MN","DBMS","文本"]
       Ts2.expandText Ts2.expandAlter ""
+  -- 已知差异（ts-omega-dbms）：Height=[HeightEntry{anchor,position}] 的 CNF 互转与 C++
+  -- 对不上，(1^(1@w)) 这类输入解析失败。位置在 TsOmegaDbms.convertMatrixOne 的
+  -- to_relative=False 分支：suspend 结果 [[],[(1,HE 0 [])]] 的 pureLow 被判成 anchor=1，
+  -- 需要对照 C++ clean_matrix_padding 的 anchor 重置逻辑修。
   , textAlterNotation "ts-omega-dbms" "TSωDBMS" ["MN","DBMS","文本"]
       TsΩ.expandText TsΩ.expandAlter ""
-  -- ts-omega-dbms 暂未纳入：Height=[HeightEntry{anchor,position}] 的 CNF 互转在
-  -- cnfToTsOmega(omega) 路径上与 C++ 存在差异（parseOrdinal "w" 后 convert_matrix
-  -- 的 low_column 判定不通过），导致 (1^(1@w)) 类输入解析失败。已定位在
-  -- TsOmegaDbms.hs 的 convertMatrixOne/to_relative=False 分支对 suspend 结果
-  -- [[],[(1,HE 0 [])]] 的 pureLow 判定（anchor=1 而非 0），需对照 C++
-  -- clean_matrix_padding 的 anchor 重置逻辑修正。
   ]

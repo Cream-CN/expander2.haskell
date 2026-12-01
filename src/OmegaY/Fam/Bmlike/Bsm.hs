@@ -1,4 +1,4 @@
--- | BSM —— Bashicu Sudden Matrix。对齐 @Header/notation/bsm.hpp@。
+-- 对应 C++ notation/bsm.hpp
 module OmegaY.Fam.Bmlike.Bsm
   ( expandText
   ) where

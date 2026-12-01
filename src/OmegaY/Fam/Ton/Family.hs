@@ -1,4 +1,3 @@
--- | 记号族 ton（9 个 id）。
 module OmegaY.Fam.Ton.Family (familyNotations) where
 
 import OmegaY.Notation.Types (Notation, textAlterNotation)

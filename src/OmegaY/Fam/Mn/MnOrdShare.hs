@@ -1,12 +1,10 @@
--- | e0MN 族共享核心：序数(Ordinal) / 表达式(Expr) 的解析、显示与基本列机制。
---   逐行对齐 C++ @Header/notation/mnordshare.hpp@。
+-- 对应 C++ notation/mnordshare.hpp
 module OmegaY.Fam.Mn.MnOrdShare
   ( Term(..)
   , Ordinal
   , Entry(..)
   , Column
   , Expr
-  -- * 构造与判定
   , ordNat
   , ordOne
   , isZero
@@ -16,20 +14,16 @@ module OmegaY.Fam.Mn.MnOrdShare
   , isLimitExpr
   , predecessor
   , towerIndex
-  -- * 序数比较
   , ordCompare
   , ordEq
   , ordIsSuccessor
-  -- * 序数运算
   , ordFS
   , shiftOrdNumbers
-  -- * 解析与显示
   , parseOrd
   , ordToPlain
   , parseExpr
   , colToPlain
   , exprToPlain
-  -- * 基本列机制
   , down
   , rfl
   , fs
@@ -162,7 +156,6 @@ shiftOrdNumbers a cutoff d strong = map go a
 
 -- 解析与显示
 
--- | ω 的哨兵字符（与 C++ '\x7F' 对应）。
 kW :: Char
 kW = '\x7F'
 

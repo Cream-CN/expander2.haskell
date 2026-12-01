@@ -1,12 +1,5 @@
--- | 互译器注册表：唯一登记处，对齐 C++ 侧 @Expander.cpp@ 的 @kTranslatorTable@。
---
--- 新增互译器的流程见 @docs/互译器规范.md@：
---
---   1. 在 @src/OmegaY/Translator/<Name>.hs@ 实现互译函数（纯函数，
---      返回 @Either String String@，错误文本用 'kParseError' / 'kRangeError'
---      / 'kNotSupported'）；
---   2. 在本文件的 'translators' 末尾追加一条 'Translator' 条目；
---   3. 补文档与 golden 用例，跑 @test/translator/run.py@ 自检。
+-- 互译器唯一登记处：顺序即 CLI 与 UI 下拉框的顺序。新增一条要同时补 golden 用例，
+-- 流程见 docs/互译器规范.md。
 module OmegaY.Translator
   ( Translator (..)
   , translators
@@ -20,11 +13,6 @@ import OmegaY.Translator.Types
 import qualified OmegaY.Translator.BtbmsOmn as BtbmsOmn
 import qualified OmegaY.Translator.ZeroYBms as ZeroYBms
 
--- | 全部互译器（顺序即 UI 下拉框 / CLI 列表顺序）。
---
--- 前三条移植自 C++ 侧 @kTranslatorTable@（identity / 0y-to-bms / bms-to-0y）；
--- 其余六条的核心逻辑提取自 Python 参考实现 @134258a.py@（BTBMS / ωMN / ω-Y
--- 三向互译，覆盖 @[0, V(omega^2))@）。
 translators :: [Translator]
 translators =
   [ Translator
@@ -114,10 +102,8 @@ translators =
       }
   ]
 
--- | 按 id 查互译器（id 全局唯一）。
 byTranslatorId :: String -> Maybe Translator
 byTranslatorId ident = find ((== ident) . trId) translators
 
--- | 跑一个互译器；错误文本与结果共用同一字符串通道（同 C++ 契约）。
 runTranslator :: Translator -> String -> String
 runTranslator = trTranslate

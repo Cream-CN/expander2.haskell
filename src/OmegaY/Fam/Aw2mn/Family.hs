@@ -1,4 +1,3 @@
--- | 记号族 aw2mn（4 个 id）。
 module OmegaY.Fam.Aw2mn.Family (familyNotations) where
 import OmegaY.Notation.Types (Notation)
 import OmegaY.Fam.Aw2mn.Aw2mn (aw2mnNotation)

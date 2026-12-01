@@ -1,4 +1,4 @@
--- | mrss121（MrSS1.2.1）：文本型记号，对齐 C++ @notation/MrSS121.hpp@。
+-- 对应 C++ notation/MrSS121.hpp
 module OmegaY.Fam.Mrss.Mrss121
   ( mrss121Notation
   ) where

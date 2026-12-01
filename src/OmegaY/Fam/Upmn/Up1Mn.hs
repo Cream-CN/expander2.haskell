@@ -1,6 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | up1mn（UP1MN）。移植 up1mn.hpp。
--- Expr = [[Int]]（0-based value，无 sep）。
 module OmegaY.Fam.Upmn.Up1Mn (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common

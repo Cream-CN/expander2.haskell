@@ -1,4 +1,3 @@
--- | BMS 族核心（10 个版本共享骨架，按 ver code 分支）。
 module OmegaY.Fam.Bms.BmsCore
   ( Version (..)
   , verCode
@@ -32,7 +31,6 @@ verCode V4  = 400
 updateAt :: Int -> a -> [a] -> [a]
 updateAt i v xs = take i xs ++ [v] ++ drop (i + 1) xs
 
--- | C 数组下标：row + col * nr
 cGet :: Array Int Int -> Int -> Int -> Int -> Int
 cGet c nr r col = c A.! (r + col * nr)
 
@@ -158,7 +156,6 @@ bsGeneric :: Int -> Matrix -> [Int] -> Array Int Int -> Int -> Int
 bsGeneric ver s delta0 c0 n nr = (bad, delta', c')
   where
     row = nr - 1
-    -- Step 1: Delta 清零，找 bad
     (bad, delta1) = findBad 0 (replicate nr 0)
     findBad k d
       | k > n = (0, d)
@@ -175,7 +172,6 @@ bsGeneric ver s delta0 c0 n nr = (bad, delta', c')
                 else let d' = updateAt l (matAt s l n - matAt s l (n - k)) d
                      in scanL (l + 1) d'
           | otherwise = Nothing
-    -- Step 2: 按 ver 算 C
     c1 = postProcess ver s c0 n nr row bad
     delta' = delta1
     c' = c1
@@ -395,7 +391,6 @@ bmsIsStandard ver0 s = chkStd s == 0
     nc = matCols s
     nr = matRows s
 
-    -- 第一步：求 row（最高非零行）
     row0 = foldl stepRow 0 [0 .. nc - 1]
       where
         stepRow r i
@@ -403,7 +398,6 @@ bmsIsStandard ver0 s = chkStd s == 0
           | otherwise = foldl (\r2 j -> if matAt s j i > 0 then j else r2)
                               r [r + 1 .. nr - 1]
 
-    -- 第二步：找 p
     pVal = findP 0
       where
         findP i
@@ -427,7 +421,6 @@ bmsIsStandard ver0 s = chkStd s == 0
       | pVal == 1 = 1
       | otherwise =
           let p = pVal
-              -- SA = 前 p+1 列，截断到 rRows 行
               saCols = [ [ matAt s r c | r <- [0 .. rRows - 1] ]
                        | c <- [0 .. p]
                        ]

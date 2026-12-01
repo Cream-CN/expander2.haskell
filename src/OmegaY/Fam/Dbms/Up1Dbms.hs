@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | UP1DBMS（id: up1dbms）。忠实移植 up1dbms.hpp。
 module OmegaY.Fam.Dbms.Up1Dbms (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common

@@ -1,5 +1,4 @@
--- | MrSS（三角形嵌套序列）公共表示与 MrSS1.2.1 展开，对齐 C++ 侧
---   @common/mrssshare.hpp@ 与 @notation/MrSS121.hpp@。
+-- 对应 C++ common/mrssshare.hpp
 module OmegaY.Mrss
   ( Expr (..)
   , mrssParse
@@ -26,7 +25,6 @@ data Expr = Atom Int | Node [Expr]
 
 -- 解析与序列化
 
--- | 解析 @1,(2,3),4@ 形式；失败返回 Nothing（C++ 抛/返回 nullopt）。
 mrssParse :: String -> Maybe [Expr]
 mrssParse s = do
   (seq, rest) <- parseSequenceUntil Nothing (dropWhile isSpace s)
@@ -46,7 +44,6 @@ intercalateComma [] = ""
 intercalateComma [x] = x
 intercalateComma (x : xs) = x ++ "," ++ intercalateComma xs
 
--- | @end@ 为终止字符（@Just ')'@ 或 Nothing 表示读到结尾）。
 parseSequenceUntil :: Maybe Char -> String -> Maybe ([Expr], String)
 parseSequenceUntil end s0 = go [] (dropWhile isSpace s0)
  where
@@ -115,7 +112,6 @@ lastValue (Atom v) = v
 lastValue (Node []) = 0
 lastValue (Node cs) = lastValue (last cs)
 
--- | 只在最右侧分支加 delta（对齐 C++ @add_value@）。
 addValue :: Expr -> Int -> Expr
 addValue (Atom v) d = Atom (v + d)
 addValue (Node []) _ = Node []
@@ -132,7 +128,6 @@ toIntSequence = mapM f
 
 -- MrSS1.2.1 展开
 
--- | @startsWith a b@：a 的最左下降链以 b 开头（对齐 C++ @starts_with@）。
 startsWith :: Expr -> Expr -> Bool
 startsWith (Atom a) (Atom b) = a == b
 startsWith (Node cs) (Atom b) = maybe False (`startsWith` Atom b) (safeHead cs)
@@ -162,7 +157,6 @@ findBadRoot seq
 difference :: Expr -> Expr -> Int
 difference lastE root = lastValue lastE - lastValue root - 1
 
--- | 展开主体：@bad@ 段按 @diff * i@ 平移 @term@ 次，并对根值做补足。
 replaceLast :: [Expr] -> [Expr] -> Int -> Int -> [Expr]
 replaceLast seq bad diff term =
   let result0 = init seq
@@ -178,7 +172,6 @@ replaceLast seq bad diff term =
            in loop result1 0
         else result1
 
--- | 记号极限以外的一步展开；结构与 C++ @expand_y_1@ / @expand_high@ 相同。
 mrssStep :: [Expr] -> Int -> [Expr]
 mrssStep seq term
   | null seq = []
@@ -198,14 +191,12 @@ mrssExpand seq term0
       let term = max 1 term0
        in mrssStep seq term
 
--- | 文本入口：解析失败返回 @[]@（对齐 C++ @expand_string@）。
 mrssExpandText :: String -> Int -> String
 mrssExpandText text term0 =
   case mrssParse text of
     Nothing -> "[]"
     Just e -> mrssToString (mrssExpand e (max 1 term0))
 
--- | INotation 的默认 FS 截断：按 MrSS 解析，成功且长度 > 1 时去掉末元素。
 mrssTruncate :: String -> Int -> String
 mrssTruncate out _ =
   case mrssParse out of

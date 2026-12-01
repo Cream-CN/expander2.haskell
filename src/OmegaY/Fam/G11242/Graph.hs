@@ -1,4 +1,4 @@
--- | RPD / ARD / ARD2（11242 家族）：忠实移植 C++ @notation/graph11242.hpp@。
+-- 对应 C++ notation/graph11242.hpp
 module OmegaY.Fam.G11242.Graph
   ( rpdNotation
   , ardNotation
@@ -65,7 +65,6 @@ sortDescEdge = sortBy (\a b -> case edgeCompare a b of
   GT -> LT
   EQ -> EQ)
 
--- | 按父列 p 取 pairCompare 最大者，再按 p 降序做“天际线”剪枝。
 skyline :: [Edge] -> [Edge]
 skyline col =
   let best = M.fromListWith pickMax [(eP e, e) | e <- col]
@@ -270,7 +269,6 @@ parse kind raw = case routeOr of
     | j < n && s !! j == ',' = parseCol (j + 1) acc
     | otherwise = pure (acc, j)
 
--- | 从整串第 i 位起读十进制数字；返回 (值, 结束位置, 是否读到数字)。
 readDigitsAt :: Int -> String -> (Int, Int, Bool)
 readDigitsAt i s =
   let (ds, _) = span isDigit (drop i s)

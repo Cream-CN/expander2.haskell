@@ -1,4 +1,3 @@
--- | 文本 ⇄ 数据的解析与序列化，对齐 C++ 侧 omegay::common 的 sequence / Matrix。
 module OmegaY.Parse
   ( parseSequence
   , parseIntStrict
@@ -22,7 +21,8 @@ parseSequence s =
   , Just v <- [stoi tok]
   ]
 
--- | 对齐 @std::stoi@ 且带溢出判定（C++ 侧 out_of_range 也进 catch 分支）。
+-- 对齐 std::stoi：前导可带正负号；溢出 int32 视为失败（C++ 的 out_of_range 同样
+-- 被 catch 掉）。平台 Int 是 64 位，所以这里必须显式夹到 32 位边界。
 parseIntStrict :: String -> Maybe Int
 parseIntStrict s0 =
   let hs = dropWhile isSpace s0
@@ -37,7 +37,6 @@ parseIntStrict s0 =
           let v = sign * digitsToInt ds
            in if v < -2147483648 || v > 2147483647 then Nothing else Just v
 
--- | 对齐 @std::stoi@：解析前导可选符号 + 十进制数字；无数字则失败。
 stoi :: String -> Maybe Int
 stoi s0 =
   case s0 of
@@ -61,7 +60,6 @@ splitOn sep s = go s
           [] -> [a]
           (_ : rest) -> a : go rest
 
--- | 空序列输出 @[]@，否则逗号连接。
 seqToString :: [Int] -> String
 seqToString [] = "[]"
 seqToString xs = intercalate' "," (map show xs)
@@ -70,10 +68,7 @@ seqToString xs = intercalate' "," (map show xs)
   intercalate' _ [x] = x
   intercalate' sep (x : xs) = x ++ sep ++ intercalate' sep xs
 
--- | 解析形如 @(0,0)(1,1)[3]@ 的 BMS 表达式，返回矩阵与可选的 [n]。
---
---   行数取所有列中出现过的最大行数；短列补 0；@'['@ 之后为 term。
---   与 C++ @parse_matrix@ 逐字符行为一致（空白跳过，非法字符重置数字累积）。
+-- 两遍扫描：先由 '[' 之前括号内的最大逗号数定行数，再逐字符累积落列。
 parseMatrix :: String -> (Matrix, Maybe Int)
 parseMatrix s =
   let nr = maxRowCount s
@@ -83,7 +78,7 @@ parseMatrix s =
           let (cols, mterm) = secondPass nr s
            in (fromColumns cols, mterm)
 
--- 第一遍：只统计 '(' … ')' 内逗号数（在 '[' 之前）。
+-- 第一遍：统计行数。
 maxRowCount :: String -> Int
 maxRowCount = go 0 0 False
  where
@@ -96,10 +91,8 @@ maxRowCount = go 0 0 False
     | c == ')' = go (if inParen && rowCnt > nr then rowCnt else nr) rowCnt False cs
     | otherwise = go nr rowCnt inParen cs
 
--- 第二遍：逐字符累积数字，遇 ')' 落列。
---
--- 注意 C++ 原实现里 @sign/neg@ 只被赋值、从未参与计算（@(void)sign@），
--- 因此本函数同样忽略负号，只累加十进制数字，逐位与原实现对齐。
+-- 第二遍：逐字符累积数字，遇 ')' 落列。负号照抄 C++ 的处理：只置 sign，从不参与
+-- 计算，所以 '-' 只当成「已见到数字」，结果按非负解析。
 secondPass :: Int -> String -> ([[Int]], Maybe Int)
 secondPass nr s0 = go 0 [] Nothing (replicate nr 0) False s0
  where
@@ -116,7 +109,7 @@ secondPass nr s0 = go 0 [] Nothing (replicate nr 0) False s0
         let ds = takeWhile isDigit rest
          in (reverse cols, Just (if null ds then 0 else digitsToInt ds))
       _ | isDigit c ->
-            -- C++ 侧列缓冲固定 128 行；越界后继续消费字符，但不再写值。
+            -- C++ 列缓冲固定 128 行：越界后继续吃字符，但不再写值。
             if row >= 128
               then go row cols mterm cur hasDigit rest
               else
@@ -124,16 +117,13 @@ secondPass nr s0 = go 0 [] Nothing (replicate nr 0) False s0
                     v = 10 * prev + (fromEnum c - fromEnum '0')
                     cur' = if row < nr then replaceAt row v cur else cur
                  in go row cols mterm cur' True rest
-        | c == '-' ->
-            -- 与 C++ 一致：负号只影响未使用的 sign，实际按非负解析
-            go row cols mterm cur True rest
+        | c == '-' -> go row cols mterm cur True rest
         | c `elem` " \t\n\r" -> go row cols mterm cur hasDigit rest
         | otherwise -> go row cols mterm cur False rest
 
 replaceAt :: Int -> a -> [a] -> [a]
 replaceAt i v xs = take i xs ++ [v] ++ drop (i + 1) xs
 
--- | 序列化为 @(a,b)(c,d)...@；term > 0 时追加 @[term]@（对齐 C++）。
 matrixToString :: Matrix -> Int -> String
 matrixToString m term =
   concat
@@ -146,7 +136,6 @@ matrixToString m term =
   intercalate' _ [x] = x
   intercalate' sep (x : xs) = x ++ sep ++ intercalate' sep xs
 
--- | 把 @(1,2)(3)@ 解析成列的列表（不补 0，仅去掉 @[n]@ 尾巴）。
 parseBMCols :: String -> [[Int]]
 parseBMCols s =
   let body = takeWhile (/= '[') s

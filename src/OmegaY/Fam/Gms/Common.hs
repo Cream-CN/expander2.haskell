@@ -1,4 +1,3 @@
--- | GMS / LPMS 族共享底层工具。
 module OmegaY.Fam.Gms.Common
   ( FMat
   , Col
@@ -33,20 +32,16 @@ import OmegaY.Fam.Bmlike.Share (BmExpr (..), kParseError, parseBm)
 type Col = [Int]
 type FMat = [Col]
 
--- | GMS 内部错误统一坍缩为 @()@：边界处全部映射到 'kParseError'，
---   与 C++ @catch (const GmsError&) -> kParseError@ 一致。
 type GmsM = Maybe
 
 throwGms :: GmsM a
 throwGms = Nothing
 
--- | 越界读 0。
 val :: Col -> Int -> Int
 val col r
   | r < 0 || r >= length col = 0
   | otherwise = col !! r
 
--- | C++ @row_count@：非空时初值为 1（quirk：全空列也按 1 行算）。
 rowCount :: FMat -> Int
 rowCount a
   | null a = 0
@@ -67,7 +62,6 @@ isZeroCol col rows = all (\r -> val col r == 0) [0 .. rows - 1]
 addCols :: Col -> Col -> Int -> Col
 addCols a b rows = [ val a r + val b r | r <- [0 .. rows - 1] ]
 
--- | C++ @add_mat@：列数不一致时抛错。
 addMat :: FMat -> FMat -> Int -> GmsM FMat
 addMat a b rows
   | length a /= length b = throwGms
@@ -132,7 +126,6 @@ trimZeroRows a
           kept' = if null kept then [0] else kept
        in [ [ val col r | r <- kept' ] | col <- a ]
 
--- | C++ @fmat_to_string@：每列截尾随 0，空列显示 @(0)@。
 fmatToString :: FMat -> String
 fmatToString a = concatMap fmt a
  where
@@ -146,7 +139,6 @@ fmatToString a = concatMap fmt a
   joinVals [x] = x
   joinVals (x : xs) = x ++ "," ++ joinVals xs
 
--- | 解析后的矩形 Matrix -> 列向量表（与 C++ @from_matrix@ 同构）。
 fromMatrix :: Matrix -> FMat
 fromMatrix m =
   [ [ matAt m r c | r <- [0 .. matRows m - 1] ]

@@ -1,4 +1,3 @@
--- | Xy 族。只在本目录新增模块；familyNotations 只列已差分归零的 id。
 module OmegaY.Fam.Xy.Family (familyNotations) where
 import OmegaY.Fam.Xy.XyV1 (xyV1Notation)
 import OmegaY.Fam.Xy.XyV2 (xyV2Notation)

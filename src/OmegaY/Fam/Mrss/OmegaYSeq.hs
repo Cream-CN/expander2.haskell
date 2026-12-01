@@ -1,4 +1,4 @@
--- | omega-y-sequence（ω-Y sequence）：忠实移植 C++ @notation/omega_y.hpp@
+-- 对应 C++ notation/omega_y.hpp
 module OmegaY.Fam.Mrss.OmegaYSeq
   ( omegaYSeqNotation
   , omegaYMediumNotation
@@ -65,7 +65,6 @@ upR = fromMaybe (-1) . egUpR
 downR = fromMaybe (-1) . egDownR
 downL = fromMaybe (-1) . egDownL
 
--- | 对齐 C++ omega_y.hpp::vertical_increase（不截断 d 之后的元素）。
 verticalIncrease :: [Int] -> Int -> [Int]
 verticalIncrease y d0 =
   let d = max 0 d0

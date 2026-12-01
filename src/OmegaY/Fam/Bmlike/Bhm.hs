@@ -1,16 +1,15 @@
--- | BHM 与 nBM-BHM。对齐 @Header/notation/bhm.hpp@。
+-- 对应 C++ notation/bhm.hpp
 module OmegaY.Fam.Bmlike.Bhm
-  ( expandFs       -- ^ BHM FS
-  , expandAlter    -- ^ BHM FS_alter
-  , expandNFs      -- ^ nBM-BHM FS（参数 n）
-  , expandNAlter   -- ^ nBM-BHM FS_alter（参数 n）
+  ( expandFs
+  , expandAlter
+  , expandNFs
+  , expandNAlter
   ) where
 
 import OmegaY.Matrix
 import OmegaY.Fam.Bmlike.Share
 import OmegaY.Safe (headDef)
 
--- | FS 公共文本封装（对齐 @bmlike::expand_text_with@）。
 fsWith :: String -> Int -> Bool -> (Matrix -> Int -> Bool -> Matrix) -> String
 fsWith text term shorter core =
   case parseBm text of

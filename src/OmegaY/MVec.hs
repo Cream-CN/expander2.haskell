@@ -1,4 +1,3 @@
--- | 可增长的整数向量（ST 中的可变数组），语义对齐 C++ @std::vector<int>@。
 module OmegaY.MVec
   ( MVec
   , newMVec
@@ -18,7 +17,6 @@ import Control.Monad.ST (ST)
 import Data.Array.ST (STArray, newArray, readArray, writeArray)
 import Data.STRef (STRef, newSTRef, readSTRef, writeSTRef)
 
--- | 数组引用本身放在 STRef 中，容量不足时整体替换（对齐 vector 的扩容）。
 data MVec s = MVec
   { mvArr :: STRef s (STArray s Int Int)
   , mvCap :: STRef s Int
@@ -43,7 +41,6 @@ mvFromList xs = do
 mvLen :: MVec s -> ST s Int
 mvLen = readSTRef . mvSize
 
--- | 越界读到 0（对齐各记号对 vector 的防御性访问约定）。
 mvRead :: MVec s -> Int -> ST s Int
 mvRead v i = do
   n <- readSTRef (mvSize v)
@@ -75,7 +72,6 @@ mvPush v x = do
   writeArray arr n x
   writeSTRef (mvSize v) (n + 1)
 
--- | 改变逻辑长度；增长部分填 0（对齐 @vector::resize@）。
 mvResize :: MVec s -> Int -> ST s ()
 mvResize v newLen0 = do
   let newLen = max 0 newLen0

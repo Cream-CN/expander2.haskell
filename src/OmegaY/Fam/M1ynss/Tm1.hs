@@ -1,5 +1,4 @@
--- | 递归族 tm1（id @t--1y-(n+1)ss@）及其分支变体 abs/rel-bm1 共用的核心：
---   逐字移植 @notation/tm1ynss.hpp@ 的 @tm1_detail@（Node/Column/step 递归树）。
+-- 对应 C++ notation/tm1ynss.hpp
 module OmegaY.Fam.M1ynss.Tm1
   ( Node(..)
   , Column(..)
@@ -26,7 +25,6 @@ module OmegaY.Fam.M1ynss.Tm1
 
 import OmegaY.Fam.M1ynss.PP
 
--- | 列：arr 长度 n；step 为递归子表达式。
 data Column = Column { cArr :: [Int], cStep :: Node }
 data Node = Node { nCols :: [Column] }
 
@@ -89,7 +87,6 @@ isLimit e n
             then not (null (nCols (cStep lc)))
             else not (null (cArr lc)) && cArr lc !! 0 > 0
 
--- | 父表：每列 arr 存父列下标，step 存一个下标。
 data PCol = PCol { pArr :: [Int], pStep :: Int }
 
 indexOfLastNonneg :: [Int] -> Int

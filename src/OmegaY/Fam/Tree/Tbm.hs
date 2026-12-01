@@ -1,4 +1,3 @@
--- | TBM（超限巴斯丘矩阵）树形矩阵记号。
 module OmegaY.Fam.Tree.Tbm
   ( Expr (..)
   , Entry (..)
@@ -101,7 +100,6 @@ verticalCmp a b = go 0
 
 -- 竖直序列
 
--- | 在 V 中找到第一个 > pos 的下标；都不大于则返回 V.size。
 indexAfter :: [[Expr]] -> [Expr] -> Int
 indexAfter v pos = go 0
  where
@@ -139,7 +137,6 @@ columnVerticals col = reverse (snd (foldl step ([], []) col))
 
 -- parents
 
--- | 对每一列逐层求父项链。某行找不到父项时该列更高行不再生成（与 C++ 一致）。
 parents :: Expr -> [[[Expr]]] -> [[(Int, Int)]]
 parents (Expr mcols) v = allRows
  where

@@ -1,14 +1,5 @@
--- | bFOS 一阶片段：fos2.pdf 第 6–7 页与 fos1.pdf 第 3–5 页的“坏根 → 复制坏部”规则。
---
---   适用范围（明确边界）：
---
---   * 只接受一阶序列：顶层是序列，元素全是自然数；
---   * 自然数 1 表示后继，展开为其前驱；
---   * 其余情形按“父项 = 左边最右的小于末项的元素”取坏根，复制坏部 @n@ 次。
---
---   这不是完整 bFOS：二阶及以上的“次序列/顶序列/重合加法”未实现，
---   遇到嵌套项返回明确的未实现错误，不猜测语义。完整 bFOS 的规则见
---   @docs/FOS/SPEC_BFOS.md@ 与 @docs/FOS/OPEN.md@。
+-- bFOS 一阶片段：坏根复制。只接受一阶自然数序列，嵌套项直接报错。
+-- 二阶以上的次序列 / 重合加法未实现，边界见 docs/FOS/OPEN.md 第 5 节。
 module OmegaY.Fam.FOS.BFOS
   ( expandBFOSL1
   , subsequence1
@@ -18,7 +9,6 @@ module OmegaY.Fam.FOS.BFOS
 import OmegaY.Fam.FOS.Syntax
 import OmegaY.Notation.Types (Notation, textNotation)
 
--- | 一阶片段的单步展开。@n@ 为复制轮次（至少 1）。
 expandBFOSL1 :: Term -> Int -> Either String Term
 expandBFOSL1 t n0 =
   case t of
@@ -41,21 +31,14 @@ expandBFOSL1 t n0 =
  where
   errNested = "ERR:FOS bFOS 仅实现一阶片段（输入含嵌套项）"
 
--- | 最大的 @r@（0 起）使 @vals[r] < lastV@；末项之前寻找。
 lastIndexLtNat :: [Int] -> Int -> Maybe Int
 lastIndexLtNat vals lastV =
   case [i | (i, v) <- zip [0 ..] (init vals), v < lastV] of
     [] -> Nothing
     is -> Just (last is)
 
--- | 一阶次序列：按 fos2 p6 的 1 阶次元素规则
---   @(m,A,m+1,B) -> (m+1,B)@（B 内没有 <= m+1 的数）逐项取次元素。
---
---   前置条件：每个项都是自然数序列；非自然数项原样保留。
---   例（fos1 p5）：
---
---   > (0,(0,1),(0,1,2),(0,1,2,2),(0,1,2,2,1),(0,1,2,2,1,2),(0,1,2,2,1,2,2))
---   > -> ((1),(1,2),(1,2,2),(1),(1,2),(1,2,2))
+-- 一阶次序列：(m, A, m+1, B) 取成 (m+1, B)，要求 B 中没有 <= m+1 的数。
+-- 取不到就整项丢弃；非自然数项原样保留。
 subsequence1 :: Term -> Term
 subsequence1 (S xs0) = S (concatMap subOne xs)
  where

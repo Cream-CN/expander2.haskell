@@ -1,4 +1,3 @@
--- | 记号族 mn。
 module OmegaY.Fam.Mn.Family (familyNotations) where
 import OmegaY.Notation.Types (Notation)
 import OmegaY.Fam.Mn.E0Mn (e0MnNotation, strongE0MnNotation)

@@ -1,4 +1,3 @@
--- | btlynss（BTL）：mark 字段 + type 分派（star/mark/higher/lower）。
 module OmegaY.Fam.M1ynss.Btl
   ( expandBtl
   ) where

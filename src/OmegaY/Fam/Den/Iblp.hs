@@ -1,4 +1,4 @@
--- | iblp 记号（id=iblp），逐行对齐 C++ @Header/notation/iblp.hpp@。
+-- 对应 C++ notation/iblp.hpp
 module OmegaY.Fam.Den.Iblp
   ( expandText
   , expandTextAlter
@@ -74,7 +74,6 @@ data SeqItem = SeqItem
   , siIdx :: !Int
   }
 
--- | TS: seqFrom —— 返回 Nothing 表示无定义。
 seqFrom :: Den3Expr -> Int -> Int -> Maybe [SeqItem]
 seqFrom expr i j =
   let row = (d3Rows expr) !! i

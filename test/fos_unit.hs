@@ -1,9 +1,3 @@
--- | FOS 组件级断言，不依赖 CLI。
---
---   运行：
---
---   > ghc -O0 -isrc -outputdir .build-fos-unit -o .build-fos-unit/fos-unit test/fos_unit.hs
---   > .build-fos-unit/fos-unit
 module Main (main) where
 
 import OmegaY.Fam.FOS.BFOS

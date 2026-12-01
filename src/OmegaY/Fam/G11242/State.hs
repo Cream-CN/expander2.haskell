@@ -1,4 +1,3 @@
--- | 11242 家族内部用的小型状态单子（计算预算 + 计数器），只依赖 base。
 module OmegaY.Fam.G11242.State
   ( M (..)
   , runM
@@ -28,7 +27,6 @@ instance Monad (M s) where
     Left e -> Left e
     Right (a, s') -> unM (f a) s'
 
--- | 用初始状态跑完整个计算。
 runM :: M s a -> s -> Either String a
 runM (M g) s = case g s of
   Left e -> Left e
@@ -43,6 +41,5 @@ put s = M $ \_ -> Right ((), s)
 modify :: (s -> s) -> M s ()
 modify f = M $ \s -> Right ((), f s)
 
--- | 工作量计数器加一；超过上限即失败（上限由调用方在状态里判定）。
 tick :: M Int ()
 tick = M $ \s -> Right ((), s + 1)

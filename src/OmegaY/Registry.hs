@@ -1,4 +1,5 @@
--- | 唯一注册表：121 个记号，顺序与 C++ 侧 kMetaArray 一致。
+-- 记号总表。idOrder 逐字照抄 C++ kMetaArray 的顺序，缺哪个 id 由 missingIds 报出来；
+-- 枚举顺序另按显示名排，不影响按 id 取记号。
 module OmegaY.Registry
   ( allNotations
   , byId
@@ -29,7 +30,6 @@ import qualified OmegaY.Fam.Upmn.Family as Upmn
 import qualified OmegaY.Fam.Xy.Family as Xy
 import qualified OmegaY.Fam.Yseq.Family as Yseq
 
--- | 全部记号的来源池（顺序无关，最终按 idOrder 重排）。
 notationPool :: [Notation]
 notationPool =
   [ emptyNotation
@@ -59,7 +59,6 @@ notationPool =
     ++ G11242.familyNotations
     ++ FOS.familyNotations
 
--- | C++ @kMetaArray@ 的 id 顺序（121 项，逐字照抄）。
 idOrder :: [String]
 idOrder =
   [ "empty"
@@ -188,7 +187,6 @@ idOrder =
 poolMap :: M.Map String Notation
 poolMap = M.fromList [(nId n, n) | n <- notationPool]
 
--- | 按 kMetaArray 顺序排列（未实现的 id 自动缺省，见 'missingIds'）。
 rawNotations :: [Notation]
 rawNotations = [n | i <- idOrder, Just n <- [M.lookup i poolMap]]
 

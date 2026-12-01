@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | up2dbms v1 / v1b+ / v1c 共用外壳。差异仅在 v1flag / v1c。
 module OmegaY.Fam.Dbms.Up2DbmsCore (expandWith) where
 
 import OmegaY.Fam.Dbms.Common

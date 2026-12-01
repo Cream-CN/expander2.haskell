@@ -1,4 +1,4 @@
--- | xy-v1（X-Y V1）：忠实移植 C++ @notation/xy-v1.hpp@。
+-- 对应 C++ notation/xy-v1.hpp
 module OmegaY.Fam.Xy.XyV1
   ( xyV1Notation
   , expandXyV1

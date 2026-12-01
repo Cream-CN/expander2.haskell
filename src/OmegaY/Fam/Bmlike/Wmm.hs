@@ -1,4 +1,4 @@
--- | wMM —— Weak Mutant Matrix。对齐 @Header/notation/wmm.hpp@。
+-- 对应 C++ notation/wmm.hpp
 module OmegaY.Fam.Bmlike.Wmm
   ( expandFs
   , expandAlter
@@ -200,7 +200,6 @@ wmmExpand input fsterm = result
   lnzY = lastNonzero m0 lnzX
   lnz = gridAt m0 lnzX lnzY
 
-  -- 收集末列各项沿父链到达 LNZ-1 的位置
   vertM = buildVertical m0
   collection0 = go [] (Cell lnzX lnzY)
    where
@@ -236,14 +235,12 @@ wmmExpand input fsterm = result
   width = lnzX - cx root
   height = lnzY - cy root
 
-  -- A = M 的副本
   a0 = m0
   a1 = assignColumn lnzX
          (take lnzY (gCols a0 !! lnzX)
             ++ [gridAt a0 lnzX lnzY - 1]
             ++ drop (lnzY + 1) (gCols a0 !! lnzX))
          a0
-  -- 根列自 root.y 起的后缀拷到末列自 LNZy 起
   a2 = appendRootSuffix a1
    where
     appendRootSuffix g =

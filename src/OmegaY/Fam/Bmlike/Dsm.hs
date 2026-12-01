@@ -1,4 +1,4 @@
--- | DSM —— Diagonal Sudden Matrix。对齐 @Header/notation/dsm.hpp@。
+-- 对应 C++ notation/dsm.hpp
 module OmegaY.Fam.Bmlike.Dsm
   ( expandFs
   , expandAlter
@@ -110,7 +110,7 @@ generateExpansion pcm badRow badCol times strong = finalCm
     | targetRow == badRow = smallExpansion
     | otherwise = fullExpansion
 
-  -- ---------------- 小展开 ----------------
+-- 小展开
   smallExpansion =
     let expanded0 = [ [ parents !! r !! c | c <- [0 .. cols - 1] ]
                     | r <- [0 .. rows - 1] ]
@@ -135,7 +135,7 @@ generateExpansion pcm badRow badCol times strong = finalCm
           padded = take (newC + 1) (row ++ repeat (-1))
        in replaceAt newC np padded
 
-  -- ---------------- 完整展开 ----------------
+-- 完整展开
   fullExpansion =
     let result0 = [ [ parents !! r !! c | c <- [0 .. cols - 1] ]
                   | r <- [0 .. rows - 1] ]

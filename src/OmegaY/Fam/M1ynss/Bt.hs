@@ -1,5 +1,4 @@
--- | BT 族公共骨架（bt1/bt2/bt3/btlynss）。逐字移植 bt1ynss.hpp / bt2ynss.hpp 的公共结构。
---   列子结构是 higher 数组（多个子表达式），显示 *^expr 前缀。
+-- 对应 C++ bt1ynss.hpp
 module OmegaY.Fam.M1ynss.Bt
   ( BtNode(..)
   , BtColumn(..)

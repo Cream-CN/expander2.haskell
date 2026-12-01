@@ -1,4 +1,4 @@
--- | ω-Y（medium / strong magma）展开，对齐 C++ 侧 @Omega-YMagma.hpp@。
+-- 对应 C++ Omega-YMagma.hpp
 module OmegaY.Notation.YMagma
   ( omegaYMediumNotation
   , omegaYStrongNotation

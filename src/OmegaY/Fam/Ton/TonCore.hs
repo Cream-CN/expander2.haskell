@@ -1,4 +1,4 @@
--- | TON 族共享核心：忠实移植 C++ @Header/notation/tonshare.hpp@。
+-- 对应 C++ notation/tonshare.hpp
 module OmegaY.Fam.Ton.TonCore
   ( TonNode (..)
   , TonV
@@ -321,7 +321,7 @@ getA2 term index =
   where
     step0 a [] kept = (a, reverse kept)
     -- C++：遇到 0 时，若位于路径开头则整棵树左移；否则取前缀处的子节点 sub，
-    -- 令 child = sub 的对应孩子，再把**该孩子**替换成 child->l（不是把 sub 换成 sub->l）。
+    -- 令 child = sub 的对应孩子，再把该孩子替换成 child->l（不是把 sub 换成 sub->l）。
     step0 a (0:rest) kept =
       case reverse kept of
         [] -> step0 (leftChild a) rest kept
@@ -348,7 +348,7 @@ getA2 term index =
     commonPrefix (x:xs) (y:ys) | x == y = x : commonPrefix xs ys
                                | otherwise = []
 
--- C++ get_n：从**尾部**数 "-1, -2" 交替的组数，并就地弹出。
+-- C++ get_n：从尾部数 "-1, -2" 交替的组数，并就地弹出。
 getN :: [TonV] -> (Int, [TonV])
 getN a2 =
   let a2' = dropWhileEnd (== (-2)) a2
@@ -519,7 +519,6 @@ cacheFs term sys n mainStyle stdFn = do
       let vals = tsVals st
       if length vals > n
         then do
-          -- 保存回 cache
           let key = tsKey st
               entry = CacheEntry (tsGen st) vals
           put st { tsCache = M.insert key entry (tsCache st) }

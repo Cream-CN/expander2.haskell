@@ -1,4 +1,4 @@
--- | SRD（11242 家族）：忠实移植 C++ @notation/srd11242.hpp@。
+-- 对应 C++ notation/srd11242.hpp
 module OmegaY.Fam.G11242.Srd
   ( srdNotation
   , expandSrd
@@ -24,7 +24,6 @@ budget = do
 failM :: String -> M s a
 failM msg = M $ \_ -> Left msg
 
--- | C++ @fs@：保留末项的单步展开。
 fs :: Expr -> Int -> M Int Expr
 fs graph n
   | n < 0 = failM "需要非负整数"
@@ -69,7 +68,6 @@ fs graph n
         tailPart = drop parent moved
      in headPart ++ midPart ++ tailPart
 
--- | 父项列表的合法性检查（逐字对齐 C++ 的 check）。
 check :: Expr -> M Int ()
 check g = do
   if length g > kMaxColumns then failM "列数超出预算" else pure ()
@@ -100,11 +98,9 @@ joinComma [] = ""
 joinComma [x] = show x
 joinComma (x : xs) = show x ++ concat ["," ++ show y | y <- xs]
 
--- | 去掉所有空白，与 C++ 的预处理一致。
 stripAll :: String -> String
 stripAll = filter (not . isSpace)
 
--- | 大小写不敏感的前缀匹配，返回匹配后的剩余串。
 eatCI :: String -> String -> Maybe String
 eatCI w s
   | length s < length w = Nothing
@@ -117,7 +113,6 @@ readDigits s0 =
   let (ds, rest) = span isDigit s0
    in (foldl (\a c -> a * 10 + fromEnum c - fromEnum '0') 0 ds, rest, not (null ds))
 
--- | 解析：路由 @SRD[n]...@ / @SRPD[n]...@、纯数字空列、@[..][..]@ 父项列表。
 parse :: String -> M Int Expr
 parse raw = case eatCI "SRD" s of
   Just rest -> route rest

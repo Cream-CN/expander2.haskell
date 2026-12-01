@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | UP2DBMS v2（id: up2dbms-v2）。忠实移植 up2dbms_v2.hpp（TS 风格 Height h0/h1）。
 module OmegaY.Fam.Dbms.Up2V2 (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common
@@ -248,7 +247,6 @@ computeUp expr r hh@(H _ h1) = build
             goGuard guard cur =
               let next = parentAt (expr !! cur) (Just threshold)
                in if next == r then cur else goGuard (guard - 1) next
-        -- walkY_ok: we treat as true (valid input)
         yStart_ok = True
         loopUp xStart yStart k rs =
           if yStart + k >= length expr

@@ -1,4 +1,3 @@
--- | 记号族 bms（11 个 id：10 个 BMS 版本 + upms）。
 module OmegaY.Fam.Bms.Family (familyNotations) where
 
 import OmegaY.Notation.Types
@@ -25,7 +24,6 @@ upmsNotation =
     , nCaps = TextCaps BT.upmsExpandText ""
     }
 
--- | 该族的记号清单（id 与 C++ kMetaArray 一致）。
 familyNotations :: [Notation]
 familyNotations =
   [ bmsNotation "bms-v1"  "BMS v1.0" ["BMS", "矩阵", "旧版"] BC.V1

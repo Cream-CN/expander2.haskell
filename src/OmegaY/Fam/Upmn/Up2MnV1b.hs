@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | up2mn-v1b / up2mn-v1b-plus。移植 up2mn_v1b.hpp / up2mn_v1b_plus.hpp。
 module OmegaY.Fam.Upmn.Up2MnV1b (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common

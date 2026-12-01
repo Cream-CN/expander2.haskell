@@ -1,4 +1,4 @@
--- | xy-v2（X-Y V2）：忠实移植 C++ @notation/xy-v2.hpp@。
+-- 对应 C++ notation/xy-v2.hpp
 module OmegaY.Fam.Mrss.XyV2
   ( xyV2Notation
   ) where

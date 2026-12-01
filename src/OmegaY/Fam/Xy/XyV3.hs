@@ -1,5 +1,4 @@
--- | xy-v3（X-Y V3）：忠实移植 C++ @notation/xy-v3.hpp@。
---   用 ST + IntMap 模拟 C++ 的 deque Arena 与裸指针图结构。
+-- 对应 C++ notation/xy-v3.hpp
 module OmegaY.Fam.Xy.XyV3
   ( xyV3Notation
   , expandXyV3
@@ -26,17 +25,8 @@ import Data.STRef
 import OmegaY.Notation.Types (Notation, seqNotation)
 import OmegaY.Safe (headDef, colHeadDef, tailDef)
 
--- Entry 与 Arena
---
--- 原来的 arena 是 @IntMap V3@：节点只增不删，每次 alloc/mod 都要复制一条
--- IntMap 路径（O(log n) 个内部节点），并且 getN 走一次树查找。一个 60 节点的
--- 小展开就要多分配上千个 map 节点，全部留给 GC 去扫。
---
--- 现在换成定长可增长的 @STArray s Int V3@（槽位数组）：
---   · getN 直接返回槽位里已有的记录，不再新建 View（零分配）；
---   · alloc/modN 只写一个槽位，O(1)，没有路径复制；
---   · 容量翻倍时整体搬运。
--- 语义（getN 越界返回 makeRoot、modN 越界无操作）与 IntMap 版一致。
+-- arena：节点只增不删，槽位数组代替 IntMap 后 alloc / getN 都是 O(1)，每次写不再
+-- 复制一条 map 路径。越界语义与原 IntMap 版相同：getN 返回 makeRoot，modN 不动。
 data V3 = V3
   { vValue :: Int
   , vRow :: [Int]
@@ -67,7 +57,6 @@ newWorld = do
   nx <- newSTRef 0
   pure (World aRef capRef nx)
 
--- | 保证至少放得下 n 个节点；容量翻倍并搬运旧内容。
 ensureCap :: World s -> Int -> ST s ()
 ensureCap w need = do
   cap <- readSTRef (wCap w)
@@ -111,14 +100,9 @@ modN w i f = do
     e <- readArray a i
     writeArray a i (f e)
 
--- | 记录当前水位。用于把"只服务于一次查询、返回后立刻死掉"的临时节点
---   （例如 getBootIndex 自己画的那座山）整体还给 arena，而不是让它一直
---   挂在槽位数组里直到整个展开结束。
 markArena :: World s -> ST s Int
 markArena w = readSTRef (wNext w)
 
--- | 把分配水位回退到 mark。调用方必须保证 mark 之后分配的节点的 id
---   不会再被任何存活结构引用，否则槽位会被后来的 alloc 覆盖。
 releaseTo :: World s -> Int -> ST s ()
 releaseTo w k = writeSTRef (wNext w) k
 
@@ -709,7 +693,6 @@ expandXyV3 seqv term
       s <- toSequenceV3 w seqv
       expand_impl w s term' dXY False
 
--- | 调试用：与 expandXyV3 同路径，额外返回 arena 里累计分配过的节点数。
 expandXyV3Count :: [Int] -> Int -> ([Int], Int)
 expandXyV3Count seqv term
   | term < 1 || null seqv = (seqv, 0)

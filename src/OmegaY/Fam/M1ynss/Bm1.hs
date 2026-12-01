@@ -1,5 +1,4 @@
--- | 分支族 abs-bm1ynss / rel-bm1ynss，逐字移植 @notation/bm1ynss.hpp@。
---   复用 @Tm1@ 的 Node/Column/Parser；仅父表顶层父求法不同（abs 绝对比较、rel 相对 key）。
+-- 对应 C++ notation/bm1ynss.hpp
 module OmegaY.Fam.M1ynss.Bm1
   ( expandAbs
   , expandRel

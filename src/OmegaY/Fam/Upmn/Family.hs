@@ -1,4 +1,3 @@
--- | 记号族 upmn（4 个 id）。
 module OmegaY.Fam.Upmn.Family (familyNotations) where
 import OmegaY.Notation.Types (Notation, textAlterNotation)
 import qualified OmegaY.Fam.Upmn.Up1Mn as Up1Mn

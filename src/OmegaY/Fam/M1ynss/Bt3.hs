@@ -1,4 +1,3 @@
--- | bt3ynss（weak BT*）：vertical/height + critical_vert + lnz_m1 alter。
 module OmegaY.Fam.M1ynss.Bt3
   ( expandBt3
   , expandBt3Alter

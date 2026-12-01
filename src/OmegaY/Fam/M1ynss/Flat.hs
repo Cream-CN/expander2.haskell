@@ -1,5 +1,4 @@
--- | 平面族 m1ynss（id @-1y-(n+1)ss@），逐字移植 @notation/m1ynss.hpp@。
---   表达式 Expr = 列数组；每列 = [长度 n 的父标号 arr, 末尾步长 step:Int]。
+-- 对应 C++ notation/m1ynss.hpp
 module OmegaY.Fam.M1ynss.Flat
   ( expand
   ) where
@@ -20,7 +19,6 @@ indexOfLastNonneg v = go (length v - 1)
       | v !! i >= 0 = i
       | otherwise = go (i - 1)
 
--- | 父表：每列 arr 存父列下标（长度 n，初值 -1），step 存一个下标。
 data PCol = PCol { pArr :: [Int], pStep :: Int }
 
 parents :: Expr -> Int -> [PCol]

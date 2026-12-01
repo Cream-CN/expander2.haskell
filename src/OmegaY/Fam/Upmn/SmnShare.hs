@@ -1,6 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
--- | smnshare 完整移植（fill_ghost / extend / magma_indices / subtract_1 / clear_ghost）。
--- Expr 用 0-based value（与 MnUp2 一致）；C++ 是 1-based，本模块内部做转换。
 module OmegaY.Fam.Upmn.SmnShare
   ( smnExpand
   ) where

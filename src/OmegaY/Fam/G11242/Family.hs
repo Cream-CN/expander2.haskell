@@ -1,4 +1,3 @@
--- | 11242 家族：SRD / RPD / ARD / ARD2 / IPD。
 module OmegaY.Fam.G11242.Family
   ( familyNotations
   ) where

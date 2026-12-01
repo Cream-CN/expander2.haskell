@@ -1,4 +1,3 @@
--- | Aω2MN 族记号（参数化：2/3 变体，weak 弱化分支）。
 module OmegaY.Fam.Aw2mn.Aw2mn
   ( aw2mnNotation
   ) where

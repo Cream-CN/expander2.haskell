@@ -1,24 +1,7 @@
--- | 0-Y 序列 <-> BMS 矩阵 互译器（移植自 C++ @Header/notation/translator_0y_bms.hpp@）。
+-- 对应 C++ notation/translator_0y_bms.hpp
 --
--- 原理（见 C++ 侧注释与 @Docs/互译器规范.md@）：
---   前向 0-Y → BMS：把 0-Y 序列作为山脉图第 0 层，逐阶求阶差序列，
---   直到最上方一层全部为 1；再按本层父项森林深度重编号；删掉最顶层，
---   把各层上下颠倒得到 BMS 矩阵。
---   反向 BMS → 0-Y：BMS 上下颠倒得到重编号矩阵，补一个全 1 顶层，
---   按"左边第一个深度恰为本层深度 - 1 的列"反推父项，逐层向下还原阶差。
---
--- 移植对齐说明：
---
---   * 序列解析对齐 @common/sequence.hpp@ 的 @parse_sequence@：逗号切分、
---     去 ASCII 空白、空 token 跳过、@std::stoi@ 前缀语义；无数字 / 超出
---     int32 范围的 token 被丢弃（对应 C++ 的 @catch (...)@）。
---   * 矩阵解析对齐 @common/Matrix.hpp@ 的 @parse_matrix@：两遍扫描，
---     行数取最外层括号内最大逗号数 + 1；负号只置标志、不参与数值
---     （C++ 侧 @(void)sign@）；无法识别的字符重置数字累积；@'['@ 之后
---     整串忽略；短列补 0。
---   * 已知偏差（唯一无法逐字节对齐处）：C++ 侧列缓冲是固定 @int cur[64]@，
---     行数落在 @[64,128)@ 时数字分支仍会写入缓冲，属于越界写（UB）；
---     本实现用无界映射保存各格，该范围内的值自然不参与落列，不会越界。
+-- 前向：0-Y 序列当山脉图第 0 层，逐层求阶差到全 1 顶层，按森林深度重编号后上下
+-- 颠倒成 BMS；反向照原路还原。推导见 docs/互译器规范.md。
 module OmegaY.Translator.ZeroYBms
   ( zeroYToBms
   , bmsToZeroY
@@ -31,11 +14,8 @@ import qualified Data.Map.Strict as Map
 
 import OmegaY.Translator.Types (kNotSupported, kParseError, kRangeError)
 
--- ---------------------------------------------------------------------------
--- 安全索引（不使用 @!!@ / @head@ / @fromJust@）
--- ---------------------------------------------------------------------------
+-- 安全索引（不使用 !! / head / fromJust）
 
--- | 列表安全取值，越界 / 负索引返回 'Nothing'。
 (!!?) :: [a] -> Int -> Maybe a
 xs !!? i
   | i < 0 = Nothing
@@ -45,15 +25,11 @@ xs !!? i
     go 0 (x : _) = Just x
     go k (_ : rest) = go (k - 1) rest
 
--- | 列表取值，越界时给默认值。
 atDef :: a -> [a] -> Int -> a
 atDef d xs i = maybe d id (xs !!? i)
 
--- ---------------------------------------------------------------------------
 -- 序列解析（对齐 common/sequence.hpp: parse_sequence）
--- ---------------------------------------------------------------------------
 
--- | C 语言 @std::isspace@（C locale）认可的 ASCII 空白。
 asciiSpace :: Char -> Bool
 asciiSpace c =
   c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'
@@ -64,8 +40,6 @@ splitComma s =
     (a, _ : b) -> a : splitComma b
     (a, []) -> [a]
 
--- | 对齐 @std::stoi@：可选前导符号 + 前导十进制数字；无数字或超出 int32
---   范围则失败（对应 C++ 的 invalid_argument / out_of_range，被 catch 丢弃）。
 stoiPrefix :: String -> Maybe Int
 stoiPrefix tok = do
   (sign, rest0) <- case tok of
@@ -101,8 +75,6 @@ findLastChar c = go Nothing 0
     go acc _ [] = acc
     go acc i (x : xs) = go (if x == c then Just i else acc) (i + 1) xs
 
--- | 提取 0-Y 序列：若同时存在 @'('@ 与 @')'@ 且右括号在后，只取最外层
---   括号内的内容（对齐 @extractSequence@）；否则按裸逗号列表解析。
 extractSequence :: String -> [Int]
 extractSequence inp =
   case (findChar '(' inp, findLastChar ')' inp) of
@@ -110,19 +82,13 @@ extractSequence inp =
       | rp > lp -> parseSequence (take (rp - lp - 1) (drop (lp + 1) inp))
     _ -> parseSequence inp
 
--- ---------------------------------------------------------------------------
 -- 前向：0-Y 序列 -> BMS 矩阵
--- ---------------------------------------------------------------------------
 
--- | 山脉图的一层：@lvVal@ 为阶差值，@lvPar@ 为本层父项列（'Nothing' 无父项）。
 data Level = Level
   { lvVal :: [Int]
   , lvPar :: [Maybe Int]
   }
 
--- | 在 levels 末尾的一层上计算本层父项（对齐 @computeParents@）。
---   第 0 层：左边第一个更小者；第 l>=1 层：还要求正下方一层中，j 列在
---   i 列的祖先链上。
 computeParents :: [Level] -> [Maybe Int]
 computeParents levels = map (uncurry parent) indexed
   where
@@ -150,7 +116,6 @@ computeParents levels = map (uncurry parent) indexed
               Just (Just c') -> walk c'
               _ -> False
 
--- | 重编号：每层森林深度；最顶层无父项，全 0（对齐 @R@ 计算）。
 renumber :: [Level] -> [[Int]]
 renumber levels = map renumOne (zip [(0 :: Int) ..] levels)
   where
@@ -167,7 +132,6 @@ renumber levels = map renumOne (zip [(0 :: Int) ..] levels)
                 ]
            in vals
 
--- | 各层上下颠倒后序列化：BMS 行 r = R[H-2-r]。
 render :: [Level] -> String
 render levels =
   if rows <= 0
@@ -203,7 +167,6 @@ forward seq = go [Level seq par0] 0
         nextLevel = nextRaw {lvPar = computeParents (levels ++ [nextRaw])}
         nextLevels = levels ++ [nextLevel]
 
--- | 0-Y 序列（可带 @0-Y(...)@ / @ω-Y(...)@ 外壳，裸逗号列表亦可）→ BMS 矩阵文本。
 zeroYToBms :: String -> Either String String
 zeroYToBms input =
   let seq = extractSequence input
@@ -211,11 +174,8 @@ zeroYToBms input =
         then Left kParseError
         else forward seq
 
--- ---------------------------------------------------------------------------
 -- 反向：BMS 矩阵文本 -> 0-Y 序列
--- ---------------------------------------------------------------------------
 
--- | 第一遍扫描：确定行数 nr（最外层括号内最大逗号数 + 1），@'['@ 处截断。
 firstScan :: String -> Int
 firstScan = go False 0 0
   where
@@ -228,7 +188,8 @@ firstScan = go False 0 0
           go False 0 (if inPar && rowCnt > nr then rowCnt else nr) rest
       | otherwise = go inPar rowCnt nr rest
 
--- | 第二遍扫描：逐列填充；返回每列长度 nr 的值列表（对齐 @parse_matrix@）。
+-- 128 / 64 两个边界照抄 C++ 的定长列缓冲：数字只累加到第 128 行之前，'-' 只在第
+-- 64 行之前生效。原实现在边界处越界写（UB），这里用 Map 接住，不越界也不再落列。
 secondScan :: String -> Int -> [[Int]]
 secondScan s nr = reverse colsRev
   where
@@ -264,7 +225,6 @@ secondScan s nr = reverse colsRev
             | asciiSpace c -> (row, hd, neg, cur, cols, False)
           _ -> (row, False, neg, cur, cols, False)
 
--- | 解析 BMS 文本，返回 (rows, cols, 列主序数据)；无法解析时 rows/cols 为 0。
 parseBmsMatrix :: String -> (Int, Int, [[Int]])
 parseBmsMatrix s =
   let nr = firstScan s
@@ -275,8 +235,6 @@ parseBmsMatrix s =
               ncols = length cols
            in (nr, ncols, cols)
 
--- | 反推每层父项：深度 0 ⇒ 无父项；否则父项 = 左边第一个深度恰为 d-1 的列；
---   找不到则 'kRangeError'（对齐 @p@ 计算与 hpp:158）。
 buildParents :: Int -> Int -> [[Int]] -> Either String [[Maybe Int]]
 buildParents rows cols mat = mapM level [0 .. rows - 1]
   where
@@ -292,9 +250,6 @@ buildParents rows cols mat = mapM level [0 .. rows - 1]
               [] -> Left kRangeError
     matVal (c, r) = maybe 0 id (mat !!? c >>= (!!? r))
 
--- | 从全 1 顶层逐层向下还原阶差：
---   @d[l][i] = d[l+1][i] + (有父项 ? d[l][父项] : 0)@（对应 C++ 的
---   @d[l-1][i] = d[l][i] + p[l-1][i]@）。返回顺序为 @[d0, d1, …, dRows]@。
 descend :: Int -> Int -> [Int] -> [[Maybe Int]] -> [[Int]]
 descend rows cols top parents = go 0
   where
@@ -316,13 +271,11 @@ reverseBms rows cols mat = do
   let d0 = atDef [] (descend rows cols (replicate cols 1) parents) 0
   Right (intercalate "," (map show d0))
 
--- | BMS 矩阵文本 → 0-Y 序列（逗号分隔正整数）。
 bmsToZeroY :: String -> Either String String
 bmsToZeroY input =
   let (rows, cols, mat) = parseBmsMatrix input
-   in -- 对齐 wrapper：@m.empty()@（rows==0||cols==0）先于 detail 函数的
-      -- kRangeError 分支，返回 kParseError；可观测的 kRangeError 只有
-      -- "深度 d>0 但左侧找不到深度 d-1 的列" 这一条。
+   in -- 先看空矩阵再进明细：C++ 的 wrapper 在 m.empty() 时返回解析错误，
+      -- 因此可观测的 kRangeError 只剩「深度 d>0 但左侧找不到深度 d-1 的列」。
       if rows == 0 || cols == 0
         then Left kParseError
         else reverseBms rows cols mat

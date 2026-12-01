@@ -1,4 +1,4 @@
--- | blp 记号（id=blp），逐行对齐 C++ @Header/notation/blp.hpp@。
+-- 对应 C++ notation/blp.hpp
 module OmegaY.Fam.Den.Blp
   ( expandText
   , expandTextAlter
@@ -80,7 +80,6 @@ data SeqItem = SeqItem
   , siIdx :: !Int
   }
 
--- | TS: seqFrom —— 从 (i,j) 沿 parent 链收集。
 seqFrom :: DenExpr -> Int -> Int -> [SeqItem]
 seqFrom expr i j =
   let row = (deRows expr) !! i
@@ -127,7 +126,6 @@ copy raw flag =
       copied =
         [ applyRow ((deRows raw) !! i) active | i <- [begin - 1 .. end - 2] ]
       rows1 = deRows expr ++ copied
-      -- 逐行迁移标记
       rows2 =
         foldl
           ( \rows i ->

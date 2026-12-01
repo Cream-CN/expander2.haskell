@@ -1,4 +1,4 @@
--- | BMS / UPMS 文本入口，对齐 registry.hpp 的 bmsExpandTextWith / upmsExpandText。
+-- 对应 C++ registry.hpp
 module OmegaY.Fam.Bms.BmsText
   ( bmsExpandTextWith
   , bmsTruncateFs
@@ -35,7 +35,6 @@ bmsExpandTextWith ver text cliTerm =
                     result = BC.bmsExpand ver m t
                 in matrixToString result 0
 
--- | FS 截断：删末列。
 bmsTruncateFs :: String -> Int -> String
 bmsTruncateFs out _term =
   let (m, _) = parseMatrix out
@@ -48,15 +47,9 @@ bmsTruncateFs out _term =
 kUpmsEmpty :: String
 kUpmsEmpty = "后继形展开为空矩阵，或未能定位坏根"
 
--- | parseUpmsText：逐字符扫描，与 registry.hpp 432-482 逐字对齐。
---
---   要点（容易被写成"更规整"的解析器而偏离原实现）：
---   * 只按 '(' 切列、按 ')' 收列，嵌套括号不参与结构；
---   * 数字位在遇到任何非数字字符时**不中断累加**（例如 @((1),(2))@ 会得到
---     单列 @[1,2]@，而 @(1,*)@ 会得到 @[1]@）；
---   * '-' 只在尚未开始读数字时生效；
---   * ',' 处无论是否正在读数字都会重置当前值；
---   * 空列补 0，行数取各列长度的最大值，短列尾部补 0。
+-- 逐字符扫描，不要「顺手修规整」：只按 '(' 切列、')' 收列，嵌套括号不参与结构；
+-- 遇到非数字字符不中断累加（((1),(2)) 并成一列 [1,2]）；',' 无论读没读到数字都重置
+-- 当前值；'-' 只在未开始读数时生效；空列按 [0] 处理。
 parseUpmsText :: String -> Matrix
 parseUpmsText s =
   let cols = parseCols s
@@ -121,7 +114,6 @@ upmsExpandText text term =
               then kUpmsEmpty
               else out
 
--- | UPMS FS 截断：删末列。
 upmsTruncateFs :: String -> Int -> String
 upmsTruncateFs out _term =
   let m = parseUpmsText out

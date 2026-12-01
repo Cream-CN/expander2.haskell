@@ -1,4 +1,4 @@
--- | G-Y 记号：忠实移植 C++ @notation/gy.hpp@。
+-- 对应 C++ notation/gy.hpp
 module OmegaY.Fam.Yseq.GY
   ( expandGY
   , gYNotation
@@ -660,7 +660,6 @@ copyElementImpl m b t it op i d f = do
                             rRow <- gR r
                             pure (rRow ++ (offs !! i))
                           else pure maxRow0
-  -- 循环生成
   let loop row opAcc
         | compareRow row maxRow1 Nothing > 0 = pure opAcc
         | otherwise = do
@@ -767,7 +766,6 @@ expandElements s n d f = do
           setElementRefrence m0
           setElementNo m0 b
           expandDimensionSequnece m0 b t n d
-          -- if t.foot: pop back
           tFoot <- gF t
           m1 <- case tFoot of
             Nothing -> pure m0

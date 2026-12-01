@@ -1,4 +1,4 @@
--- | UPMS 核心，逐行对齐 @Header/notation/upms.hpp@。
+-- 对应 C++ notation/upms.hpp
 module OmegaY.Fam.Bms.UpmsCore
   ( upmsExpand
   ) where
@@ -191,10 +191,8 @@ computeVr m rootCol t cache0 =
                      yCols = [ m !! c | c <- [startY .. endY] ]
                      maxVal = maximum [ v | colV <- m, v <- colV ]
                      xVal = maxVal * 2
-                     -- Xc
                      xc0 = map (take (rowCount m)) xCols
                      xc1 = transformX xc0 xVal row col startX vr [1 .. k - 1]
-                     -- Yc
                      yc0 = map (take (rowCount m)) yCols
                      (yc1, cache3) = transformY yc0 xVal row startY startY [1 .. k - 1] cache2
                      cmp = compareCols xc1 yc1

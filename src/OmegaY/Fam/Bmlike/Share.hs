@@ -1,4 +1,4 @@
--- | BM-like 公共骨架，逐行对齐 C++ @Header/notation/bmlike_share.hpp@。
+-- 对应 C++ notation/bmlike_share.hpp
 module OmegaY.Fam.Bmlike.Share
   ( BmExpr (..)
   , kParseError
@@ -29,11 +29,9 @@ data BmExpr = BmExpr
   { beMat :: !Matrix
   } deriving (Eq, Show)
 
--- | 解析失败统一提示（与 C++ @kParseError@ 逐字一致）。
 kParseError :: String
 kParseError = "解析失败，请确认你没有使用全角括号，逗号"
 
--- | 越界读 0（对齐 @bmlike::at@）。
 bmAt :: Matrix -> Int -> Int -> Int
 bmAt = matAt
 
@@ -72,9 +70,8 @@ standardizeMatrix minRows m
   rows = max (matRows m) minRows
   oldCols = matData m
 
--- | 父项链 P[i][j]（对齐 @bmlike::parents@）。
---
--- 严格按行 j 迭代：第 j 行只依赖第 j-1 行，避免惰性 knot-tying 死锁。
+-- 第 j 行的父项只读第 j-1 行，所以 pRows 可以惰性自引用、按需展开；改成行列互相
+-- 引用或加严格求值都会把这条链打断。输出再转回列主序 pTab !! i !! j。
 parentsOf :: Matrix -> [[Int]]
 parentsOf m = pTab
  where
@@ -160,7 +157,6 @@ ascendingThreshold pTab r jmax = [ result i | i <- [0 .. nc - 1] ]
     (x : _) -> x
     [] -> d
 
--- | BM4 核心展开（对齐 @bmlike::bm4_expand@）。
 bm4Expand :: Matrix -> Int -> Bool -> Matrix
 bm4Expand m index shorter
   | matCols m == 0 = m
@@ -207,7 +203,6 @@ packColumns cols =
    in Matrix rows (length cols)
         [ take rows (c ++ repeat 0) | c <- cols ]
 
--- | 解析 BM 文本（对齐 @bmlike::parse@）。
 parseBm :: String -> Maybe BmExpr
 parseBm text0 =
   let s = trimSpaces text0
@@ -265,7 +260,6 @@ parseBm text0 =
             _ -> Nothing
     digit d = fromEnum d - fromEnum '0'
 
--- | 矩阵 → BM 文本；空列显示为 @(0)@。
 matrixToBmString :: Matrix -> String
 matrixToBmString m =
   concat

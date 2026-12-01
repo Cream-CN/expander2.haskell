@@ -1,4 +1,4 @@
--- | PCF's ωMN：`p:vertical` 语法，移植 pcf_omega_mn.hpp。
+-- 对应 C++ pcf_omega_mn.hpp
 module OmegaY.Fam.Mn.PcfOmegaMn
   ( pcfOmegaMnNotation
   ) where
@@ -178,7 +178,7 @@ expandPcf expr0 index shorter
           result = result0 ++ copies
        in if shorter then init result else result
 
--- ---------- 显示 ----------
+-- 显示
 verticalDisplay :: Vertical -> String
 verticalDisplay v =
   let parts =
@@ -197,7 +197,7 @@ colDisplay col = "(" ++ intercalate "," (map entryDisplay col) ++ ")"
 displayExpr :: PExpr -> String
 displayExpr = concatMap colDisplay
 
--- ---------- 解析 ----------
+-- 解析
 normalizeW :: String -> String
 normalizeW = map (\c -> if c == 'ω' || c == 'w' || c == 'W' then '\DEL' else c)
 

@@ -1,5 +1,3 @@
--- | 记号族 m1ynss（8 个 id）。实现者：仅在本目录内新增模块。
--- 必须导出 familyNotations，且 id 与 C++ 侧 kMetaArray 完全一致。
 module OmegaY.Fam.M1ynss.Family (familyNotations) where
 import OmegaY.Notation.Types (Notation, paramNotation, paramAlterNotation)
 import qualified OmegaY.Fam.M1ynss.Flat as Flat
@@ -9,7 +7,6 @@ import qualified OmegaY.Fam.M1ynss.Bt as Bt
 import qualified OmegaY.Fam.M1ynss.Bt3 as Bt3
 import qualified OmegaY.Fam.M1ynss.Btl as Btl
 
--- | 该族的记号清单（顺序无关；最终由 Registry 统一按显示名排序）。
 familyNotations :: [Notation]
 familyNotations =
   [ paramNotation
