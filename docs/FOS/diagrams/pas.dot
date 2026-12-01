@@ -1,0 +1,14 @@
+
+digraph G {
+  rankdir=TB;
+  node [shape=box, fontsize=10];
+  A [label="parse columns / items / numbers"];
+  B [label="check value and item constraints"];
+  C [label="parents: first item / non-first item, virtual column"];
+  D [label="lower last item once or more until not contained"];
+  E [label="copy source 1/2 and tolerances"];
+  F [label="expand last column 1/2, other columns by position ref"];
+  G [label="postprocess: drop contained, drop 0, all-zero column = 0"];
+  H [label="output"];
+  A -> B -> C -> D -> E -> F -> G -> H;
+}

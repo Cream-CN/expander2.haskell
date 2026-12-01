@@ -76,6 +76,9 @@ __pycache__/
 *.orig
 *.rej
 
+# ---- FOS hash-diff release backups ----
+/.fos-backup/
+
 # ---- test oracles (generated) ----
 test/oracle/ref
 test/oracle/ref.exe
@@ -87,3 +90,4 @@ commit-layers.bat
 /.tmp-err.txt
 /.tmp-out.txt
 /tongji.py
+/tools/fos_hash_diff.py

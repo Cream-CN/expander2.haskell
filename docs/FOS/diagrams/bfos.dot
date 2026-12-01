@@ -1,0 +1,43 @@
+
+digraph G {
+  rankdir=TB;
+  node [shape=box, fontsize=10];
+  A [label="parse expr"];
+  B [label="level v = last natural order (minus 1 if 1)"];
+  C [label="v == 0 ?"];
+  D [label="predecessor: drop trailing 1"];
+  E [label="v == 1 ?"];
+  F [label="bad root = parent of last item"];
+  G [label="take (v-1)-order subsequence"];
+  H [label="subsequence level >= 3 ?"];
+  I [label="take top sequence down to level 2"];
+  J [label="waiting element = last inner of last item"];
+  K [label="waiting == 1 ?"];
+  L [label="bad root = rightmost predecessor of last item"];
+  M [label="waiting == m-th successor of first inner ?"];
+  N [label="bad root = rightmost (last minus waiting) high parent"];
+  O [label="take one more m-order subsequence"];
+  P [label="copy bad part n times"];
+  Q [label="subsequence used ?"];
+  R [label="return by coincidence addition"];
+  S [label="output"];
+  A -> B -> C;
+  C -> D [label="yes"];
+  C -> E [label="no"];
+  E -> F [label="yes"];
+  E -> G [label="no"];
+  G -> H;
+  H -> G [label="yes"];
+  H -> I [label="no"];
+  I -> J -> K;
+  K -> L [label="yes"];
+  K -> M [label="no"];
+  M -> N [label="yes"];
+  M -> O [label="no"];
+  O -> J;
+  F -> P; L -> P; N -> P;
+  P -> Q;
+  Q -> R [label="yes"];
+  Q -> S [label="no"];
+  R -> S;
+}

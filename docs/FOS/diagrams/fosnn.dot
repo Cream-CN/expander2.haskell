@@ -1,0 +1,28 @@
+
+digraph G {
+  rankdir=TB;
+  node [shape=box, fontsize=10];
+  A [label="parse expr / build item tree"];
+  B [label="last item + per-level tail"];
+  C [label="last-item 2nd-level tail == 0 ?"];
+  D [label="bad root = predecessor in bottom row"];
+  E [label="LCMNPC + p/q denuclei"];
+  F [label="exists p,q,f with FS_f == q-denucleus ?"];
+  G [label="bad root = rightmost such item"];
+  H [label="restore branch items level 1/2/3..."];
+  I [label="expand tail chain (successor / FS / E[f+n])"];
+  J [label="copy other items of bad part"];
+  K [label="promote residencies"];
+  L [label="standardize LCMNPC + non-c items"];
+  M [label="output"];
+  A -> B -> C;
+  C -> D [label="yes"];
+  C -> E [label="no"];
+  E -> F;
+  F -> G [label="yes"];
+  F -> H [label="no"];
+  H -> F [label="retry"];
+  G -> I;
+  D -> I;
+  I -> J -> K -> L -> M;
+}

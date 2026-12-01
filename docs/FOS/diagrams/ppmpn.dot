@@ -1,0 +1,12 @@
+
+digraph G {
+  rankdir=TB;
+  node [shape=box, fontsize=10];
+  A [label="parse columns / items / coordinates x(a,b)c"];
+  B [label="compare positions / columns / items"];
+  C [label="parent / ancestor / left-right leg chains"];
+  D [label="last item, copy length n=x-w"];
+  E [label="ascension matrix U=sgn(sgn(s-w)+1)"];
+  F [label="copy and output"];
+  A -> B -> C -> D -> E -> F;
+}
