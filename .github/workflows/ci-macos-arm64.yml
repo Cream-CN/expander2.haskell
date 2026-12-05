@@ -1,0 +1,25 @@
+# macOS arm64 原生产物。完整 kitty 套件与冒烟都跑；产物名带架构，避免下载后混淆。
+name: macos-arm64
+
+on:
+  push:
+    branches: [main, dev, tui]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-arm64:
+    uses: ./.github/workflows/ci-posix.yml
+    with:
+      runner: macos-15
+      artifact-name: expander2-hs-macos-arm64
+      inspect-binary: true
+      pty-smoke: true
+      pty-full: true

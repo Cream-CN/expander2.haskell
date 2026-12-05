@@ -1,0 +1,25 @@
+# macOS x86_64（Intel runner）原生产物。完整 kitty 套件与冒烟都跑。
+name: macos-x86_64
+
+on:
+  push:
+    branches: [main, dev, tui]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-x86_64:
+    uses: ./.github/workflows/ci-posix.yml
+    with:
+      runner: macos-15-intel
+      artifact-name: expander2-hs-macos-x86_64
+      inspect-binary: true
+      pty-smoke: true
+      pty-full: true

@@ -1,0 +1,60 @@
+# FreeBSD x86_64 兼容面：GitHub 没有 FreeBSD runner，用 vmactions 在真实
+# FreeBSD VM 里构建，产出 FreeBSD ELF 可执行文件。BSD 兼容性以这一条为准。
+name: freebsd
+
+on:
+  push:
+    branches: [main, dev, tui]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  freebsd:
+    name: build + smoke (freebsd, compatibility)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build in FreeBSD
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "15.1"
+          usesh: true
+          sync: rsync
+          copyback: true
+          prepare: |
+            pkg install -y ghc
+          run: |
+            set -eu
+            export GHC_CHARENC=UTF-8
+            uname -a
+            ghc --version
+            pkg info ghc | sed -n '1,6p' || true
+            sh build.sh -Profile compat -Jobs 2 -Info
+            sh build.sh -Profile compat -Jobs 2
+            file .build/expander2-hs
+            ./.build/expander2-hs --version
+            ./.build/expander2-hs --list > /tmp/notations.txt
+            sed -n '1,5p' /tmp/notations.txt
+            printf '0,0,1,1\n' | ./.build/expander2-hs --id prss --term 2
+            out=$(printf 'list prss\nexpand prss 0,0,1,1 2\nquit\n' | ./.build/expander2-hs --repl)
+            printf '%s\n' "$out"
+            printf '%s' "$out" | grep -q '0,0,1,0,1'
+            runghc -isrc test/check_defaults.hs | tee /tmp/defaults.txt
+            grep -q '默认表达式不可解析 0' /tmp/defaults.txt
+
+      - name: Upload FreeBSD binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: expander2-hs-freebsd-x86_64
+          path: .build/expander2-hs
+          if-no-files-found: error
+          retention-days: 7
