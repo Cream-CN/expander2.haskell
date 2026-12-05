@@ -29,7 +29,6 @@ import Control.Exception (SomeException, try)
 import Control.Monad (void, when)
 import Data.Bits ((.&.), (.|.), complement)
 import Data.Char (chr, ord, toLower)
-import Data.List (isInfixOf)
 import Data.Maybe (fromMaybe)
 import Data.Word (Word16, Word32)
 import Foreign (Ptr, alloca, allocaBytes, peek, peekByteOff, plusPtr, pokeByteOff, withForeignPtr)
@@ -254,26 +253,14 @@ vtEncoding = do
     Just "locale" -> pure localeEncoding
     _ -> do
       tp <- lookupEnv "TERM_PROGRAM"
-      term <- lookupEnv "TERM"
-      lc <- firstJust <$> mapM lookupEnv ["LC_ALL", "LC_CTYPE", "LANG"]
-      let minttyLike =
-            tp == Just "mintty"
-              || (maybe False (not . null) term && tp /= Just "Apple_Terminal")
-      case () of
+      case tp of
         -- mintty 的默认字符集跟系统 ANSI 代码页走，且它可能把继承来的
         -- LC_CTYPE=UTF-8 原样传下来，不能据此判断终端真实字符集；这里直接
         -- 以 Windows localeEncoding 为准，需要 UTF-8 时用
-        -- EXPANDER2_TTY_ENCODING=utf-8 显式覆盖。
-        _ | tp == Just "mintty" -> pure localeEncoding
-          | minttyLike && not (maybe False utf8Locale lc) -> pure localeEncoding
-          | otherwise -> pure utf8
-  where
-    firstJust [] = Nothing
-    firstJust (Just x : _) = Just x
-    firstJust (Nothing : xs) = firstJust xs
-    utf8Locale s =
-      let l = map toLower s
-      in "utf-8" `isInfixOf` l || "utf8" `isInfixOf` l
+        -- EXPANDER2_TTY_ENCODING=utf-8 显式覆盖。其他 VT 终端（Windows
+        -- Terminal、管道、CI）一律 UTF-8。
+        Just "mintty" -> pure localeEncoding
+        _ -> pure utf8
 
 -- | 非控制台回退：mintty / MSYS2 / Cygwin pty、管道、ConPTY 外的低级 TTY。
 --   没有 Win32 控制台模式可改，只能设编码 / 无缓冲，并靠 VT 转义序列收发。
