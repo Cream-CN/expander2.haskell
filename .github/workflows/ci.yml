@@ -55,6 +55,11 @@ jobs:
           printf '%s' "$out" | grep -q '0,0,1,0,1'
           printf '%s' "$out" | grep -q '共 1 个记号'
 
+      - name: Default expressions self-check
+        run: |
+          runghc -isrc test/check_defaults.hs | tee /tmp/defaults.txt
+          grep -q '默认表达式不可解析 0' /tmp/defaults.txt
+
       - name: TUI end-to-end (pty)
         run: timeout 600 python3 test/tui_pty_test.py ./.build/expander2-hs
 
@@ -109,6 +114,13 @@ jobs:
           if ($text -notmatch '0,0,1,0,1') { throw '提示符 expand 输出不对' }
           # Windows CI 的默认代码页不一定是中文，别断言中文字面量
           if ($text -notmatch 'prss\s+PrSS') { throw '提示符 list 输出不对' }
+
+      - name: Default expressions self-check
+        shell: pwsh
+        run: |
+          $out = runghc -isrc test/check_defaults.hs
+          $out
+          if (($out | Out-String) -notmatch '默认表达式不可解析 0') { throw '默认表达式自检未通过' }
 
       - name: TUI over pipe (VT fallback / mintty-like)
         shell: pwsh
