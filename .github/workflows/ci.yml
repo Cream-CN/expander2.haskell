@@ -5,7 +5,7 @@ name: linux (kitty)
 
 on:
   push:
-    branches: [main, dev, tui]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

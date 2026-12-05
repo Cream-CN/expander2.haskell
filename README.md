@@ -14,6 +14,9 @@ linux 跑完整 kitty 键盘端到端套件（`test/tui_pty_test.py`）；macOS 
 （`expander2-hs-macos-arm64` / `expander2-hs-macos-x86_64`），freebsd 产出 `expander2-hs-freebsd-x86_64`，
 其余平台产物 `expander2-hs-linux` / `expander2-hs-windows`。
 
+`push` 只在 `main` 触发 CI（一次全跑约 30 分钟机时）；开发分支要跑就开 PR 到 `main`，
+或在 Actions 页面手动 `Run workflow`（`workflow_dispatch`）。
+
 
 ## 构建
 
