@@ -1,0 +1,62 @@
+# OpenBSD x86_64 兼容面：GitHub 没有 OpenBSD runner，用 vmactions 在真实
+# OpenBSD VM 里构建（lang/ghc 官方包），验证 BSD 家族的第二个成员。
+name: openbsd
+
+on:
+  push:
+    branches: [main, tui]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  openbsd:
+    name: build + smoke (openbsd, compatibility)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build in OpenBSD
+        uses: vmactions/openbsd-vm@v1
+        with:
+          release: "8.0"
+          sync: rsync
+          copyback: true
+          prepare: |
+            pkg_add ghc
+            pkg_add python3
+          run: |
+            set -eu
+            export GHC_CHARENC=UTF-8
+            uname -a
+            ghc --version
+            pkg_info ghc | sed -n '1,6p' || true
+            sh build.sh -Profile compat -Jobs 2 -Info
+            sh build.sh -Profile compat -Jobs 2
+            file .build/expander2-hs 2>/dev/null || ls -l .build/expander2-hs
+            ./.build/expander2-hs --version
+            ./.build/expander2-hs --list > /tmp/notations.txt
+            sed -n '1,5p' /tmp/notations.txt
+            printf '0,0,1,1\n' | ./.build/expander2-hs --id prss --term 2
+            out=$(printf 'list prss\nexpand prss 0,0,1,1 2\nquit\n' | ./.build/expander2-hs --repl)
+            printf '%s\n' "$out"
+            printf '%s' "$out" | grep -q '0,0,1,0,1'
+            runghc -isrc test/check_defaults.hs | tee /tmp/defaults.txt
+            grep -q '默认表达式不可解析 0' /tmp/defaults.txt
+            python3 test/tui_pipe_test.py ./.build/expander2-hs
+            python3 test/tui_pty_smoke.py ./.build/expander2-hs
+
+      - name: Upload OpenBSD binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: expander2-hs-openbsd-x86_64
+          path: .build/expander2-hs
+          if-no-files-found: error
+          retention-days: 7

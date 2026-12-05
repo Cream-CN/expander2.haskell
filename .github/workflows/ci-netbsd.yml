@@ -1,0 +1,65 @@
+# NetBSD x86_64 兼容面：GitHub 没有 NetBSD runner，用 vmactions 在真实
+# NetBSD VM 里构建（pkgsrc lang/ghc9x），验证 BSD 家族的第三个成员。
+name: netbsd
+
+on:
+  push:
+    branches: [main, tui]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  netbsd:
+    name: build + smoke (netbsd, compatibility)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build in NetBSD
+        uses: vmactions/netbsd-vm@v1
+        with:
+          release: "11.1"
+          sync: rsync
+          copyback: true
+          prepare: |
+            /usr/sbin/pkg_add ghc || true
+            /usr/sbin/pkg_add python3 || true
+            command -v ghc
+            ghc --version
+          run: |
+            set -eu
+            export GHC_CHARENC=UTF-8
+            uname -a
+            ghc --version
+            pkg_info | grep -iE '^(ghc|python)' || true
+            sh build.sh -Profile compat -Jobs 2 -Info
+            sh build.sh -Profile compat -Jobs 2
+            file .build/expander2-hs 2>/dev/null || ls -l .build/expander2-hs
+            ./.build/expander2-hs --version
+            ./.build/expander2-hs --list > /tmp/notations.txt
+            sed -n '1,5p' /tmp/notations.txt
+            printf '0,0,1,1\n' | ./.build/expander2-hs --id prss --term 2
+            out=$(printf 'list prss\nexpand prss 0,0,1,1 2\nquit\n' | ./.build/expander2-hs --repl)
+            printf '%s\n' "$out"
+            printf '%s' "$out" | grep -q '0,0,1,0,1'
+            runghc -isrc test/check_defaults.hs | tee /tmp/defaults.txt
+            grep -q '默认表达式不可解析 0' /tmp/defaults.txt
+            PYBIN=$(command -v python3 || command -v python3.13 || command -v python3.12 || command -v python3.11)
+            "$PYBIN" test/tui_pipe_test.py ./.build/expander2-hs
+            "$PYBIN" test/tui_pty_smoke.py ./.build/expander2-hs
+
+      - name: Upload NetBSD binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: expander2-hs-netbsd-x86_64
+          path: .build/expander2-hs
+          if-no-files-found: error
+          retention-days: 7
