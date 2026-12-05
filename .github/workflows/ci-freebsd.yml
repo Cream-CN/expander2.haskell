@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build in FreeBSD
         uses: vmactions/freebsd-vm@v1
@@ -31,7 +31,7 @@ jobs:
           sync: rsync
           copyback: true
           prepare: |
-            pkg install -y ghc
+            pkg install -y ghc python3
           run: |
             set -eu
             export GHC_CHARENC=UTF-8
@@ -50,9 +50,11 @@ jobs:
             printf '%s' "$out" | grep -q '0,0,1,0,1'
             runghc -isrc test/check_defaults.hs | tee /tmp/defaults.txt
             grep -q '默认表达式不可解析 0' /tmp/defaults.txt
+            python3 test/tui_pipe_test.py ./.build/expander2-hs
+            python3 test/tui_pty_smoke.py ./.build/expander2-hs
 
       - name: Upload FreeBSD binary
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: expander2-hs-freebsd-x86_64
           path: .build/expander2-hs
