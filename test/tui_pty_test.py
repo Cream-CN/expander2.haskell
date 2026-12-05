@@ -17,7 +17,7 @@ import fcntl
 import termios
 import time
 
-BIN = sys.argv[1] if len(sys.argv) > 1 else ".build/expander2-hs"
+BIN = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".build/expander2-hs")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][A-Za-z0-9]|\x1b[=>]")
 
 
@@ -27,12 +27,19 @@ def strip(s: str) -> str:
 
 class Session:
     def __init__(self, bin_path, rows=34, cols=110):
+        bin_path = os.path.abspath(bin_path)
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.environ["TERM"] = "xterm-kitty"
             os.execvp(bin_path, [bin_path])
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
-        self.buf = ""
+        # 缓冲区必须存 bytes：macOS 的 pty 缓冲区很小，整屏重绘会被切成多次 read，
+        # 按次 decode 会把切在读取边界上的多字节字符永久替换成 U+FFFD，中文断言
+        # （如“已展开”）从此再也匹配不上。整段累积 bytes、比较时再整体 decode。
+        self.buf = b""
+
+    def text(self) -> str:
+        return self.buf.decode("utf-8", "replace")
 
     def _read_once(self, wait=0.2):
         r, _, _ = select.select([self.fd], [], [], wait)
@@ -43,8 +50,8 @@ class Session:
         except OSError:
             data = b""
         if not data:
-            raise EOFError(f"进程关闭了 pty；当前输出：\n{strip(self.buf)[-1500:]}")
-        self.buf += data.decode("utf-8", "replace")
+            raise EOFError(f"进程关闭了 pty；当前输出：\n{strip(self.text())[-1500:]}")
+        self.buf += data
         return True
 
     def pump(self, seconds=0.5):
@@ -57,17 +64,17 @@ class Session:
         """等待（去转义后的）累积输出中出现 needle。"""
         deadline = time.time() + timeout
         while True:
-            if needle in strip(self.buf):
-                return strip(self.buf)
+            if needle in strip(self.text()):
+                return strip(self.text())
             if time.time() > deadline:
-                raise TimeoutError(f"等待 {needle!r} 超时；当前输出：\n{strip(self.buf)[-2000:]}")
+                raise TimeoutError(f"等待 {needle!r} 超时；当前输出：\n{strip(self.text())[-2000:]}")
             self._read_once(0.2)
 
     def frame(self):
         """最后一帧（最近一次 ESC[H 起的整屏重绘），已剥离 ANSI。"""
-        idx = self.buf.rfind("\x1b[H")
-        text = self.buf[idx:] if idx >= 0 else self.buf
-        return strip(text)
+        text = self.text()
+        idx = text.rfind("\x1b[H")
+        return strip(text[idx:] if idx >= 0 else text)
 
     def send(self, s: str, pause=0.3):
         os.write(self.fd, s.encode("utf-8"))
@@ -75,7 +82,7 @@ class Session:
         self.pump(pause)
 
     def reset(self):
-        self.buf = ""
+        self.buf = b""
 
     def close(self):
         try:
@@ -192,7 +199,7 @@ def main() -> int:
         s.send("\x14", 0.3)   # Ctrl+T 回树
         s.send("\r", 1.2)
         f = s.frame()
-        assert "已展开" in strip(s.buf) and ("│  ├─" in f or "│  └─" in f or "│  │" in f), f"2 层展开应出现两层缩进，实际：\n{f}"
+        assert "已展开" in strip(s.text()) and ("│  ├─" in f or "│  └─" in f or "│  │" in f), f"2 层展开应出现两层缩进，实际：\n{f}"
         print("✓ 2 层展开产生两级子项")
 
         # tier-1 末子链：铺完首批 N 项后沿末子继续下钻，总子项应超过首批 N
@@ -206,7 +213,7 @@ def main() -> int:
         s.send("\x14", 0.3)        # Ctrl+T 回树
         s.reset()
         s.send("\r", 1.5)
-        out = strip(s.buf)
+        out = strip(s.text())
         m = re.search(r"\+(\d+) 子项", out)
         assert m and int(m.group(1)) > 4, f"tier-1 末子链应超过首批 4 项，实际：{out[-400:]}"
         print("✓ 1 层展开沿末子链下钻（超过首批）")
@@ -215,7 +222,7 @@ def main() -> int:
         s.reset()
         s.send("\x19", 0.4)
         f = s.frame()
-        assert "显示说明" in f and "已收起说明行" in strip(s.buf), f"Ctrl+Y 应收起说明，实际：\n{f}"
+        assert "显示说明" in f and "已收起说明行" in strip(s.text()), f"Ctrl+Y 应收起说明，实际：\n{f}"
         s.send("\x19", 0.4)
         s.expect("已展开说明行")
         print("✓ Ctrl+Y 说明行开合")
@@ -224,7 +231,7 @@ def main() -> int:
         s.reset()
         s.send("\x04", 0.5)
         f = s.frame()
-        assert "调试（Ctrl+D 关闭）" in f and "已打开调试面板" in strip(s.buf), f"Ctrl+D 应打开调试面板，实际：\n{f}"
+        assert "调试（Ctrl+D 关闭）" in f and "已打开调试面板" in strip(s.text()), f"Ctrl+D 应打开调试面板，实际：\n{f}"
         assert "选中节点" in f and "深度 0" in f, f"调试面板应显示选中深度，实际：\n{f}"
         s.send("\x1b[1;3B", 0.5)   # Alt+↓
         f = s.frame()
@@ -285,18 +292,24 @@ def main() -> int:
         s.expect("已切换到暗色配色")
         print("✓ Ctrl+G 切换配色")
 
-        # 窗口尺寸变化：无需按键，150ms 轮询自动重绘
+        # 窗口尺寸变化：无需按键，150ms 轮询自动重绘。用等待条件代替定长 sleep，
+        # macOS runner 重绘慢时不至于拿到旧帧误判。
+        def wait_cols(cols, timeout=10.0):
+            deadline = time.time() + timeout
+            while True:
+                f = s.frame()
+                seps = [ln.strip() for ln in f.split("\n") if ln.strip() and set(ln.strip()) == {"─"}]
+                if seps and max(map(len, seps)) == cols:
+                    return f
+                if time.time() > deadline:
+                    raise AssertionError(f"resize 后应自动重绘到 {cols} 列，实际：{f[:300]}")
+                s._read_once(0.2)
+
         s.reset()
         fcntl.ioctl(s.fd, termios.TIOCSWINSZ, struct.pack("HHHH", 34, 90, 0, 0))
-        s.pump(0.8)
-        f = s.frame()
-        seps = [ln.strip() for ln in f.split("\n") if ln.strip() and set(ln.strip()) == {"─"}]
-        assert seps and max(map(len, seps)) == 90, f"resize 后应自动重绘到 90 列，实际：{f[:300]}"
+        wait_cols(90)
         fcntl.ioctl(s.fd, termios.TIOCSWINSZ, struct.pack("HHHH", 34, 110, 0, 0))
-        s.pump(0.8)
-        f = s.frame()
-        seps = [ln.strip() for ln in f.split("\n") if ln.strip() and set(ln.strip()) == {"─"}]
-        assert seps and max(map(len, seps)) == 110, "应重绘回 110 列"
+        wait_cols(110)
         print("✓ 窗口尺寸变化自动重绘（无需按键）")
 
         # Ctrl+X 在查找框打开时也能直接退出
@@ -348,6 +361,9 @@ def main() -> int:
             input="list prss\nexpand prss 0,0,1,1 2\nquit\n",
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
+            env={**os.environ, "LC_ALL": "en_US.UTF-8"},
             timeout=30,
         )
         assert "0,0,1,0,1" in p2.stdout, f"提示符 expand 输出不对：\n{p2.stdout[-3000:]}"
