@@ -505,11 +505,9 @@ addKidsIO n param m t = do
       badRes (Left _) = True
       badRes (Right (Left _)) = True
       badRes (Right (Right out)) = isErrorOutput out
-      badRes _ = False
       msgOf (Left e) = show e
       msgOf (Right (Left err)) = err
       msgOf (Right (Right out)) = out
-      msgOf _ = ""
   pure (t {tKids = tKids t ++ good, tFold = False, tIndex = from + m}, bad)
 
 -- | 展开层级名称（对应 ne-rewritten 的「展开层级」下拉）。

@@ -106,22 +106,30 @@ eNABLE_PROCESSED_OUTPUT, eNABLE_VIRTUAL_TERMINAL_PROCESSING :: Word32
 eNABLE_PROCESSED_OUTPUT = 0x0001
 eNABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
 
-foreign import stdcall unsafe "windows.h GetStdHandle"
+-- Win32 (i386) 的 WinAPI 是 stdcall；Win64 只有一种调用约定，写 stdcall 会触发
+-- -Wunsupported-calling-conventions 噪音，按架构选择调用约定宏。
+#if defined(i386_HOST_ARCH)
+#define WINCONV stdcall
+#else
+#define WINCONV ccall
+#endif
+
+foreign import WINCONV unsafe "windows.h GetStdHandle"
   c_GetStdHandle :: CInt -> IO (Ptr ())
 
-foreign import stdcall unsafe "windows.h GetConsoleMode"
+foreign import WINCONV unsafe "windows.h GetConsoleMode"
   c_GetConsoleMode :: Ptr () -> Ptr Word32 -> IO CInt
 
-foreign import stdcall unsafe "windows.h SetConsoleMode"
+foreign import WINCONV unsafe "windows.h SetConsoleMode"
   c_SetConsoleMode :: Ptr () -> Word32 -> IO CInt
 
-foreign import stdcall unsafe "windows.h GetConsoleScreenBufferInfo"
+foreign import WINCONV unsafe "windows.h GetConsoleScreenBufferInfo"
   c_GetConsoleScreenBufferInfo :: Ptr () -> Ptr () -> IO CInt
 
-foreign import stdcall unsafe "windows.h ReadConsoleInputW"
+foreign import WINCONV unsafe "windows.h ReadConsoleInputW"
   c_ReadConsoleInputW :: Ptr () -> Ptr () -> Word32 -> Ptr Word32 -> IO CInt
 
-foreign import stdcall unsafe "windows.h GetNumberOfConsoleInputEvents"
+foreign import WINCONV unsafe "windows.h GetNumberOfConsoleInputEvents"
   c_GetNumberOfConsoleInputEvents :: Ptr () -> Ptr Word32 -> IO CInt
 
 getMode :: Ptr () -> IO (Maybe Word32)
