@@ -15,6 +15,9 @@ concurrency:
 
 env:
   GHC_VERSION: "9.14.1"
+  # Windows runner 默认 CP1252，提示符里的中文会让 GHC 的 stdout 编码直接抛错；
+  # 统一让 GHC 用 UTF-8 读写管道/控制台。
+  GHC_CHARENC: "UTF-8"
 
 jobs:
   linux:
