@@ -577,7 +577,13 @@ waitKeyEvent ms = do
 -- POSIX（Linux / macOS / BSD）
 -- ---------------------------------------------------------------------------
 
-#ifdef darwin
+-- TIOCGWINSZ 的数值按平台分两派：
+--   * BSD 系（macOS/iOS/FreeBSD/OpenBSD/NetBSD）：_IOR('t', 104, struct winsize) = 0x40087468
+--   * Linux：0x5413
+-- 注意 GHC 的 CPP 只定义 <os>_HOST_OS 形式的宏（如 darwin_HOST_OS），
+-- 短名 darwin/linux 并不存在——旧写法 #ifdef darwin 永远不成立，
+-- macOS 上会拿 Linux 常量去 ioctl，查询失败退回 80x24，resize 永远检测不到。
+#if defined(darwin) || defined(darwin_HOST_OS) || defined(ios_HOST_OS) || defined(freebsd_HOST_OS) || defined(openbsd_HOST_OS) || defined(netbsd_HOST_OS)
 tioCGWINSZ :: CULong
 tioCGWINSZ = 0x40087468
 #else

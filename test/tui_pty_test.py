@@ -110,6 +110,8 @@ def main() -> int:
         assert "项数:" in f and "层级:" in f, "应有设置栏字段"
         assert "说明:" in f, "应有说明行"
         assert "(0,0)(1,1)" in f, "默认表达式应为 BMS 的 (0,0)(1,1)"
+        seps = [ln.strip() for ln in f.split("\n") if ln.strip() and set(ln.strip()) == {"─"}]
+        assert seps and max(map(len, seps)) == 110, f"初始就应按 110 列布局（窗口尺寸查询必须生效），实际：\n{f[:300]}"
         print("✓ TUI 已进入（标题栏 / 分组行 / 设置栏 / 表达式 / 说明行）")
 
         # 导航区 Enter → 表达式；Enter → 重建树并聚焦树；Enter → 展开 3 个子项
