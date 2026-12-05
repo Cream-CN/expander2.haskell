@@ -1,10 +1,7 @@
--- Provenance (GPL-3.0 notice): this file belongs to the BMS matrix family in
--- expander2.haskell, a Haskell reimplementation derived from
--- kyodaisuu/basmat — Bashicu Matrix Calculator, GPL-3.0:
+-- Derived from kyodaisuu/basmat (Bashicu Matrix Calculator), GPL-3.0:
 --   https://github.com/kyodaisuu/basmat
--- Upstream license: COPYING(BASMAT); upstream authors: AUTHORS(BASMAT).
--- The Haskell port was modified for expander2.haskell in 2026.
--- 对应 C++ notation/upms.hpp
+-- License: COPYING(BASMAT); upstream authors: AUTHORS(BASMAT).
+-- Haskell port modified for expander2.haskell, 2026.
 module OmegaY.Fam.Bms.UpmsCore
   ( upmsExpand
   ) where
