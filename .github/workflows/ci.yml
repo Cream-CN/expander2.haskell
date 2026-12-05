@@ -151,8 +151,8 @@ jobs:
             set -eu
             export GHC_CHARENC=UTF-8
             ghc --version
-            ./build.sh -Profile compat -Jobs 2 -Info
-            ./build.sh -Profile compat -Jobs 2
+            sh build.sh -Profile compat -Jobs 2 -Info
+            sh build.sh -Profile compat -Jobs 2
             file .build/expander2-hs
             ./.build/expander2-hs --version
             ./.build/expander2-hs --list > /tmp/notations.txt
