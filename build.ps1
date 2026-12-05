@@ -1,5 +1,5 @@
 ﻿<#
-  expander2.haskell — 唯一构建入口：只编译 app\Main.hs 这一个 CLI。
+  expander2.haskell — 唯一构建入口：编译 app\Main.hs（CLI + 交互提示符 + TUI）。
 
   用法：
     .\build.ps1                     # 默认档（ghc-flags.mk 的 DEFAULT_PROFILE）-> .build\expander2-hs.exe

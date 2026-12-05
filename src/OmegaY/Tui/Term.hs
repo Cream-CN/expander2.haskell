@@ -5,12 +5,17 @@
 -- | 终端底层：raw 模式 + 备用屏幕、按键解码（kitty 默认转义序列，含 CSI u）、
 --   显示宽度（CJK 双宽）与窗口尺寸查询。目标终端 kitty，纯键盘操作。
 --
---   不依赖任何 Hackage 包：termios / ioctl 直接走 FFI，输出直接写 ANSI 转义序列。
+--   不依赖任何 Hackage 包：POSIX 上 termios / ioctl 直接走 FFI；
+--   Windows 上优先走 kernel32 控制台 API（GetConsoleMode / ReadConsoleInputW /
+--   GetConsoleScreenBufferInfo），并打开 VT 处理让同样的 ANSI 转义序列生效。
+--   如果 stdin 不是 Windows 控制台（mintty / MSYS2 / Cygwin pty、管道、某些
+--   低级 TTY 模拟器），自动退回 VT 转义序列输入，输出仍走同一套 ANSI。
 module OmegaY.Tui.Term
   ( Key (..)
   , Size (..)
   , withTerminal
   , readKey
+  , waitKeyEvent
   , terminalSize
   , displayWidth
   , takeDisplay
@@ -19,19 +24,571 @@ module OmegaY.Tui.Term
   , fitDisplay
   ) where
 
+import Control.Concurrent (threadDelay)
 import Control.Exception (SomeException, try)
 import Control.Monad (void, when)
-import Data.Bits ((.&.))
-import Data.Char (chr, ord)
+import Data.Bits ((.&.), (.|.), complement)
+import Data.Char (chr, ord, toLower)
+import Data.List (isInfixOf)
 import Data.Maybe (fromMaybe)
-import Data.Word (Word16)
-import Foreign (Ptr, allocaBytes, peekByteOff, pokeByteOff, withForeignPtr)
+import Data.Word (Word16, Word32)
+import Foreign (Ptr, alloca, allocaBytes, peek, peekByteOff, plusPtr, pokeByteOff, withForeignPtr)
 import Foreign.C.Types (CInt (..), CULong (..))
+import System.IO
+
+#ifndef mingw32_HOST_OS
 import Foreign.ForeignPtr (mallocForeignPtrBytes)
 import Foreign.Marshal.Utils (copyBytes)
-import System.IO
 import System.Posix.IO (stdInput, stdOutput)
 import System.Posix.Types (Fd (..))
+#else
+import System.Environment (lookupEnv)
+import Text.Read (readMaybe)
+#endif
+
+-- | 终端尺寸（行 / 列）。
+data Size = Size {szRows, szCols :: Int}
+  deriving (Eq, Show)
+
+-- | 按键。Ctrl/Alt 统一规范为小写字母。
+data Key
+  = KChar Char
+  | KCtrl Char
+  | KAlt Char
+  | KEnter
+  | KShiftEnter
+  | KCtrlEnter
+  | KBackspace
+  | KDelete
+  | KTab
+  | KBackTab
+  | KEsc
+  | KUp
+  | KDown
+  | KLeft
+  | KRight
+  | KShiftUp
+  | KShiftDown
+  | KAltUp
+  | KAltDown
+  | KHome
+  | KEnd
+  | KPageUp
+  | KPageDown
+  | KInsert
+  | KFun Int
+  | KUnknown
+  deriving (Eq, Show)
+
+#ifdef mingw32_HOST_OS
+
+-- ---------------------------------------------------------------------------
+-- Windows 控制台
+-- ---------------------------------------------------------------------------
+
+stdInNo, stdOutNo :: CInt
+stdInNo = -10 -- STD_INPUT_HANDLE
+stdOutNo = -11 -- STD_OUTPUT_HANDLE
+
+-- 输入模式位
+eNABLE_PROCESSED_INPUT, eNABLE_LINE_INPUT, eNABLE_ECHO_INPUT :: Word32
+eNABLE_WINDOW_INPUT, eNABLE_MOUSE_INPUT, eNABLE_QUICK_EDIT_MODE, eNABLE_EXTENDED_FLAGS :: Word32
+eNABLE_PROCESSED_INPUT = 0x0001
+eNABLE_LINE_INPUT = 0x0002
+eNABLE_ECHO_INPUT = 0x0004
+eNABLE_WINDOW_INPUT = 0x0008
+eNABLE_MOUSE_INPUT = 0x0010
+eNABLE_QUICK_EDIT_MODE = 0x0040
+eNABLE_EXTENDED_FLAGS = 0x0080
+
+-- 输出模式位
+eNABLE_PROCESSED_OUTPUT, eNABLE_VIRTUAL_TERMINAL_PROCESSING :: Word32
+eNABLE_PROCESSED_OUTPUT = 0x0001
+eNABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
+
+foreign import stdcall unsafe "windows.h GetStdHandle"
+  c_GetStdHandle :: CInt -> IO (Ptr ())
+
+foreign import stdcall unsafe "windows.h GetConsoleMode"
+  c_GetConsoleMode :: Ptr () -> Ptr Word32 -> IO CInt
+
+foreign import stdcall unsafe "windows.h SetConsoleMode"
+  c_SetConsoleMode :: Ptr () -> Word32 -> IO CInt
+
+foreign import stdcall unsafe "windows.h GetConsoleScreenBufferInfo"
+  c_GetConsoleScreenBufferInfo :: Ptr () -> Ptr () -> IO CInt
+
+foreign import stdcall unsafe "windows.h ReadConsoleInputW"
+  c_ReadConsoleInputW :: Ptr () -> Ptr () -> Word32 -> Ptr Word32 -> IO CInt
+
+foreign import stdcall unsafe "windows.h GetNumberOfConsoleInputEvents"
+  c_GetNumberOfConsoleInputEvents :: Ptr () -> Ptr Word32 -> IO CInt
+
+getMode :: Ptr () -> IO (Maybe Word32)
+getMode h = alloca $ \p -> do
+  ok <- c_GetConsoleMode h p
+  if ok == 0 then pure Nothing else Just <$> peek p
+
+-- | 查询窗口大小；不是控制台或查询失败时退回 80x24。
+--   CONSOLE_SCREEN_BUFFER_INFO.srWindow 在偏移 10：Left/Top/Right/Bottom 各 Word16。
+consoleTerminalSize :: IO Size
+consoleTerminalSize = do
+  hOut <- c_GetStdHandle stdOutNo
+  allocaBytes 32 $ \p -> do
+    ok <- c_GetConsoleScreenBufferInfo hOut p
+    if ok == 0
+      then envTerminalSize
+      else do
+        l <- peekByteOff p 10 :: IO Word16
+        t <- peekByteOff p 12 :: IO Word16
+        r <- peekByteOff p 14 :: IO Word16
+        b <- peekByteOff p 16 :: IO Word16
+        let rows = fromIntegral b - fromIntegral t + 1 :: Int
+            cols = fromIntegral r - fromIntegral l + 1 :: Int
+        if rows <= 0 || cols <= 0 then envTerminalSize else pure (Size rows cols)
+
+-- | 非控制台（mintty / 管道）拿不到窗口尺寸时，从环境变量读，缺省 80x24。
+--   EXPANDER2_COLS / EXPANDER2_ROWS 优先，方便 mintty 里显式指定。
+envTerminalSize :: IO Size
+envTerminalSize = do
+  mc0 <- lookupEnv "EXPANDER2_COLS"
+  ml0 <- lookupEnv "EXPANDER2_ROWS"
+  mc <- maybe (lookupEnv "COLUMNS") (pure . Just) mc0
+  ml <- maybe (lookupEnv "LINES") (pure . Just) ml0
+  let pos s = case readMaybe s :: Maybe Int of
+        Just n | n > 0 -> Just n
+        _ -> Nothing
+  pure (Size (fromMaybe 24 (ml >>= pos)) (fromMaybe 80 (mc >>= pos)))
+
+-- | stdin 是否真的是 Win32 控制台。mintty / MSYS2 / Cygwin pty 下
+--   GetConsoleMode 会失败，此时走 VT 转义序列回退路径。
+consoleAvailable :: IO Bool
+consoleAvailable = do
+  hIn <- c_GetStdHandle stdInNo
+  alloca $ \p -> do
+    ok <- c_GetConsoleMode hIn p
+    pure (ok /= 0)
+
+terminalSize :: IO Size
+terminalSize = do
+  console <- consoleAvailable
+  if console then consoleTerminalSize else envTerminalSize
+
+-- | 进入 raw 模式 + 备用屏幕 + 隐藏光标执行动作；无论正常返回还是抛异常都恢复原状。
+withConsoleTerminal :: IO a -> IO a
+withConsoleTerminal act = do
+  hIn <- c_GetStdHandle stdInNo
+  hOut <- c_GetStdHandle stdOutNo
+  savedIn <- getMode hIn
+  savedOut <- getMode hOut
+  when (savedIn == Nothing) $
+    ioError (userError "TUI 需要交互式 Windows 控制台（conhost / Windows Terminal）")
+  savedEncIn <- hGetEncoding stdin
+  savedEncOut <- hGetEncoding stdout
+  savedBufOut <- hGetBuffering stdout
+  let rawIn = case savedIn of
+        Just m ->
+          ( m
+              .&. complement
+                ( eNABLE_LINE_INPUT
+                    .|. eNABLE_ECHO_INPUT
+                    .|. eNABLE_PROCESSED_INPUT
+                    .|. eNABLE_WINDOW_INPUT
+                    .|. eNABLE_MOUSE_INPUT
+                    .|. eNABLE_QUICK_EDIT_MODE
+                )
+          )
+            .|. eNABLE_EXTENDED_FLAGS
+        Nothing -> 0
+      newOut = case savedOut of
+        Just m -> m .|. eNABLE_PROCESSED_OUTPUT .|. eNABLE_VIRTUAL_TERMINAL_PROCESSING
+        Nothing -> 0
+  void (c_SetConsoleMode hIn rawIn)
+  void (c_SetConsoleMode hOut newOut)
+  let restore = do
+        case savedIn of
+          Just m -> void (c_SetConsoleMode hIn m)
+          Nothing -> pure ()
+        case savedOut of
+          Just m -> void (c_SetConsoleMode hOut m)
+          Nothing -> pure ()
+        void (try (hSetBuffering stdout savedBufOut) :: IO (Either SomeException ()))
+        void (try (hSetEncoding stdin (fromMaybe utf8 savedEncIn)) :: IO (Either SomeException ()))
+        void (try (hSetEncoding stdout (fromMaybe utf8 savedEncOut)) :: IO (Either SomeException ()))
+        void (try (hFlush stdout) :: IO (Either SomeException ()))
+        pure ()
+  r0 <- try $ do
+    hSetEncoding stdin utf8
+    hSetEncoding stdout utf8
+    hPutStr stdout "\ESC[?1049h\ESC[?25l\ESC[2J\ESC[H"
+    hFlush stdout
+    act
+  case r0 of
+    Right r -> do
+      hPutStr stdout "\ESC[0m\ESC[?25h\ESC[?1049l"
+      hFlush stdout
+      restore
+      pure r
+    Left (e :: SomeException) -> do
+      void (try (hPutStr stdout "\ESC[0m\ESC[?25h\ESC[?1049l" >> hFlush stdout) :: IO (Either SomeException ()))
+      restore
+      ioError (userError ("TUI 异常: " ++ show e))
+
+-- | VT 回退使用哪种字符编码。
+--
+--   默认 UTF-8（管道、Windows Terminal、ConPTY 外壳）。mintty 的默认字符集
+--   跟随 Windows 系统 ANSI 代码页（中文系统是 CP936/GBK），此时若仍写 UTF-8，
+--   mintty 会按 GBK 解码，中文变成双重编码乱码。因此：
+--
+--     * TERM_PROGRAM=mintty 且 locale 未显式声明 UTF-8 → 用 localeEncoding；
+--     * EXPANDER2_TTY_ENCODING=utf-8 / locale 可强制覆盖。
+--
+--   这样默认 mintty 与系统代码页一致；把 mintty 配成 UTF-8 并从 UTF-8 locale
+--   启动时，又会自动走 UTF-8。
+vtEncoding :: IO TextEncoding
+vtEncoding = do
+  override <- fmap (fmap (map toLower)) (lookupEnv "EXPANDER2_TTY_ENCODING")
+  case override of
+    Just "utf-8" -> pure utf8
+    Just "utf8" -> pure utf8
+    Just "locale" -> pure localeEncoding
+    _ -> do
+      tp <- lookupEnv "TERM_PROGRAM"
+      term <- lookupEnv "TERM"
+      lc <- firstJust <$> mapM lookupEnv ["LC_ALL", "LC_CTYPE", "LANG"]
+      let minttyLike =
+            tp == Just "mintty"
+              || (maybe False (not . null) term && tp /= Just "Apple_Terminal")
+      case () of
+        -- mintty 的默认字符集跟系统 ANSI 代码页走，且它可能把继承来的
+        -- LC_CTYPE=UTF-8 原样传下来，不能据此判断终端真实字符集；这里直接
+        -- 以 Windows localeEncoding 为准，需要 UTF-8 时用
+        -- EXPANDER2_TTY_ENCODING=utf-8 显式覆盖。
+        _ | tp == Just "mintty" -> pure localeEncoding
+          | minttyLike && not (maybe False utf8Locale lc) -> pure localeEncoding
+          | otherwise -> pure utf8
+  where
+    firstJust [] = Nothing
+    firstJust (Just x : _) = Just x
+    firstJust (Nothing : xs) = firstJust xs
+    utf8Locale s =
+      let l = map toLower s
+      in "utf-8" `isInfixOf` l || "utf8" `isInfixOf` l
+
+-- | 非控制台回退：mintty / MSYS2 / Cygwin pty、管道、ConPTY 外的低级 TTY。
+--   没有 Win32 控制台模式可改，只能设编码 / 无缓冲，并靠 VT 转义序列收发。
+withVtTerminal :: IO a -> IO a
+withVtTerminal act = do
+  enc <- vtEncoding
+  savedEncIn <- hGetEncoding stdin
+  savedEncOut <- hGetEncoding stdout
+  savedBufIn <- hGetBuffering stdin
+  savedBufOut <- hGetBuffering stdout
+  let restore = do
+        void (try (hSetBuffering stdin savedBufIn) :: IO (Either SomeException ()))
+        void (try (hSetBuffering stdout savedBufOut) :: IO (Either SomeException ()))
+        void (try (hSetEncoding stdin (fromMaybe utf8 savedEncIn)) :: IO (Either SomeException ()))
+        void (try (hSetEncoding stdout (fromMaybe utf8 savedEncOut)) :: IO (Either SomeException ()))
+        void (try (hFlush stdout) :: IO (Either SomeException ()))
+        pure ()
+  r0 <- try $ do
+    hSetEncoding stdin enc
+    hSetEncoding stdout enc
+    hSetBuffering stdin NoBuffering
+    hSetBuffering stdout (BlockBuffering Nothing)
+    -- 不推 kitty 键盘协议：mintty / xterm 不认，Shift+Enter 只能按普通 Enter 处理。
+    hPutStr stdout "\ESC[?1049h\ESC[?25l\ESC[2J\ESC[H"
+    hFlush stdout
+    act
+  case r0 of
+    Right r -> do
+      hPutStr stdout "\ESC[0m\ESC[?25h\ESC[?1049l"
+      hFlush stdout
+      restore
+      pure r
+    Left (e :: SomeException) -> do
+      void (try (hPutStr stdout "\ESC[0m\ESC[?25h\ESC[?1049l" >> hFlush stdout) :: IO (Either SomeException ()))
+      restore
+      ioError (userError ("TUI 异常: " ++ show e))
+
+-- | 有真控制台走 kernel32，否则走 VT 回退。
+withTerminal :: IO a -> IO a
+withTerminal act = do
+  console <- consoleAvailable
+  if console then withConsoleTerminal act else withVtTerminal act
+
+-- | 阻塞读取一个按键：读 KEY_EVENT 记录，跳过 keyup / 鼠标 / 尺寸事件。
+--
+--   INPUT_RECORD（32 位对齐）布局：
+--   0 EventType(WORD) | 4 bKeyDown(BOOL) | 8 wRepeatCount | 10 wVirtualKeyCode
+--   12 wVirtualScanCode | 14 UnicodeChar(WCHAR) | 16 dwControlKeyState(DWORD)
+readConsoleKey :: IO Key
+readConsoleKey = do
+  hIn <- c_GetStdHandle stdInNo
+  allocaBytes 32 $ \rec -> alloca $ \pn -> loop hIn rec pn
+  where
+    loop hIn rec pn = do
+      ok <- c_ReadConsoleInputW hIn rec 1 pn
+      when (ok == 0) $
+        ioError (userError "TUI: ReadConsoleInputW 失败（需要交互式控制台）")
+      n <- peek pn
+      if n /= 1
+        then loop hIn rec pn
+        else do
+          et <- peekByteOff rec 0 :: IO Word16
+          down <- peekByteOff rec 4 :: IO Word32
+          if et /= 1 || down == 0
+            then loop hIn rec pn
+            else decodeRecord rec
+
+-- | 取走当前队列里已经排队的按键；没有就立刻返回 Nothing。
+--   一次把队列里的事件全部读出（最多 32 条），只返回第一条 keydown，
+--   顺手丢掉 keyup，避免它们留在队列里干扰下一次等待。
+readPendingKey :: Ptr () -> IO (Maybe Key)
+readPendingKey hIn = alloca $ \pCount -> do
+  ok <- c_GetNumberOfConsoleInputEvents hIn pCount
+  if ok == 0
+    then pure Nothing
+    else do
+      n <- peek pCount
+      if n == 0
+        then pure Nothing
+        else do
+          let cnt = fromIntegral (min n 32) :: Int
+          allocaBytes (cnt * 20) $ \base -> alloca $ \pGot -> do
+            ok2 <- c_ReadConsoleInputW hIn base (fromIntegral cnt) pGot
+            if ok2 == 0
+              then pure Nothing
+              else do
+                got <- peek pGot
+                let scan i
+                      | i >= fromIntegral got = pure Nothing
+                      | otherwise = do
+                          let rec = base `plusPtr` (i * 20)
+                          et <- peekByteOff rec 0 :: IO Word16
+                          down <- peekByteOff rec 4 :: IO Word32
+                          if et == 1 && down /= 0 then Just <$> decodeRecord rec else scan (i + 1)
+                scan 0
+
+-- | 最多等 @ms@ 毫秒取一个按键；超时返回 Nothing（用于轮询窗口尺寸）。
+--
+--   不用 @hWaitForInput@：它走 GHC 的 Handle 层，和这里的 ReadConsoleInputW
+--   共用同一个控制台输入队列时，第一个键可能被 Handle 读走。
+waitConsoleKeyEvent :: Int -> IO (Maybe Key)
+waitConsoleKeyEvent ms = go 0
+  where
+    go waited = do
+      hIn <- c_GetStdHandle stdInNo
+      mk <- readPendingKey hIn
+      case mk of
+        Just k -> pure (Just k)
+        Nothing
+          | waited >= ms -> pure Nothing
+          | otherwise -> threadDelay 15000 >> go (waited + 15)
+
+decodeRecord :: Ptr () -> IO Key
+decodeRecord rec = do
+  vk <- peekByteOff rec 10 :: IO Word16
+  ch <- peekByteOff rec 14 :: IO Word16
+  st <- peekByteOff rec 16 :: IO Word32
+  let shift = st .&. 0x0010 /= 0
+      alt = st .&. 0x0003 /= 0
+      ctrl = st .&. 0x000C /= 0
+  pure $ case vk of
+    0x0D -> if shift then KShiftEnter else if ctrl then KCtrlEnter else KEnter
+    0x09 -> if shift then KBackTab else KTab
+    0x1B -> KEsc
+    0x08 -> if ctrl then KCtrl 'h' else KBackspace
+    0x2E -> KDelete
+    0x2D -> KInsert
+    0x24 -> KHome
+    0x23 -> KEnd
+    0x21 -> KPageUp
+    0x22 -> KPageDown
+    0x26 -> if alt then KAltUp else if shift then KShiftUp else KUp
+    0x28 -> if alt then KAltDown else if shift then KShiftDown else KDown
+    0x25 -> KLeft
+    0x27 -> KRight
+    n | n >= 0x70 && n <= 0x87 -> KFun (fromIntegral (n - 0x6F))
+    _ -> charKeyOrVk ch vk shift ctrl alt
+
+-- | UnicodeChar 为空时（部分控制台会给 0）退回用虚拟键码，A–Z / 0–9 的
+--   虚拟键码正好等于 ASCII 大写字母与数字。
+charKeyOrVk :: Word16 -> Word16 -> Bool -> Bool -> Bool -> Key
+charKeyOrVk 0 vk shift ctrl alt
+  -- 部分控制台把 Ctrl+X 这类组合键直接给成 0x01–0x1A 的虚拟键码
+  | vk >= 0x01 && vk <= 0x1A = KCtrl (chr (fromIntegral vk + 96))
+  | vk >= 0x41 && vk <= 0x5A =
+      let upper = chr (fromIntegral vk)
+          c = toLower upper
+       in if ctrl then KCtrl c else if alt then KAlt c else KChar (if shift then upper else c)
+  | vk >= 0x30 && vk <= 0x39 = KChar (chr (fromIntegral vk))
+  | otherwise = KUnknown
+charKeyOrVk ch _ _ ctrl alt = charKey ch ctrl alt
+
+charKey :: Word16 -> Bool -> Bool -> Key
+charKey 0 _ _ = KUnknown
+charKey w ctrl alt =
+  let c = chr (fromIntegral w)
+   in if ord c < 32
+        then case c of
+          '\r' -> KEnter
+          '\t' -> KTab
+          '\b' -> KBackspace
+          '\ESC' -> KEsc
+          _ | ord c >= 1 && ord c <= 26 -> KCtrl (chr (ord c + 96))
+            | otherwise -> KUnknown
+        else
+          if ctrl
+            then KCtrl (toLower c)
+            else
+              if alt
+                then KAlt (toLower c)
+                else KChar c
+
+-- ---------------------------------------------------------------------------
+-- Windows 的 VT 回退：stdin 不是控制台时（mintty / MSYS2 / Cygwin pty、管道）
+-- ---------------------------------------------------------------------------
+
+-- | 阻塞读一个 VT 按键。与 POSIX 的 readKey 同源，但独立命名，避免 CPP 分支冲突。
+readVtKey :: IO Key
+readVtKey = do
+  c <- hGetChar stdin
+  case c of
+    '\ESC' -> do
+      more <- hReady stdin
+      if not more
+        then pure KEsc
+        else do
+          c2 <- hGetChar stdin
+          case c2 of
+            '[' -> readVtCsi
+            'O' -> readVtSs3
+            _ -> pure (KAlt (normVt c2))
+    '\r' -> pure KEnter
+    '\n' -> pure KEnter
+    '\t' -> pure KTab
+    '\DEL' -> pure KBackspace
+    _
+      | ord c < 32 && ord c <= 26 -> pure (KCtrl (chr (ord c + 96)))
+      | ord c < 32 -> pure (KCtrl (chr (ord c + 64)))
+      | otherwise -> pure (KChar c)
+  where
+    normVt ch = if ord ch >= 65 && ord ch <= 90 then chr (ord ch + 32) else ch
+
+readVtCsi :: IO Key
+readVtCsi = go []
+  where
+    go acc = do
+      c <- hGetChar stdin
+      if ord c >= 0x40 && ord c <= 0x7E
+        then pure (decodeCsiVt (reverse acc) c)
+        else go (c : acc)
+
+readVtSs3 :: IO Key
+readVtSs3 = do
+  c <- hGetChar stdin
+  pure $ case c of
+    'P' -> KFun 1
+    'Q' -> KFun 2
+    'R' -> KFun 3
+    'S' -> KFun 4
+    'A' -> KUp
+    'B' -> KDown
+    'C' -> KRight
+    'D' -> KLeft
+    'H' -> KHome
+    'F' -> KEnd
+    _ -> KUnknown
+
+splitParamsVt :: String -> [Int]
+splitParamsVt s = case break (== ';') s of
+  (a, []) -> reads' a
+  (a, _ : rest) -> reads' a ++ splitParamsVt rest
+  where
+    reads' x = case reads x :: [(Int, String)] of
+      [(n, "")] -> [n]
+      _ -> []
+
+decodeCsiVt :: String -> Char -> Key
+decodeCsiVt params final =
+  let ps = splitParamsVt (takeWhile (/= '<') params)
+      p1 = case ps of (x : _) -> x; [] -> 1
+      mods = if length ps >= 2 then (ps !! 1 - 1) .&. 7 else 0
+      shifted = mods .&. 1 /= 0
+      ctrlm = mods .&. 4 /= 0
+      altm = mods .&. 2 /= 0
+   in case final of
+        'A' -> if altm then KAltUp else if shifted then KShiftUp else KUp
+        'B' -> if altm then KAltDown else if shifted then KShiftDown else KDown
+        'C' -> KRight
+        'D' -> KLeft
+        'H' -> KHome
+        'F' -> KEnd
+        'Z' -> KBackTab
+        '~' -> case ps of
+          -- xterm modifyOtherKeys：CSI 27 ; mod ; code ~
+          (27 : m : code : _) -> decodeCsiUVt code ((m - 1) .&. 1 /= 0) ((m - 1) .&. 4 /= 0) ((m - 1) .&. 2 /= 0)
+          _ -> case p1 of
+            1 -> KHome
+            7 -> KHome
+            4 -> KEnd
+            8 -> KEnd
+            2 -> KInsert
+            3 -> KDelete
+            5 -> KPageUp
+            6 -> KPageDown
+            n
+              | n >= 11 && n <= 15 -> KFun (n - 10)
+              | n >= 17 && n <= 21 -> KFun (n - 11)
+              | n >= 23 && n <= 26 -> KFun (n - 12)
+            _ -> KUnknown
+        -- kitty / xterm 对无法用旧编码表达的键发送 CSI u（如 Shift+Enter = CSI 13;2u）
+        'u' -> decodeCsiUVt p1 shifted ctrlm altm
+        _ -> KUnknown
+
+decodeCsiUVt :: Int -> Bool -> Bool -> Bool -> Key
+decodeCsiUVt code shifted ctrlm altm = case code of
+  13 -> if shifted then KShiftEnter else if ctrlm then KCtrlEnter else KEnter
+  9 -> if shifted then KBackTab else KTab
+  27 -> KEsc
+  127 -> KBackspace
+  32 -> KChar ' '
+  _
+    | code >= 65 && code <= 90 ->
+        if ctrlm then KCtrl (chr (code + 32))
+        else if altm then KAlt (chr (code + 32))
+        else KChar (if shifted then chr code else chr (code + 32))
+    | code >= 97 && code <= 122 ->
+        if ctrlm then KCtrl (chr code)
+        else if altm then KAlt (chr code)
+        else if shifted then KChar (chr (code - 32))
+        else KChar (chr code)
+    | code >= 32 && code <= 0x10FFFF -> KChar (chr code)
+    | otherwise -> KUnknown
+
+-- | 最多等 @ms@ 毫秒取一个 VT 按键；超时返回 Nothing。
+waitVtKeyEvent :: Int -> IO (Maybe Key)
+waitVtKeyEvent ms = do
+  rdy <- hWaitForInput stdin ms
+  if rdy then Just <$> readVtKey else pure Nothing
+
+-- | 按终端能力选择控制台事件或 VT 转义序列。
+readKey :: IO Key
+readKey = do
+  console <- consoleAvailable
+  if console then readConsoleKey else readVtKey
+
+waitKeyEvent :: Int -> IO (Maybe Key)
+waitKeyEvent ms = do
+  console <- consoleAvailable
+  if console then waitConsoleKeyEvent ms else waitVtKeyEvent ms
+
+#else
+
+-- ---------------------------------------------------------------------------
+-- POSIX（Linux / macOS / BSD）
+-- ---------------------------------------------------------------------------
 
 #ifdef darwin
 tioCGWINSZ :: CULong
@@ -55,10 +612,6 @@ foreign import ccall unsafe "sys/ioctl.h ioctl" c_ioctl
 
 fdOf :: Fd -> CInt
 fdOf (Fd n) = n
-
--- | 终端尺寸（行 / 列）。
-data Size = Size {szRows, szCols :: Int}
-  deriving (Eq, Show)
 
 -- | 查询窗口大小；不是终端或查询失败时退回 80x24。
 terminalSize :: IO Size
@@ -130,36 +683,6 @@ withTerminal act = do
       void (try (hPutStr stdout "\ESC[<u\ESC[0m\ESC[?25h\ESC[?1049l" >> hFlush stdout) :: IO (Either SomeException ()))
       restore
       ioError (userError ("TUI 异常: " ++ show e))
-
--- | 按键。Ctrl/Alt 统一规范为小写字母。
-data Key
-  = KChar Char
-  | KCtrl Char
-  | KAlt Char
-  | KEnter
-  | KShiftEnter
-  | KCtrlEnter
-  | KBackspace
-  | KDelete
-  | KTab
-  | KBackTab
-  | KEsc
-  | KUp
-  | KDown
-  | KLeft
-  | KRight
-  | KShiftUp
-  | KShiftDown
-  | KAltUp
-  | KAltDown
-  | KHome
-  | KEnd
-  | KPageUp
-  | KPageDown
-  | KInsert
-  | KFun Int
-  | KUnknown
-  deriving (Eq, Show)
 
 -- | 阻塞读取一个按键。
 readKey :: IO Key
@@ -266,6 +789,14 @@ decodeCsiU code shifted ctrlm altm = case code of
     | otherwise -> KUnknown
   where
     _unused = altm
+
+-- | 最多等 @ms@ 毫秒取一个按键；超时返回 Nothing（用于轮询窗口尺寸）。
+waitKeyEvent :: Int -> IO (Maybe Key)
+waitKeyEvent ms = do
+  rdy <- hWaitForInput stdin ms
+  if rdy then Just <$> readKey else pure Nothing
+
+#endif
 
 -- | 显示宽度：CJK 全角/宽符号算 2，组合符号算 0。
 displayWidth :: String -> Int

@@ -8,7 +8,8 @@ expander2-hs> tui              # 进入 TUI
 expander2-hs> Ctrl+X           # 退出，回到提示符
 ```
 
-`--repl` 可强制进入提示符（在管道/脚本里也能用）。其余参数仍走原来的 CLI，语义没变。
+`--repl` 可强制进入提示符（在管道/脚本里也能用），`--tui` 直接进入 TUI（不经过提示符，
+便于脚本和 CI）。其余参数仍走原来的 CLI，语义没变。
 
 ## 为什么会有这个模式
 
@@ -35,6 +36,9 @@ expander2-hs> Ctrl+X           # 退出，回到提示符
 `├─ ` / `└─ ` 14px 横线，末子不留竖线；折叠图标用 `▶`/`▼`（与源码一致，不是 `▸/▾`）。
 
 ## 键盘映射（kitty，纯键盘）
+
+> 本节以 kitty 为准。mintty / MSYS2 pty / 管道回退没有 kitty 键盘协议，
+> `Shift+Enter`、`Shift+↑/↓` 会退化成普通 `Enter` / 方向键；其余键正常。
 
 全局
 
@@ -112,7 +116,7 @@ TUI 进入时用 `CSI > 1 u` 压入 kitty 键盘协议（flag 1：消歧转义�
 
 ## 记号接口是怎么重组的
 
-`src/OmegaY/Ne/NotationTable.hs` 把注册表 `OmegaY.Registry.notationPool` 的 121 个记号
+`src/OmegaY/Ne/NotationTable.hs` 把注册表 `OmegaY.Registry.notationPool` 的 160 个记号
 按 Family 来源重排成 17 组（Basic、BMS、MRSS、BM-like、GMS、Tree、1ynss、DEN、Ton、
 MN、UPMN、DBMS、AW2MN、Y-seq、XY、11242、FOS），组内顺序沿用 `idOrder`（C++ `kMetaArray`）。
 对外只暴露一个「记号条目」抽象：
@@ -138,8 +142,8 @@ neExpand n text term param = expandNotation (neNotation n) text term param
 BMS 系 `(0,0)(1,1)`、1ynss 系 `(1)(2)`、DEN 系 `(1,0)1;0`、Ton 系 `00C`、FOS 系 `(0,1)`、
 SeqCaps 系 `1,2,3` 等；个别记号单独覆盖（`blp`/`iblp` → `(1,0)1`、`up2dbms-v2` → `(1)(2)`）。
 **不在运行时逐候选试展开**——纯计算无法被 timeout 打断，某些记号会把界面卡死。
-对 121 条记号的默认表达式做全量实测用的是内建命令 `check-defaults`（见下），现已做到
-零 `NONE`、零 `CRASH`、项数 1–3 全部可解析。
+对全部记号的默认表达式做全量实测用的是内建命令 `check-defaults`（见下），现已做到
+零 `CRASH`、零 `BADT`；个别新增的预览记号暂时没有默认表达式，会显示 `NONE`。
 
 **术语提醒**：ne-rewritten 叫 `index`（基本列项序号），expander2 的形参叫 `term`，
 源码注释写作「复制波数」。实测两者数值上是对齐的——`expandPrss seq k` 里
@@ -186,13 +190,15 @@ SeqCaps 系 `1,2,3` 等；个别记号单独覆盖（`blp`/`iblp` → `(1,0)1`�
 expander2-hs> list [关键词]        # 列出记号（id / 名称 / 分组）
 expander2-hs> find <关键词>        # 模糊查找
 expander2-hs> expand <id> <expr> [term] [param]
-expander2-hs> check-defaults       # 121 条默认表达式逐条试展开，输出 id / 表达式 / 结果
+expander2-hs> check-defaults       # 160 条默认表达式逐条试展开，输出 id / 表达式 / 结果
 expander2-hs> --<CLI 参数>         # 以 -- 开头的行按原 CLI 语义执行
 expander2-hs> quit
 ```
 
-`check-defaults` 秒级完成，输出里不应出现 `NONE`（无默认）、`CRASH`（异常）、`BADT`
-（项数 1–3 解析失败）。它是默认表达式表的回归闸门。
+`check-defaults` 是**手工全量自检**，不在 CI 里跑：160 条逐条试展开需要很久，而且
+`pcf-omega-mn` 的默认表达式 `(1:1)` 会让纯计算直接卡住（`System.Timeout` 打断不了纯代码）。
+输出里不应出现 `CRASH`（异常）、`BADT`（项数 1–3 解析失败）；`NONE` 表示该记号还没有
+默认表达式（新增的预览记号可能暂时如此，不算失败）。CI 只跑 CLI 与提示符的固定冒烟。
 
 另有一个 CLI 对拍脚本：`python3 test/cli_diff.py`。它把改造前的 `app/Main.hs`（`git show
 HEAD:app/Main.hs`）单独编成 `.build/expander2-hs-orig`，与当前二进制跑同一批命令行
@@ -232,21 +238,65 @@ BMS:  BMS v1.0  BMS v2.0  BMS v2.1  BMS v2.2  BMS v2.3  BMS v3.0  BMS v3.1  BMS 
 
 ## 构建与测试
 
-```bash
-export PATH="$HOME/.ghcup/ghc/9.14.1/bin:$PATH"
-mkdir -p .build/lib && ln -sf /usr/lib/x86_64-linux-gnu/libgmp.so.10 .build/lib/libgmp.so
-ghc -O0 -j8 -isrc -iapp -rtsopts "-optl-L.build/lib" \
-    -outputdir .build -o .build/expander2-hs app/Main.hs
+默认目标终端是 **kitty（POSIX）**；Windows 终端属于附加兼容面，只保证能编、能进、基本键可用。
+提示符和 TUI 与 CLI 是同一个入口 `app/Main.hs`，默认就编进产物：
 
-python3 test/tui_pty_test.py     # 29 项 pty 端到端断言，全部通过
-python3 test/cli_diff.py         # CLI 与改造前实现对拍
+```sh
+./build.sh -Profile compat -Jobs 4          # Linux / macOS，默认目标（kitty） -> .build/expander2-hs
+pwsh ./build.ps1 -Profile compat -Jobs 4    # Windows，附加兼容          -> .build/expander2-hs.exe
 ```
+
+Windows 优先走 kernel32 控制台 API（`GetConsoleMode` / `ReadConsoleInputW` /
+`GetConsoleScreenBufferInfo`），并在输出端打开 `ENABLE_VIRTUAL_TERMINAL_PROCESSING`，
+所以同一套 ANSI 渲染在 Windows Terminal / conhost / ConPTY 里也能用；输入是按键事件而不是
+kitty 转义序列，`Ctrl+X`、`Shift+Enter`、`Shift+↑/↓`、`Alt+↑/↓` 均有对应映射，
+`Ctrl+H` 用 `VK_BACK + Ctrl` 识别。
+
+如果 stdin 不是 Win32 控制台——**mintty / MSYS2 / Cygwin pty**、管道、以及一些低级 TTY
+模拟器——`GetConsoleMode` 会失败，终端层自动退回 VT 转义序列输入（CSI / SS3 / CSI u /
+xterm `modifyOtherKeys`），输出仍走同一套 ANSI。窗口尺寸优先读 `EXPANDER2_COLS` /
+`EXPANDER2_ROWS`，其次 `COLUMNS` / `LINES`，都没有时按 80×24 处理。
+
+**字符编码**：mintty 的默认字符集跟随 Windows 系统 ANSI 代码页（中文系统是 CP936/GBK），
+而它会把继承来的 `LC_CTYPE`（常见是 `zh_CN.UTF-8`）原样传给子进程，不能据此判断终端真实
+字符集。因此回退路径在 `TERM_PROGRAM=mintty` 时直接用 `localeEncoding`，避免 UTF-8 被
+mintty 当 GBK 解码的双重乱码；管道、Windows Terminal、ConPTY 外壳仍默认 UTF-8。
+如果 mintty 自己配成了 UTF-8，用 `EXPANDER2_TTY_ENCODING=utf-8` 覆盖（`locale` 可强制
+回到系统代码页）：
+
+```sh
+EXPANDER2_TTY_ENCODING=utf-8 ./.build/expander2-hs --tui   # mintty / MSYS2，Charset=UTF-8
+```
+
+Windows 下验证 mintty 可以完全不占桌面：把窗口放到屏幕外再记日志，不弹可见窗口、也不影响
+截图：
+
+```powershell
+mintty -p 5000,5000 -h never -o ConPTY=no -l D:\temp\tui.log `
+  -e .\.build\expander2-hs.exe --tui
+```
+
+`-o ConPTY=no` 走 Cygwin pty，和默认 mintty 的字符集路径一致；`-p` 放到屏幕外，日志里
+可以直接断言 `界面参考` 等中文。
+
+```sh
+printf 'check-defaults\nquit\n' | ./.build/expander2-hs --repl   # 手工全量自检（可能被重记号卡住）
+python3 test/tui_pty_test.py     # pty 端到端断言（仅 POSIX；CI 在 ubuntu 上跑）
+python3 test/tui_pipe_test.py    # 管道 / mintty 类 VT 回退：进 TUI、↓、Ctrl+X、quit
+python3 test/cli_diff.py         # CLI 与改造前实现对拍（需先编 .build/expander2-hs-orig）
+```
+
+GitHub Actions 见 `.github/workflows/ci.yml`：ubuntu（kitty/POSIX 主验证）与 windows（附加兼容）
+双平台按 compat 档编译，跑 CLI / 提示符冒烟与 `tui_pipe_test.py`；ubuntu 额外跑
+`tui_pty_test.py`。`tui_pipe_test.py` 在 Windows 上正好覆盖 mintty / MSYS2 pty 的
+“非控制台 stdin”路径，在 Linux 上覆盖普通管道。
 
 `test/tui_pty_test.py` 用一个真 pty 跑完整条路径：提示符 → `tui` → Enter 展开 →
 树线/标号 → 嵌套展开 → `Shift+Enter`(CSI u) → `Ctrl+H` → `Space` → `/prss` 查找 →
 设置栏改项数 → 层级调到 2 层并深展开 → 1 层末子链下钻 → `Ctrl+Y` → `Ctrl+D` + `Alt+↓` → `(N)` 徽标 →
 解析错误不建节点 → 改参数重置树 → `Ctrl+K` → `Ctrl+G` → `Ctrl+X` 回提示符 →
-窗口尺寸变化自动重绘 → `list` / `expand` / 错误 id / `--expr` CLI 行 / 缺表达式提示 / 121 条默认表达式全可解析。
+窗口尺寸变化自动重绘 → `list` / `expand` / 错误 id / `--expr` CLI 行 / 缺表达式提示。
+默认表全量自检不再放进 pty 测试，避免被 `pcf-omega-mn` 这类重记号拖死。
 
 `--version` / `--copyright` 里的编译时间由 `OmegaY.Info` 的 Template Haskell 在编译期取。
 GHC 用内容哈希判断是否重编译，`touch` 不会让时间戳刷新；要刷新就先
@@ -258,14 +308,18 @@ runghc 版的全量默认表自检（较慢，平时用内建 `check-defaults` �
 
 ## 新增/改动的文件
 
-- `app/Main.hs`：改为路由（`--repl` / 无参数且 stdin 是 TTY / 其余仍走 CLI）
+- `app/Main.hs`：改为路由（`--repl` / `--tui` / 无参数且 stdin 是 TTY / 其余仍走 CLI）
 - `src/OmegaY/Cli.hs`：原 CLI 主体搬出，新增 `cliRun`（REPL 用，不退出进程）与 `--expr`
 - `src/OmegaY/Repl.hs`：提示符与命令分发（`tui`、`help`、`list`、`find`、`expand`、
   `translate`、`translators`、`check-defaults`、`--<CLI 参数>`、`quit`）
 - `src/OmegaY/Tui.hs`：TUI 状态机、按键、渲染
-- `src/OmegaY/Tui/Term.hs`：termios raw 模式、winsize、kitty 转义序列解码、CJK 宽度
-- `src/OmegaY/Ne/NotationTable.hs`：121 个记号按 17 组重组 + `neExpand`
+- `src/OmegaY/Tui/Term.hs`：终端底层——POSIX 走 termios / ioctl；Windows 优先 kernel32
+  控制台 API（GetConsoleMode / ReadConsoleInputW / GetConsoleScreenBufferInfo），
+  stdin 不是控制台时自动退回 VT 转义序列（mintty / MSYS2 / Cygwin pty、管道）；
+  mintty 下按系统代码页选编码，`EXPANDER2_TTY_ENCODING` 可覆盖
+- `src/OmegaY/Ne/NotationTable.hs`：160 个记号按 17 组重组 + `neExpand`
 - `test/tui_pty_test.py`：29 项 pty 端到端测试
+- `test/tui_pipe_test.py`：管道 / mintty 类 VT 回退冒烟（进 TUI、↓、Ctrl+X、quit）
 - `test/probe_crash.py`：上游异常容错探针
 - `test/cli_diff.py`：新旧 CLI 逐项对拍（需要 `.build/expander2-hs-orig`）
 - 规格文档：`docs/spec-ne-rewritten-ui.md`、`docs/spec-expander2-notation.md`

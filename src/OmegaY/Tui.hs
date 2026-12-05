@@ -220,10 +220,10 @@ runTui = withTerminal $ do
             Just s -> loop s
     -- 每 150ms 醒一次：有键读键；没键就比对窗口尺寸，变了就返回 Nothing 触发重绘。
     waitKey sz = do
-      rdy <- hWaitForInput stdin 150
-      if rdy
-        then Just <$> readKey
-        else do
+      mk <- waitKeyEvent 150
+      case mk of
+        Just k -> pure (Just k)
+        Nothing -> do
           sz' <- terminalSize
           if sz' /= sz then pure Nothing else waitKey sz
 

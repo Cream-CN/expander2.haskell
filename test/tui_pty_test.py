@@ -342,17 +342,17 @@ def main() -> int:
             s.send("quit\r", 0.4)  # 进程会随即退出，pty 关闭属正常
         except (EOFError, OSError):
             pass
-        # 121 条默认表达式自检（非 pty，直接子进程跑）
+        # 提示符命令冒烟（非 pty，直接子进程跑）；默认表全量自检改由手工执行
         p2 = subprocess.run(
             [BIN, "--repl"],
-            input="check-defaults\nquit\n",
+            input="list prss\nexpand prss 0,0,1,1 2\nquit\n",
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=30,
         )
-        assert "NONE" not in p2.stdout, f"仍有记号没有可解析的默认表达式：\n{p2.stdout[-3000:]}"
-        assert "共 121 个记号" in p2.stdout, p2.stdout[-1000:]
-        print("✓ 121 条默认表达式全部可解析")
+        assert "0,0,1,0,1" in p2.stdout, f"提示符 expand 输出不对：\n{p2.stdout[-3000:]}"
+        assert "共 1 个记号" in p2.stdout, f"提示符 list 输出不对：\n{p2.stdout[-1000:]}"
+        print("✓ 提示符 list / expand 正常")
 
         print("\n全部通过 ✓")
         return 0

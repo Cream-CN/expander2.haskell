@@ -4,6 +4,7 @@
 --   expander2-hs --id <id> [--term N] [--param N] [--file <path>]
 --   expander2-hs --translate <translator-id> [--file <path>]
 --   expander2-hs --repl        强制进入交互提示符
+--   expander2-hs --tui         直接进入 TUI（便于脚本/测试，不经过提示符）
 --   expander2-hs               无参数且 stdin 为终端（如 kitty）→ 交互提示符
 --
 -- 交互提示符里键入 tui 进入 TUI（ne-rewritten 样式，纯键盘），TUI 内 Ctrl+X 退回提示符。
@@ -16,6 +17,7 @@ module Main (main) where
 
 import OmegaY.Cli (cliMain)
 import OmegaY.Repl (runRepl)
+import OmegaY.Tui (runTui)
 import System.Environment (getArgs)
 import System.IO (hIsTerminalDevice, stdin)
 
@@ -25,8 +27,11 @@ main = do
   if args == ["--repl"]
     then runRepl
     else
-      if null args
-        then do
-          tty <- hIsTerminalDevice stdin
-          if tty then runRepl else cliMain args
-        else cliMain args
+      if args == ["--tui"]
+        then runTui
+        else
+          if null args
+            then do
+              tty <- hIsTerminalDevice stdin
+              if tty then runRepl else cliMain args
+            else cliMain args

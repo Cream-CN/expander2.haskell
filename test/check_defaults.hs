@@ -1,4 +1,5 @@
--- | 自检：全部 121 个记号的「默认表达式」是否都能被 neExpand 解析。
+-- | 自检：全部 160 个记号的「默认表达式」是否都能被 neExpand 解析。
+--   只求值到 WHNF，速度快；深展开/超时保护请用 REPL 的 check-defaults（注意重记号可能卡住）。
 --   用法：runghc -isrc test/check_defaults.hs
 import Data.Char (ord)
 import OmegaY.Ne.NotationTable

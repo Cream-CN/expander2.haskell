@@ -1,6 +1,7 @@
 # expander2.haskell
 
 [![Haskell](https://img.shields.io/badge/Haskell-%235D4F85?logo=haskell&labelColor=333333)](https://www.haskell.org/)[![GHC](https://img.shields.io/badge/GHC-9.14.1-%235D4F85?logo=haskell&labelColor=333333)](https://www.haskell.org/ghc/)
+[![CI](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml)
 
 
 ## 构建
@@ -28,6 +29,13 @@ build-debug.cmd -Jobs 6                     # Windows cmd 调试版
 档位：`fast` / `strong` / `extreme`（默认）/ `compat`；`-Llvm auto|on|off`、`-Ghc <path>`、
 `-Info`（只打印命令）、`-Clean`（只删本模式的产物目录，release 删 `.build*`、debug 删 `.debug-build*`）。
 换机器或排错先用 `-Profile compat`；`make` / `make fast` / `make PROFILE=strong` 走 release。
+
+同一入口 `app/Main.hs` 一次编译得到 CLI、交互提示符（`--repl`，或 stdin 是终端时自动进入）和
+TUI（提示符里键入 `tui`，或 `--tui` 直接进入）。默认目标终端是 **kitty（POSIX）**；Windows Terminal / conhost / ConPTY
+属于附加兼容面，只保证能编译、能进入、基本键可用。Windows 上 stdin 不是 Win32 控制台时
+（mintty / MSYS2 / Cygwin pty、管道等），终端层自动退回 VT 转义序列输入。mintty 默认字符集
+跟随系统 ANSI 代码页（中文 Windows 为 CP936/GBK），回退路径会跟着用 `localeEncoding`；
+mintty 配成 UTF-8 时用 `EXPANDER2_TTY_ENCODING=utf-8` 显式覆盖。
 
 原仓库：`Cream-CN/Expander2`，将计算部分移植为 Haskell
 
