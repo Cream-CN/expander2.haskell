@@ -84,6 +84,17 @@ class Session:
     def reset(self):
         self.buf = b""
 
+    def wait_frame(self, pred, timeout=6.0, what="界面"):
+        """等待「最后一帧」满足 pred(frame, alltext)；慢机器上避免定长 sleep 拿旧帧误判。"""
+        deadline = time.time() + timeout
+        while True:
+            f = self.frame()
+            if pred(f, strip(self.text())):
+                return f
+            if time.time() > deadline:
+                raise AssertionError(f"{what} 未出现，实际：\n{f[:800]}")
+            self._read_once(0.2)
+
     def close(self):
         try:
             os.close(self.fd)
@@ -119,7 +130,6 @@ def main() -> int:
         s.send("\r")
         s.send("\r", 0.8)
         s.expect("已展开")
-        f = s.frame()
         print("✓ Enter 展开成功")
 
         # Ctrl+S 导出：应有头信息与 k: 标号
@@ -135,37 +145,32 @@ def main() -> int:
         # 再按一次 Enter：对已展开的根不该重复追加而应重绘；仍应看到树
         s.send("\r", 0.8)
         s.expect("已展开")
-        f = s.frame()
-        assert f.count("├─") >= 2 and "└─" in f, f"树线应出现 ├─/└─，实际：\n{f}"
-        assert "▼" in f, "展开节点应有 ▼ 图标"
-        assert "1:" in f and "3:" in f, f"子项应带基本列标号，实际：\n{f}"
+        s.wait_frame(
+            lambda f, t: f.count("├─") >= 2 and "└─" in f and "▼" in f and "1:" in f and "3:" in f,
+            what="树线 / 折叠图标 / 基本列标号")
         print("✓ 树线 / 折叠图标 / 基本列标号正常")
 
         # 向下移动到第一个子节点，再展开一层
         s.send("\x1b[B")
         s.send("\r", 0.8)
-        f = s.frame()
-        assert "│" in f, f"子节点展开应出现嵌套树线，实际：\n{f}"
+        s.wait_frame(lambda f, t: "│" in f, what="子节点展开嵌套树线")
         print("✓ 子节点展开出现嵌套树线")
 
         # Home 回根，Shift+Enter（kitty CSI 13;2u）= 一层展开
         s.send("\x1b[H")
         s.send("\x1b[13;2u", 1.0)
         s.expect("已展开")
-        f = s.frame()
-        assert "│" in f and "├─" in f, f"一层展开应产生两层树，实际：\n{f}"
+        s.wait_frame(lambda f, t: "│" in f and "├─" in f, what="一层展开两层树")
         print("✓ Shift+Enter (CSI u) 一层展开被识别")
 
         # 折叠 Ctrl+H（kitty 发 0x08），应出现 ▶
         s.send("\x08", 0.5)
-        f = s.frame()
-        assert "▶" in f, f"Ctrl+H 折叠后应显示 ▶，实际：\n{f}"
+        s.wait_frame(lambda f, t: "▶" in f, what="Ctrl+H 折叠 ▶")
         print("✓ Ctrl+H 折叠显示 ▶")
 
         # Space 取消折叠
         s.send(" ", 0.5)
-        f = s.frame()
-        assert "▼" in f and "▶" not in f, f"Space 应取消折叠，实际：\n{f}"
+        s.wait_frame(lambda f, t: "▼" in f and "▶" not in f, what="Space 取消折叠")
         print("✓ Space 取消折叠")
 
         # 查找记号：/ prss Enter
@@ -175,9 +180,7 @@ def main() -> int:
         s.send("prss")
         s.send("\r", 0.6)
         s.expect("已跳转到")
-        f = s.frame()
-        assert "PrSS" in f, f"应切换到 PrSS，实际：\n{f}"
-        assert "0,0,1,1" in f, f"PrSS 默认表达式应为 0,0,1,1，实际：\n{f}"
+        s.wait_frame(lambda f, t: "PrSS" in f and "0,0,1,1" in f, what="切换到 PrSS")
         print("✓ / 查找切换记号成功")
 
         # 设置栏：Tab 切过去（树 → 导航 → 设置栏），↑ 项数 3→4
@@ -186,8 +189,7 @@ def main() -> int:
         s.send("\t", 0.4)
         s.expect("设置栏:")
         s.send("\x1b[A", 0.4)
-        f = s.frame()
-        assert "项数: 4" in f and "基本列: 1-4" in f, f"设置栏调整项数失败，实际：\n{f}"
+        s.wait_frame(lambda f, t: "项数: 4" in f and "基本列: 1-4" in f, what="设置栏项数 4")
         print("✓ 设置栏调整项数成功")
 
         # 层级：设置栏里 ← 回绕到「层级」，↑↑ 调到 2 层展开，再回树深度展开
@@ -200,8 +202,9 @@ def main() -> int:
         s.reset()
         s.send("\x14", 0.3)   # Ctrl+T 回树
         s.send("\r", 1.2)
-        f = s.frame()
-        assert "已展开" in strip(s.text()) and ("│  ├─" in f or "│  └─" in f or "│  │" in f), f"2 层展开应出现两层缩进，实际：\n{f}"
+        s.wait_frame(
+            lambda f, t: "已展开" in t and ("│  ├─" in f or "│  └─" in f or "│  │" in f),
+            what="2 层展开两级缩进")
         print("✓ 2 层展开产生两级子项")
 
         # tier-1 末子链：铺完首批 N 项后沿末子继续下钻，总子项应超过首批 N
@@ -223,8 +226,7 @@ def main() -> int:
         # Ctrl+Y 说明行开合
         s.reset()
         s.send("\x19", 0.4)
-        f = s.frame()
-        assert "显示说明" in f and "已收起说明行" in strip(s.text()), f"Ctrl+Y 应收起说明，实际：\n{f}"
+        s.wait_frame(lambda f, t: "显示说明" in f and "已收起说明行" in t, what="Ctrl+Y 收起说明")
         s.send("\x19", 0.4)
         s.expect("已展开说明行")
         print("✓ Ctrl+Y 说明行开合")
@@ -232,12 +234,11 @@ def main() -> int:
         # Ctrl+D 调试面板 + Alt+↓ 跳到有分析的子节点
         s.reset()
         s.send("\x04", 0.5)
-        f = s.frame()
-        assert "调试（Ctrl+D 关闭）" in f and "已打开调试面板" in strip(s.text()), f"Ctrl+D 应打开调试面板，实际：\n{f}"
-        assert "选中节点" in f and "深度 0" in f, f"调试面板应显示选中深度，实际：\n{f}"
+        s.wait_frame(
+            lambda f, t: "调试（Ctrl+D 关闭）" in f and "已打开调试面板" in t and "选中节点" in f and "深度 0" in f,
+            what="调试面板与深度 0")
         s.send("\x1b[1;3B", 0.5)   # Alt+↓
-        f = s.frame()
-        assert "深度 1" in f, f"Alt+↓ 应跳到第一层子节点，实际：\n{f}"
+        s.wait_frame(lambda f, t: "深度 1" in f, what="Alt+↓ 跳到深度 1")
         s.send("\x04", 0.5)
         s.expect("已关闭调试面板")
         print("✓ Ctrl+D 调试面板与 Alt+↓ 跳转")
@@ -245,8 +246,7 @@ def main() -> int:
         # 折叠节点的待展开徽标 (N)
         s.reset()
         s.send("\x12", 0.5)   # Ctrl+R 重置
-        f = s.frame()
-        assert "(4)" in f, f"未展开节点应显示红色 (N) 徽标，实际：\n{f}"
+        s.wait_frame(lambda f, t: "(4)" in f, what="未展开 (N) 徽标")
         print("✓ 未展开节点显示 (N) 徽标")
 
         # 非法表达式：错误文案不能变成子节点
