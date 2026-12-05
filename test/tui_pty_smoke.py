@@ -41,7 +41,7 @@ def read_until(fd, buf, needle, timeout=30.0):
     text = buf.decode("utf-8", "replace")
     if needle not in text:
         raise RuntimeError(f"未等到 {needle!r}；当前输出：\n{text[-1600:]}")
-    return text
+    return buf
 
 
 def main():
@@ -54,14 +54,14 @@ def main():
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
     buf = b""
     try:
-        read_until(fd, buf, "expander2-hs>")
+        buf = read_until(fd, buf, "expander2-hs>")
         os.write(fd, b"tui\r")
-        read_until(fd, buf, "Notation Explorer Rewritten")
-        read_until(fd, buf, "说明:")
+        buf = read_until(fd, buf, "Notation Explorer Rewritten")
+        buf = read_until(fd, buf, "说明:")
         print("pty: TUI 已进入")
         os.write(fd, b"\x18")  # Ctrl+X
-        read_until(fd, buf, "已退出 TUI")
-        read_until(fd, buf, "expander2-hs>")
+        buf = read_until(fd, buf, "已退出 TUI")
+        buf = read_until(fd, buf, "expander2-hs>")
         os.write(fd, b"quit\r")
         print("pty smoke OK: enter / Ctrl+X / quit")
         return 0
