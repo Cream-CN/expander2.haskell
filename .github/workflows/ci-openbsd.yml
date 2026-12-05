@@ -4,7 +4,7 @@ name: openbsd
 
 on:
   push:
-    branches: [main, tui]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
