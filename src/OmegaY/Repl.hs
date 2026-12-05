@@ -10,8 +10,8 @@ module OmegaY.Repl
   ) where
 
 import Control.Exception (IOException, SomeException, evaluate, try)
-import Data.Char (ord, toLower)
-import Data.List (isInfixOf, isSuffixOf)
+import Data.Char (toLower)
+import Data.List (isInfixOf, isPrefixOf)
 import Data.Maybe (listToMaybe)
 import System.IO
 import System.Timeout (timeout)
@@ -19,7 +19,7 @@ import System.Timeout (timeout)
 import OmegaY.Cli (cliRun)
 import OmegaY.Ne.NotationTable
 import OmegaY.Translator
-import OmegaY.Tui (defaultExprFor, runTui)
+import OmegaY.Tui (defaultExprFor, defaultMayDiverge, runTui)
 
 replPrompt :: String
 replPrompt = "expander2-hs> "
@@ -100,15 +100,19 @@ checkDefaults = do
   putStrLn ("共 " ++ show (length neAll) ++ " 个记号，逐条检查默认表达式（带超时保护）")
   mapM_ one neAll
   where
-    one n = do
-      let p = case neParam n of Just (_, _, d, _) -> d; Nothing -> 0
-          cands = defaultExprFor n : "0,1,2" : "(0,0)(1,1)" : "(1)(2)" : "()" : "(0)" : ["1,1", "0", "00C", "(1,0)1;0", "[][(1,0,1)]"]
-      best <- pick n p cands
-      putStrLn (neId n ++ "\t" ++ defaultExprFor n ++ "\t" ++ maybe "NONE" id best)
-      case best of
-        Nothing -> pure ()
-        Just e -> mapM_ (\t -> probeTerm n e t p) [1, 2, 3]
-      hFlush stdout
+    one n
+      | defaultMayDiverge n = do
+          putStrLn (neId n ++ "\t" ++ defaultExprFor n ++ "\tDIVERGES（按设计发散，跳过求值）")
+          hFlush stdout
+      | otherwise = do
+          let p = case neParam n of Just (_, _, d, _) -> d; Nothing -> 0
+              cands = defaultExprFor n : "0,1,2" : "(0,0)(1,1)" : "(1)(2)" : "()" : "(0)" : ["1,1", "0", "00C", "(1,0)1;0", "[][(1,0,1)]"]
+          best <- pick n p cands
+          putStrLn (neId n ++ "\t" ++ defaultExprFor n ++ "\t" ++ maybe "NONE" id best)
+          case best of
+            Nothing -> pure ()
+            Just e -> mapM_ (\t -> probeTerm n e t p) [1, 2, 3]
+          hFlush stdout
     probeTerm n e t p = do
       let x = neExpand n e t p
       r <- try (timeout 800000 (evaluate (length (show x))))
@@ -119,12 +123,18 @@ checkDefaults = do
           Left err -> putStrLn ("BADT\t" ++ neId n ++ "\tterm=" ++ show t ++ "\t" ++ take 30 err)
           Right out | isErrOut out -> putStrLn ("BADT\t" ++ neId n ++ "\tterm=" ++ show t ++ "\t" ++ take 30 out)
           Right _ -> pure ()
-    isErrOut x = any (\ch -> ord ch > 0x2000) (dropSuffix x)
-      where
-        dropSuffix t
-          | "（尚在重构中）" `isSuffixOf` t = dropSuffix (take (length t - 7) t)
-          | "(尚在重构中)" `isSuffixOf` t = dropSuffix (take (length t - 7) t)
-          | otherwise = t
+    -- 正常结果也常含中文（如 FOS 的 remdump 诊断），只有明确的错误文案才算失败。
+    isErrOut x =
+      any (`isPrefixOf` x)
+        [ "解析失败"
+        , "请输入"
+        , "父列"
+        , "不合法"
+        , "超出"
+        , "错误"
+        , "无法"
+        , "TUI 异常"
+        ]
     pick _ _ [] = pure Nothing
     pick n p (c : cs) = do
       let x = neExpand n c 1 p

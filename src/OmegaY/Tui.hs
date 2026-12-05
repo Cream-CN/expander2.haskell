@@ -22,6 +22,7 @@
 module OmegaY.Tui
   ( runTui
   , defaultExprFor -- 供自检脚本使用：每个记号的默认表达式
+  , defaultMayDiverge -- 该记号的默认表达式按设计发散，自检时应跳过求值
   ) where
 
 import Control.Exception (SomeException, evaluate, try)
@@ -296,6 +297,11 @@ defaultExprFor n = fromMaybe groupDef (overrideExpr n)
   where
     groupDef = fromMaybe "(0,0)(1,1)" (listToMaybe (groupCandidates (neGroup n)))
 
+-- | 默认表达式按设计就会发散的记号。它们保留为终止性/求值行为的测试样例，
+--   但自动自检不能真的去求值，否则纯计算无法被 timeout 打断。
+defaultMayDiverge :: NeNotation -> Bool
+defaultMayDiverge n = neId n `elem` ["pcf-omega-mn"]
+
 -- | 各分组惯用的表达式形状（按展开成功率排序）。
 groupCandidates :: String -> [String]
 groupCandidates g = case g of
@@ -333,6 +339,36 @@ overrideExpr n
       [ ("blp", "(1,0)1")
       , ("iblp", "(1,0)1")
       , ("up2dbms-v2", "(1)(2)")
+      -- FOS：这些读法的“冲突样例”本身按设计就不合法（docs/FOS/OPEN.md 1.5.3），
+      -- 默认表达式改用同语料里合法、且能正常展开的样例，避免 UI 一进去就报错。
+      , ("pv812-one-struct", "(1,(1,2))")
+      , ("pv812-root-direct", "(1,(1,2))")
+      , ("pv812-pad-off", "(0,1,2,2)")
+      , ("pv-ppmpn-0209", "(((1,0,1,1),(1,0,2,1)),((2,0,1,5),(1,0,1,1)))")
+      , ("pv-ppmpn-0312", "(((1,0,1,1),(1,0,2,1)),((2,0,1,5),(1,0,1,1)))")
+      , ("pv-ppmpn-col0", "(((1,0,1,1),(1,0,2,1)),((2,0,1,5),(1,0,1,1)))")
+      , ("pv-ppmpn-leg-max", "(((1,0,1,1),(1,0,2,1)),((2,0,1,5),(1,0,1,1)))")
+      -- Mn 的列条目必须写成 序号:序数；(,1) 是旧的分组猜测，解析器不接受。
+      , ("e0mn", "(1:1)")
+      , ("strong-e0mn", "(1:1)")
+      -- MnUp2 系（up2dbms / s*dbms / ts*dbms）用 (1)(2) 这种列文本，
+      -- 不能直接喂 BMS 的 (1^1)(2^1)。
+      , ("up2dbms-v1", "(1)(2)")
+      , ("up2dbms-v1b-plus", "(1)(2)")
+      , ("up2dbms-v1c", "(1)(2)")
+      , ("s2dbms", "(1)(2)")
+      , ("s-omega-dbms", "(1^(1,1))")
+      , ("s-omega-dbms-v2", "(1^(1))")
+      , ("s-omega-dbms-v3", "(1^(1@1))")
+      , ("s-omega-p1-dbms", "(1^(1@w))")
+      , ("s-omega2-dbms", "(1^(1@w))")
+      , ("s-omega-square-dbms", "(1^(1@w))")
+      , ("ts-2-dbms", "(0)(0)")
+      , ("ts-omega-dbms", "(1^(1@w))")
+      -- 11242 的文本型列列表
+      , ("srd", "[0][][0]")
+      , ("rpd", "A2[2][0]")
+      , ("ard", "[][(0,0,0),(0,0,0)][(0,1,1)][]")
       ]
     overrides :: [(String, String)]
     overrides =
