@@ -1,7 +1,8 @@
--- Derived from kyodaisuu/basmat (Bashicu Matrix Calculator), GPL-3.0:
---   https://github.com/kyodaisuu/basmat
--- License: COPYING(BASMAT); upstream authors: AUTHORS(BASMAT).
--- Haskell port modified for expander2.haskell, 2026.
+-- Derived from basmat.c of kyodaisuu/basmat (Bashicu Matrix Calculator),
+-- GPL-3.0: https://github.com/kyodaisuu/basmat
+-- Covers BM1, BM2, 2.1, 2.2, 2.3, BM3, 3.1, 3.2, 3.3 and BM4 expansion
+-- plus standardization; upstream license: COPYING(BASMAT), authors:
+-- AUTHORS(BASMAT). Haskell port modified for expander2.haskell, 2026.
 module OmegaY.Fam.Bms.BmsCore
   ( Version (..)
   , verCode

@@ -1,7 +1,4 @@
--- Derived from kyodaisuu/basmat (Bashicu Matrix Calculator), GPL-3.0:
---   https://github.com/kyodaisuu/basmat
--- License: COPYING(BASMAT); upstream authors: AUTHORS(BASMAT).
--- Haskell port modified for expander2.haskell, 2026.
+-- 对应 C++ notation/upms.hpp（UPMS 展开引擎；不是 basmat 派生，见 BmsCore.hs）
 module OmegaY.Fam.Bms.UpmsCore
   ( upmsExpand
   ) where

@@ -70,7 +70,8 @@ copyrightText =
     , "FOS is defined by 3183`4139"
     , "Code for mountain notations etc. and the TUI engine are modified from"
     , "Smilelee-lyx/ne-rewritten <https://github.com/smilelee-lyx/ne-rewritten>"
-    , "The BMS family is derived under GPL-3.0 from kyodaisuu/basmat"
-    , "<https://github.com/kyodaisuu/basmat>; license: COPYING(BASMAT), authors: AUTHORS(BASMAT)"
+    , "The BMS v1-v4 expansion engine (Fam/Bms/BmsCore.hs) is derived under"
+    , "GPL-3.0 from kyodaisuu/basmat <https://github.com/kyodaisuu/basmat>;"
+    , "license: COPYING(BASMAT), authors: AUTHORS(BASMAT)"
     , "The translators are modified from scripts by zball"
     ]

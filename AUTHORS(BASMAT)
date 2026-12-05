@@ -4,9 +4,15 @@ Authors of kyodaisuu/basmat (Bashicu Matrix Calculator)
 Upstream project: https://github.com/kyodaisuu/basmat
 Upstream license: GPL-3.0 (see COPYING(BASMAT))
 
-The BMS matrix family in expander2.haskell is a Haskell reimplementation
-derived from this project. The following attribution is preserved verbatim
-from the upstream AUTHORS file:
+Only src/OmegaY/Fam/Bms/BmsCore.hs (BMS v1.0-v4.0 expansion and
+standardization, ported from basmat.c) is derived from this project.
+The other modules in src/OmegaY/Fam/Bms/ (UpmsCore.hs, BmsText.hs,
+Family.hs) are original to expander2.haskell and are not basmat
+derivatives: UPMS comes from the C++ notation/upms.hpp, while the other
+two are the text/parse adapter and the notation registry.
+
+The following attribution is preserved verbatim from the upstream
+AUTHORS file:
 
   Bashicu invented versions 1,2,3 and wrote BASIC program
   Fish wrote this C program using Bashicu's algorithm

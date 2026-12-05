@@ -1,7 +1,3 @@
--- Derived from kyodaisuu/basmat (Bashicu Matrix Calculator), GPL-3.0:
---   https://github.com/kyodaisuu/basmat
--- License: COPYING(BASMAT); upstream authors: AUTHORS(BASMAT).
--- Haskell port modified for expander2.haskell, 2026.
 module OmegaY.Fam.Bms.Family (familyNotations) where
 
 import OmegaY.Notation.Types

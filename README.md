@@ -35,6 +35,6 @@ FOS 由 3183`4139 定义
 
 山脉记号等的代码和TUI引擎修改自[Smilelee-lyx/ne-rewritten](https://github.com/smilelee-lyx/ne-rewritten)
 
-BMS家族修改自[kyodaisuu/basmat](https://github.com/kyodaisuu/basmat)（GPL-3.0；`COPYING(BASMAT)` `AUTHORS(BASMAT)`）
+BMS v1–v4 展开引擎（`Fam/Bms/BmsCore.hs`）修改自[kyodaisuu/basmat](https://github.com/kyodaisuu/basmat)（GPL-3.0；`COPYING(BASMAT)` `AUTHORS(BASMAT)`）；同目录的 UPMS 等模块非 basmat 派生
 
 转换器修改自zball的脚本
