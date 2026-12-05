@@ -201,7 +201,26 @@ groupById =
   , ("srd", "11242"), ("rpd", "11242"), ("ard", "11242")
   , ("ard2", "11242"), ("ipd", "11242")
     -- FOS
-  , ("fos-ordseq", "FOS"), ("bfos-l1", "FOS")
+  , ("fos-ordseq", "FOS"), ("bfos-l1", "FOS"), ("fos812-l1", "FOS")
+  , ("pv812-ps-strict", "FOS"), ("pv812-ps-loose", "FOS")
+  , ("pv812-one-struct", "FOS"), ("pv812-one-value", "FOS")
+  , ("pv812-root-direct", "FOS"), ("pv812-root-proj", "FOS")
+  , ("pv812-pad-off", "FOS"), ("pv812-pad-on", "FOS")
+  , ("pv729-find-first", "FOS"), ("pv729-find-skip", "FOS")
+  , ("pv729rev", "FOS"), ("pv729rev-ps-loose", "FOS")
+  , ("pv812-basis-value", "FOS"), ("pv812-basis-shape", "FOS")
+  , ("pv812-ret-sub", "FOS"), ("pv812-ret-plain", "FOS")
+  , ("pv910", "FOS"), ("pv910-basis-shape", "FOS")
+  , ("pv910-root-proj", "FOS"), ("pv911", "FOS")
+  , ("pv911-ns-off", "FOS"), ("pv911-basis-shape", "FOS")
+  , ("pv-ppmpn-0209", "FOS"), ("pv-ppmpn-0312", "FOS")
+  , ("pv-ppmpn-col0", "FOS"), ("pv-ppmpn-leg-max", "FOS")
+  , ("pv812-rem-map0", "FOS"), ("pv812-rem-map1", "FOS")
+  , ("pv812-rem-drop-del", "FOS"), ("pv812-rem-drop-zero", "FOS")
+  , ("pv812-rem-ret1", "FOS"), ("pv812-rem-retmax", "FOS")
+  , ("pv812-remdump-map0", "FOS"), ("pv812-remdump-map1", "FOS")
+  , ("pv812-remdump-drop-del", "FOS"), ("pv812-remdump-drop-zero", "FOS")
+  , ("pv812-remdump-ret1", "FOS"), ("pv812-remdump-retmax", "FOS")
   ]
 
 -- | 按组键取元数据 @(展示名, 说明)@。
