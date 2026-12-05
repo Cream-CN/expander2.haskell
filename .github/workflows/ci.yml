@@ -75,10 +75,19 @@ jobs:
           retention-days: 7
 
   macos:
-    # macOS 原生二进制：POSIX + kitty 路径的另一套验证，同时产出可执行文件。
-    name: build + smoke (macos / kitty)
-    runs-on: macos-latest
-    timeout-minutes: 60
+    # macOS 原生二进制：arm64 + x86_64 各一份，产物名带架构，避免下载后混淆。
+    # 完整 kitty 键盘套件仍在 Linux 跑；这里跑 pty 冒烟，确认真实终端路径能起 TUI。
+    name: build + smoke (macos-${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -95,6 +104,11 @@ jobs:
 
       - name: Build (compat)
         run: bash build.sh -Profile compat -Jobs 2
+
+      - name: Inspect binary
+        run: |
+          file .build/expander2-hs
+          lipo -info .build/expander2-hs || true
 
       - name: CLI smoke
         run: |
@@ -118,13 +132,22 @@ jobs:
       - name: TUI over pipe (VT fallback)
         run: python3 test/tui_pipe_test.py ./.build/expander2-hs
 
-      - name: TUI end-to-end (pty)
-        run: python3 test/tui_pty_test.py ./.build/expander2-hs
+      - name: TUI pty smoke (POSIX termios)
+        run: |
+          set +e
+          python3 test/tui_pty_smoke.py ./.build/expander2-hs 2>&1 | tee /tmp/macos-pty.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            msg=$(tail -c 1200 /tmp/macos-pty.log | tr '\r\n' '  ' | sed 's/%/%25/g')
+            echo "::error title=macOS pty smoke::$msg"
+            exit "$code"
+          fi
 
       - name: Upload macOS binary
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: expander2-hs-macos
+          name: expander2-hs-macos-${{ matrix.arch }}
           path: .build/expander2-hs
           if-no-files-found: error
           retention-days: 7
@@ -150,7 +173,9 @@ jobs:
           run: |
             set -eu
             export GHC_CHARENC=UTF-8
+            uname -a
             ghc --version
+            pkg info ghc | sed -n '1,6p' || true
             sh build.sh -Profile compat -Jobs 2 -Info
             sh build.sh -Profile compat -Jobs 2
             file .build/expander2-hs
@@ -167,7 +192,7 @@ jobs:
       - name: Upload FreeBSD binary
         uses: actions/upload-artifact@v4
         with:
-          name: expander2-hs-freebsd
+          name: expander2-hs-freebsd-x86_64
           path: .build/expander2-hs
           if-no-files-found: error
           retention-days: 7
