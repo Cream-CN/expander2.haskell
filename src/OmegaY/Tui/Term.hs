@@ -1,3 +1,4 @@
+{-# LANGUAGE CApiFFI #-}
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE ForeignFunctionInterface #-}
 {-# LANGUAGE ScopedTypeVariables #-}
@@ -600,7 +601,11 @@ foreign import ccall unsafe "termios.h tcsetattr" c_tcsetattr
 foreign import ccall unsafe "termios.h cfmakeraw" c_cfmakeraw
   :: Ptr () -> IO ()
 
-foreign import ccall unsafe "sys/ioctl.h ioctl" c_ioctl
+-- ioctl 是 C 可变参数函数；Apple arm64 的可变参数调用约定与固定参数不同，
+-- 直接 ccall FFI 调用会让 ioctl 拿到垃圾参数而失败（x86_64 上两种约定重合所以
+-- 看不出问题）。用 capi 让 C 编译器生成真正的 C 调用点，可变参数 ABI 由
+-- 编译器正确处理；请求常量数值见上方 tioCGWINSZ。
+foreign import capi unsafe "sys/ioctl.h ioctl" c_ioctl
   :: CInt -> CULong -> Ptr () -> IO CInt
 
 fdOf :: Fd -> CInt
