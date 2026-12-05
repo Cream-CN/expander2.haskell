@@ -13,6 +13,10 @@ import threading
 import time
 
 BIN = sys.argv[1] if len(sys.argv) > 1 else ".build/expander2-hs"
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
 MARK_START = "界面参考 ne-rewritten".encode("utf-8")
 MARK_EXIT = "已退出 TUI".encode("utf-8")
 
@@ -73,7 +77,7 @@ def main() -> int:
         assert "TUI 异常" not in out, f"TUI 抛异常：\n{out[-3000:]}"
         assert "\x1b[?1049h" in out, "没有进入备用屏幕"
         assert "\x1b[?1049l" in out, "没有退出备用屏幕"
-        print("✓ TUI over pipe：进入 / ↓ / Ctrl+X / quit 全部正常")
+        print("TUI over pipe: enter / down / Ctrl+X / quit OK")
         return 0
     finally:
         if p.poll() is None:
