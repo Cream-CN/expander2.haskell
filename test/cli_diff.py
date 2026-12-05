@@ -33,8 +33,12 @@ CASES = [
 
 
 def norm(text):
-    """抹掉编译时间戳；usage 文案的扩展单独判定。"""
-    return re.sub(r"编译UTC\+0 \d{4}-\d\d-\d\dT[\d:]+Z", "编译UTC+0 <stamp>", text)
+    """抹掉编译时间戳（旧二进制用「编译UTC+0」，新二进制用「built UTC+0」）。"""
+    return re.sub(
+        r"(?:编译UTC\+0|built UTC\+0) \d{4}-\d\d-\d\dT[\d:]+Z",
+        "<stamp>",
+        text,
+    )
 
 
 def usage_only(old, new):

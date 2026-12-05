@@ -48,7 +48,7 @@ versionText :: String
 versionText =
   unlines
     [ "expander2-hs " ++ versionString
-    , compilerTag ++ "  " ++ buildProfile ++ "  编译UTC+0 " ++ buildStamp
+    , compilerTag ++ "  " ++ buildProfile ++ "  built UTC+0 " ++ buildStamp
     ]
 
 copyrightText :: String
@@ -57,7 +57,7 @@ copyrightText =
     [ "Expander2.Haskell"
     , "Copyright(C) 2026 Cream-CN,ylc1145,5bccf,5bwt1"
     , "Cream-CN/expander2.haskell"
-    , compilerTag ++ " 编译UTC+0 " ++ buildStamp
+    , compilerTag ++ " built UTC+0 " ++ buildStamp
     , buildProfile ++ " Version " ++ versionString
     , "Version " ++ versionString
     , "Rewritten from Cream-CN/Expander2."
@@ -66,8 +66,10 @@ copyrightText =
     , "This is free software: you are free to change and redistribute it."
     , "There is NO WARRANTY, to the extent permitted by law."
     , ""
-    , "Thanks List:"
-    , "Smilelee-lyx (GitHub) : Portions of the code were rewritten from"
-    , "smilelee-lyx/ne-rewritten"
-    , "zball : 134258a Translators' code is rewritten from the code of 134258a.py"
+    , "Credits:"
+    , "FOS is defined by 3183`4139"
+    , "Code for mountain notations etc. and the TUI engine are modified from"
+    , "Smilelee-lyx/ne-rewritten <https://github.com/smilelee-lyx/ne-rewritten>"
+    , "The BMS family is modified from kyodaisuu/basmat <https://github.com/kyodaisuu/basmat>"
+    , "The translators are modified from scripts by zball"
     ]
