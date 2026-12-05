@@ -105,9 +105,10 @@ jobs:
         run: |
           $out = "list prss`nexpand prss 0,0,1,1 2`nquit`n" | ./.build/expander2-hs.exe --repl
           $out
-          if ($out -notmatch '0,0,1,0,1') { throw '提示符 expand 输出不对' }
+          $text = $out | Out-String
+          if ($text -notmatch '0,0,1,0,1') { throw '提示符 expand 输出不对' }
           # Windows CI 的默认代码页不一定是中文，别断言中文字面量
-          if ($out -notmatch 'prss\s+PrSS') { throw '提示符 list 输出不对' }
+          if ($text -notmatch 'prss\s+PrSS') { throw '提示符 list 输出不对' }
 
       - name: TUI over pipe (VT fallback / mintty-like)
         shell: pwsh
