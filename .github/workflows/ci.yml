@@ -107,7 +107,7 @@ jobs:
           $out
           if ($out -notmatch '0,0,1,0,1') { throw '提示符 expand 输出不对' }
           # Windows CI 的默认代码页不一定是中文，别断言中文字面量
-          if ($out -notmatch 'prss PrSS') { throw '提示符 list 输出不对' }
+          if ($out -notmatch 'prss\s+PrSS') { throw '提示符 list 输出不对' }
 
       - name: TUI over pipe (VT fallback / mintty-like)
         shell: pwsh
