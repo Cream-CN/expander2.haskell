@@ -48,14 +48,19 @@ def main() -> int:
     try:
         send(b"tui\n")
         if not started.wait(15):
-            raise AssertionError("15 秒内没有出现 TUI 首屏（可能是 VT 回退没生效）")
+            raise AssertionError(
+                "15 秒内没有出现 TUI 首屏（可能是 VT 回退没生效）；末尾输出: "
+                + repr(bytes(buf)[-800:])
+            )
 
         time.sleep(0.3)
         send(b"\x1b[B")  # ↓
         time.sleep(0.3)
         send(b"\x18")  # Ctrl+X
         if not exited.wait(10):
-            raise AssertionError("Ctrl+X 后没有回到提示符")
+            raise AssertionError(
+                "Ctrl+X 后没有回到提示符；末尾输出: " + repr(bytes(buf)[-800:])
+            )
         send(b"quit\n")
         try:
             p.wait(timeout=10)

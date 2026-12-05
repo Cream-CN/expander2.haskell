@@ -112,7 +112,17 @@ jobs:
 
       - name: TUI over pipe (VT fallback / mintty-like)
         shell: pwsh
-        run: python test/tui_pipe_test.py ./.build/expander2-hs.exe
+        run: |
+          $out = python test/tui_pipe_test.py ./.build/expander2-hs.exe 2>&1
+          $code = $LASTEXITCODE
+          $out | Write-Output
+          if ($code -ne 0) {
+            $msg = ($out | Out-String).Trim()
+            if ($msg.Length -gt 1200) { $msg = $msg.Substring($msg.Length - 1200) }
+            $msg = $msg -replace "`r", "" -replace "`n", "%0A"
+            Write-Output "::error title=TUI pipe failure::$msg"
+            exit 1
+          }
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
