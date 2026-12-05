@@ -4,7 +4,13 @@
 
 ## GitHub Actions 状态
 
-[![linux](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml)[![macos-arm64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml)[![macos-x86_64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml)[![freebsd](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml)[![openbsd](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-openbsd.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-openbsd.yml)[![netbsd](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-netbsd.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-netbsd.yml)[![windows](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-windows.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-windows.yml)
+[![GNU/Linux](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml)
+[![MacOS-arm64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml)
+[![MacOS-x86_64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml)
+[![FreeBSD](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml)
+[![OpenBSD](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-openbsd.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-openbsd.yml)
+[![NetBSD](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-netbsd.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-netbsd.yml)
+[![Windows](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-windows.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-windows.yml)
 
 ## 声明
 
@@ -23,4 +29,12 @@ This is free software: you are free to change and redistribute it.
 
 There is **NO WARRANTY**, to the extent permitted by law.
 
-致谢列表
+## 致谢列表
+
+FOS 由 3183`4139 定义
+
+山脉记号等的代码和TUI引擎修改自[Smilelee-lyx/ne-rewritten](https://github.com/smilelee-lyx/ne-rewritten)
+
+BMS家族修改自[kyodaisuu/basmat](https://github.com/kyodaisuu/basmat)（GPL-3.0；许可证全文见 `COPYING(BASMAT)`，上游作者见 `AUTHORS(BASMAT)`）
+
+转换器修改自zball的脚本
