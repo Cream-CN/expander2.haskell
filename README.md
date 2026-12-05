@@ -4,11 +4,11 @@
 
 ## CI 状态
 
-每个平台一个 workflow（GitHub 徽章不支持按 job 过滤），徽章跟踪 `tui` 开发分支：
+每个平台一个 workflow（GitHub 徽章不支持按 job 过滤），徽章跟踪默认分支：
 
 | linux (kitty) | macos-arm64 | macos-x86_64 | freebsd | windows |
 |---|---|---|---|---|
-| [![linux](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml/badge.svg?branch=tui)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml) | [![macos-arm64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml/badge.svg?branch=tui)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml) | [![macos-x86_64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml/badge.svg?branch=tui)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml) | [![freebsd](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml/badge.svg?branch=tui)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml) | [![windows](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-windows.yml/badge.svg?branch=tui)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-windows.yml) |
+| [![linux](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml) | [![macos-arm64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml) | [![macos-x86_64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml) | [![freebsd](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml) | [![windows](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-windows.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-windows.yml) |
 
 linux 跑完整 kitty 键盘端到端套件（`test/tui_pty_test.py`）；macOS 双架构额外构建原生二进制产物
 （`expander2-hs-macos-arm64` / `expander2-hs-macos-x86_64`），freebsd 产出 `expander2-hs-freebsd-x86_64`，
