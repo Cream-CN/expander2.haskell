@@ -22,6 +22,8 @@
 
 每个平台一个 zip（`expander2-hs-<平台>.zip`），内含二进制、README 与 LICENSE。Windows 里是 `expander2-hs.exe`，其余平台是 `expander2-hs`。
 
+Linux 产物在 `ubuntu-latest`（24.04）上构建，要求 glibc ≥ 2.38；更老的发行版请用 `build.sh` 在本机构建。
+
 ## 声明
 
 原仓库：`Cream-CN/Expander2`，将计算部分移植为 Haskell
