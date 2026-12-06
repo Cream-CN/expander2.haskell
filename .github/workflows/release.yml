@@ -95,6 +95,13 @@ jobs:
 
           deadline=$(( START + 190 * 60 ))
 
+          # 只认这 7 个路径；release.yml 自己的运行也在同一提交上，必须排除，
+          # 否则它永远处于 in_progress，pending 永远归不了零。
+          declare -A WANT=()
+          for spec in "${platforms[@]}"; do
+            WANT[${spec%%|*}]=1
+          done
+
           while :; do
             runs=$(gh api "repos/${GH_REPO}/actions/runs?head_sha=${TARGET_SHA}&per_page=100&exclude_pull_requests=true")
 
@@ -124,7 +131,8 @@ jobs:
             failed=()
 
             while IFS=$'\t' read -r path id status conclusion; do
-              if [ -z "${path:-}" ]; then
+              path=${path%$'\r'}
+              if [ -z "${path:-}" ] || [ -z "${WANT[$path]:-}" ]; then
                 continue
               fi
               status=${status%$'\r'}
