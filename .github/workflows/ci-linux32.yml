@@ -71,7 +71,9 @@ jobs:
           mkdir -p "${HOME}/i386-cc"
           printf '#!/bin/sh\nexec /usr/bin/gcc -m32 "$@"\n' > "${HOME}/i386-cc/gcc"
           chmod +x "${HOME}/i386-cc/gcc"
-          python3 - "${HOME}/ghc32/lib/settings" "${HOME}/i386-cc/gcc" <<'PY'
+          settings="${HOME}/ghc32/lib/ghc-${GHC_VERSION}/lib/settings"
+          test -f "$settings" || { echo "::error title=GHC 安装布局异常::找不到 $settings"; find "${HOME}/ghc32" -maxdepth 4 -name settings; exit 1; }
+          python3 - "$settings" "${HOME}/i386-cc/gcc" <<'PY'
           import sys
           settings, cc = sys.argv[1], sys.argv[2]
           s = open(settings).read()
