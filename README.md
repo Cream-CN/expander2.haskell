@@ -5,6 +5,7 @@
 ## GitHub Actions 状态
 
 [![GNU/Linux](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml)
+[![GNU/Linux-i386](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-linux32.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-linux32.yml)
 [![MacOS-arm64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml)
 [![MacOS-x86_64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml)
 [![FreeBSD](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml)
@@ -17,12 +18,14 @@
 
 预编译二进制在 [Releases](https://github.com/cream-cn/expander2.haskell/releases)：
 
-- `nightly`：main 每轮 7 平台 CI 全绿后自动刷新的滚动预发布，同名 zip 直接覆盖。
+- `nightly`：main 每轮 8 平台 CI 全绿后自动刷新的滚动预发布，同名 zip 直接覆盖。
 - `v*` 标签：正式版本，打标签时重新构建，产物与标签源码严格对应。
 
 每个平台一个 zip（`expander2-hs-<平台>.zip`），内含二进制、README 与 LICENSE。Windows 里是 `expander2-hs.exe`，其余平台是 `expander2-hs`。
 
-Linux 产物在 `ubuntu-latest`（24.04）上构建，要求 glibc ≥ 2.38；更老的发行版请用 `build.sh` 在本机构建。
+Linux x86_64 产物在 `ubuntu-latest`（24.04）上构建，要求 glibc ≥ 2.38；Linux i386 产物在 `ubuntu-22.04` 上构建，要求 glibc ≥ 2.35（32 位发行版普遍较旧，刻意用老 runner 压低下限）。更老的发行版请用 `build.sh` 在本机构建。
+
+Linux（x86_64 与 i386）和 Windows 产物在 CI 里用 UPX 5.3.1（`--best --lzma`）压缩后再打包；macOS 自 UPX 4.2 起被上游关闭支持，FreeBSD / OpenBSD / NetBSD 只有 i386 格式，这四个平台保持原样。UPX 只改可执行文件体积，运行行为不变（Windows 上个别杀毒软件可能对加壳产物误报）。
 
 ## 声明
 

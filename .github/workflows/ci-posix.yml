@@ -29,12 +29,22 @@ on:
         required: false
         type: boolean
         default: true
+      upx:
+        description: 上传前用 UPX 压缩二进制（仅 Linux；macOS 与 BSD 上游不支持）
+        required: false
+        type: boolean
+        default: false
 
 env:
   GHC_VERSION: "9.14.1"
   # Windows runner 默认 CP1252，提示符里的中文会让 GHC 的 stdout 编码直接抛错；
   # 统一让 GHC 用 UTF-8 读写管道/控制台。
   GHC_CHARENC: "UTF-8"
+  # UPX 版本钉死，避免 runner 包管理器版本漂移导致每轮压缩率不一致。
+  UPX_VERSION: "5.3.1"
+  UPX_SHA256_LINUX_AMD64: "a559745c9de96101f77cab4a71c396556181b748fcade73e51cc5a6268dcecad"
+  # --lzma 比默认 NRV 再小约 14%，代价是启动解压多约 0.1 秒（Linux 实测 6ms -> 113ms）。
+  UPX_ARGS: "--best --lzma"
 
 jobs:
   build-test:
@@ -109,6 +119,58 @@ jobs:
             echo "::error title=pty full suite (${{ inputs.artifact-name }})::$msg"
             exit "$code"
           fi
+
+      # UPX 只对 Linux ELF 启用：4.2 起上游关闭了 macOS 支持（与 macOS 13+ 不兼容），
+      # BSD 只有 i386 格式、amd64 ELF 打包会被直接拒绝。压缩后再跑一遍冒烟，保证上传的
+      # 就是跑得起来的那个文件；压缩失败就红，避免静默退回未压缩产物。
+      - name: Install UPX
+        if: ${{ inputs.upx }}
+        run: |
+          set -euo pipefail
+          v="${UPX_VERSION}"
+          url="https://github.com/upx/upx/releases/download/v${v}/upx-${v}-amd64_linux.tar.xz"
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/upx.tar.xz" "$url"
+          echo "${UPX_SHA256_LINUX_AMD64}  ${RUNNER_TEMP}/upx.tar.xz" | sha256sum -c -
+          tar -xJf "${RUNNER_TEMP}/upx.tar.xz" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/upx-${v}-amd64_linux" >> "${GITHUB_PATH}"
+
+      - name: UPX pack
+        if: ${{ inputs.upx }}
+        run: |
+          set -euo pipefail
+          upx --version | sed -n '1p'
+          bin=.build/expander2-hs
+          before=$(stat -c %s "$bin")
+          # shellcheck disable=SC2086
+          if ! upx ${UPX_ARGS} --quiet "$bin"; then
+            echo "::error title=UPX 压缩失败（${{ inputs.artifact-name }}）::二进制保持未压缩"
+            exit 1
+          fi
+          after=$(stat -c %s "$bin")
+          upx -t "$bin" >/dev/null
+          pct=$(( (before - after) * 100 / before ))
+          echo "UPX: ${before} -> ${after} bytes (-${pct}%)"
+          {
+            echo "### UPX（${{ inputs.artifact-name }}）"
+            echo ""
+            echo "- 版本：$(upx --version | sed -n '1p')"
+            echo "- 参数：\`${UPX_ARGS}\`"
+            echo "- 体积：${before} → ${after} 字节（-${pct}%）"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Packed binary smoke
+        if: ${{ inputs.upx }}
+        run: |
+          set -euo pipefail
+          ./.build/expander2-hs --version
+          ./.build/expander2-hs --list > /tmp/packed-notations.txt
+          sed -n '1,3p' /tmp/packed-notations.txt
+          printf '0,0,1,1\n' | ./.build/expander2-hs --id prss --term 2
+          out=$(printf 'list prss\nexpand prss 0,0,1,1 2\nquit\n' | ./.build/expander2-hs --repl)
+          printf '%s\n' "$out"
+          printf '%s' "$out" | grep -q '0,0,1,0,1'
+          python3 test/tui_pipe_test.py ./.build/expander2-hs
+          python3 test/tui_pty_smoke.py ./.build/expander2-hs
 
       - name: Upload binary
         if: always()

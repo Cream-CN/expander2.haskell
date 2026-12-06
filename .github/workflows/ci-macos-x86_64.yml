@@ -18,6 +18,7 @@ concurrency:
 jobs:
   macos-x86_64:
     uses: ./.github/workflows/ci-posix.yml
+    # UPX 自 4.2 起关闭了 macOS 支持（与 macOS 13+ 不兼容），这条线不压缩。
     with:
       runner: macos-15-intel
       artifact-name: expander2-hs-macos-x86_64

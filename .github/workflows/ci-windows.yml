@@ -20,6 +20,11 @@ env:
   # Windows runner 默认 CP1252，提示符里的中文会让 GHC 的 stdout 编码直接抛错；
   # 统一让 GHC 用 UTF-8 读写管道/控制台。
   GHC_CHARENC: "UTF-8"
+  # UPX 版本钉死，避免 runner 包管理器版本漂移导致每轮压缩率不一致。
+  UPX_VERSION: "5.3.1"
+  UPX_SHA256_WIN64: "9ff51d1646153b33e8c595b02a4f042fe76be6e7f0abcb752918373ac1f9af04"
+  # --lzma 比默认 NRV 再小约 12%，代价是启动解压多约 0.16 秒（本机实测 72ms -> 232ms）。
+  UPX_ARGS: "--best --lzma"
 
 jobs:
   windows:
@@ -82,6 +87,60 @@ jobs:
             Write-Output "::error title=TUI pipe failure::$msg"
             exit 1
           }
+
+      # Windows PE 是 UPX 支持最成熟的格式。压缩完再跑一遍冒烟，确保上传的就是能跑的
+      # 那个文件；压缩失败就红，避免静默退回未压缩产物。
+      - name: Install UPX
+        shell: pwsh
+        run: |
+          $v = $env:UPX_VERSION
+          $zip = Join-Path $env:RUNNER_TEMP 'upx.zip'
+          Invoke-WebRequest -Uri "https://github.com/upx/upx/releases/download/v$v/upx-$v-win64.zip" -OutFile $zip
+          $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $env:UPX_SHA256_WIN64) { throw "UPX 校验和不符：$actual" }
+          Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP -Force
+          "$env:RUNNER_TEMP\upx-$v-win64" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: UPX pack
+        shell: pwsh
+        run: |
+          $ver = upx --version | Select-Object -First 1
+          $ver
+          $bin = '.build/expander2-hs.exe'
+          $before = (Get-Item -LiteralPath $bin).Length
+          $upxArgs = $env:UPX_ARGS -split '\s+' | Where-Object { $_ }
+          & upx @upxArgs --quiet $bin
+          if ($LASTEXITCODE -ne 0) { throw "UPX 压缩失败（exit $LASTEXITCODE）" }
+          $after = (Get-Item -LiteralPath $bin).Length
+          & upx -t $bin | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'UPX 自检失败' }
+          $pct = [math]::Round((1 - $after / $before) * 100, 1)
+          "UPX: $before -> $after bytes (-$pct%)"
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value @(
+            '### UPX（windows）'
+            ''
+            "- 版本：$ver"
+            "- 参数：$($env:UPX_ARGS)"
+            "- 体积：$before → $after 字节（-$pct%）"
+          )
+
+      - name: Packed binary smoke
+        shell: pwsh
+        run: |
+          ./.build/expander2-hs.exe --version
+          if ($LASTEXITCODE -ne 0) { throw '--version 失败' }
+          $list = ./.build/expander2-hs.exe --list
+          if ($LASTEXITCODE -ne 0) { throw '--list 失败' }
+          $list | Select-Object -First 3
+          "0,0,1,1" | ./.build/expander2-hs.exe --id prss --term 2
+          if ($LASTEXITCODE -ne 0) { throw '--id prss 失败' }
+          $out = "list prss`nexpand prss 0,0,1,1 2`nquit`n" | ./.build/expander2-hs.exe --repl
+          $text = $out | Out-String
+          if ($text -notmatch '0,0,1,0,1') { throw 'REPL expand 输出不对' }
+          $tui = python test/tui_pipe_test.py ./.build/expander2-hs.exe 2>&1
+          $code = $LASTEXITCODE
+          $tui | Write-Output
+          if ($code -ne 0) { throw "TUI pipe 测试失败（exit $code）" }
 
       - name: Upload binary
         uses: actions/upload-artifact@v7

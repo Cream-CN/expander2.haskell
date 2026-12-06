@@ -54,6 +54,7 @@ jobs:
             python3 test/tui_pipe_test.py ./.build/expander2-hs
             python3 test/tui_pty_smoke.py ./.build/expander2-hs
 
+      # UPX 5.x 只支持 bsd/elf 的 i386 格式；这里是 amd64 ELF，打包会被拒绝，保持原样上传。
       - name: Upload OpenBSD binary
         uses: actions/upload-artifact@v7
         with:

@@ -1,0 +1,193 @@
+# Linux i386（32 位）构建面。
+#
+# GHC 官方仍为 9.14.1 提供 i386 bindist，但 GitHub 没有 32 位 runner：这里在
+# x86_64 runner 上装 i386 运行库/头文件，再用 i386 GHC 构建出真正的 32 位 ELF
+# （产物在 file 里显示 "ELF 32-bit ... Intel 80386"）。
+# Windows 32 位自 GHC 9.0 起被官方废弃，BSD 没有 9.14 的 i386 bindist，所以
+# 32 位只提供 Linux 一份。
+#
+# 构建落在 ubuntu-22.04（glibc 2.35）而不是 ubuntu-latest（24.04，glibc 2.39）：
+# 32 位系统普遍较旧，用 24.04 构建会把 glibc 下限抬到 2.39，等于只能跑 Debian 13+。
+name: linux32 (i386)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GHC_VERSION: "9.14.1"
+  GHC_CHARENC: "UTF-8"
+  GHC_BINDIST_URL: "https://downloads.haskell.org/~ghc/9.14.1/ghc-9.14.1-i386-deb10-linux.tar.xz"
+  GHC_BINDIST_SHA256: "c656e060c11c1a195fe4c2faf54268ce7dac3cd464aebc0eca8b796772950098"
+  UPX_VERSION: "5.3.1"
+  UPX_SHA256_LINUX_AMD64: "a559745c9de96101f77cab4a71c396556181b748fcade73e51cc5a6268dcecad"
+  UPX_ARGS: "--best --lzma"
+
+jobs:
+  build-test:
+    name: build + test (linux i386)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      # 32 位 GHC 是原生 i386 程序，需要 i386 的 libc/gmp/tinfo；-m32 链接还需要
+      # 32 位 crt 与头文件（gcc-multilib + libc6-dev-i386）。
+      - name: Enable i386 and install libs
+        run: |
+          set -euo pipefail
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-multilib libc6-dev-i386 \
+            libc6:i386 libgmp10:i386 libgmp-dev:i386 \
+            libtinfo6:i386 libncurses6:i386 libstdc++6:i386 \
+            libnuma1:i386 libffi8:i386
+
+      - name: Install GHC ${{ env.GHC_VERSION }} (i386)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/ghc-i386.tar.xz" "${GHC_BINDIST_URL}"
+          echo "${GHC_BINDIST_SHA256}  ${RUNNER_TEMP}/ghc-i386.tar.xz" | sha256sum -c -
+          tar -xJf "${RUNNER_TEMP}/ghc-i386.tar.xz" -C "${RUNNER_TEMP}"
+          cd "${RUNNER_TEMP}/ghc-${GHC_VERSION}-i386-unknown-linux"
+          # bindist 的 configure 会编译探针确认“目标字长 4”，宿主 gcc 默认 64 位，
+          # 必须显式 -m32 才能过这一关。
+          CC="gcc -m32" ./configure --prefix="${HOME}/ghc32" > configure.log 2>&1 || { tail -80 configure.log; exit 1; }
+          make install > install.log 2>&1 || { tail -80 install.log; exit 1; }
+          # bindist 的 settings 假定宿主本身就是 i386：
+          #  - C 编译器固定成带 -m32 的包装器（编译 C stub 与最终链接都用它）；
+          #  - 去掉 deb10 上写入的 gold 链接器（runner 不保证有能处理 i386 的 gold）。
+          mkdir -p "${HOME}/i386-cc"
+          printf '#!/bin/sh\nexec /usr/bin/gcc -m32 "$@"\n' > "${HOME}/i386-cc/gcc"
+          chmod +x "${HOME}/i386-cc/gcc"
+          python3 - "${HOME}/ghc32/lib/settings" "${HOME}/i386-cc/gcc" <<'PY'
+          import sys
+          settings, cc = sys.argv[1], sys.argv[2]
+          s = open(settings).read()
+          old = '("C compiler command", "gcc")'
+          if old not in s:
+              raise SystemExit(f"settings 里找不到 {old}")
+          s = s.replace(old, f'("C compiler command", "{cc}")')
+          s = s.replace(' -fuse-ld=gold', '')
+          open(settings, 'w').write(s)
+          PY
+          echo "${HOME}/ghc32/bin" >> "${GITHUB_PATH}"
+
+      - name: Show toolchain
+        run: |
+          ghc --version
+          ghc --info | grep -E 'Target platform|Word size'
+          file "$(command -v ghc)"
+          uname -a
+          bash build.sh -Profile compat -Jobs 2 -Ghc "${HOME}/ghc32/bin/ghc" -Info
+
+      - name: Build (compat, i386)
+        run: bash build.sh -Profile compat -Jobs 2 -Ghc "${HOME}/ghc32/bin/ghc"
+
+      - name: Verify 32-bit ELF
+        run: |
+          set -euo pipefail
+          file .build/expander2-hs
+          file .build/expander2-hs | grep -q 'ELF 32-bit'
+          ./.build/expander2-hs --version
+
+      - name: CLI smoke
+        run: |
+          ./.build/expander2-hs --version
+          ./.build/expander2-hs --list > /tmp/notations.txt
+          sed -n '1,5p' /tmp/notations.txt
+          printf '0,0,1,1\n' | ./.build/expander2-hs --id prss --term 2
+
+      - name: REPL smoke
+        run: |
+          out=$(printf 'list prss\nexpand prss 0,0,1,1 2\nquit\n' | ./.build/expander2-hs --repl)
+          printf '%s\n' "$out"
+          printf '%s' "$out" | grep -q '0,0,1,0,1'
+          printf '%s' "$out" | grep -q '共 1 个记号'
+
+      - name: Default expressions self-check
+        run: |
+          runghc -isrc test/check_defaults.hs | tee /tmp/defaults.txt
+          grep -q '默认表达式不可解析 0' /tmp/defaults.txt
+
+      - name: TUI over pipe (VT fallback)
+        run: python3 test/tui_pipe_test.py ./.build/expander2-hs
+
+      - name: TUI end-to-end (pty)
+        run: |
+          set +e
+          python3 test/tui_pty_test.py ./.build/expander2-hs 2>&1 | tee /tmp/pty-full.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            msg=$(tail -c 1200 /tmp/pty-full.log | tr '\r\n' '  ' | sed 's/%/%25/g' | tr -d '\000')
+            echo "::error title=pty full suite (linux i386)::$msg"
+            exit "$code"
+          fi
+
+      # 32 位 ELF 也是 linux/i386 格式，UPX 5.3.1 支持（与 Linux amd64 同样的
+      # --best --lzma）。压缩后再跑一遍冒烟，保证上传的就是跑得起来的那个文件。
+      - name: Install UPX
+        run: |
+          set -euo pipefail
+          v="${UPX_VERSION}"
+          url="https://github.com/upx/upx/releases/download/v${v}/upx-${v}-amd64_linux.tar.xz"
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/upx.tar.xz" "$url"
+          echo "${UPX_SHA256_LINUX_AMD64}  ${RUNNER_TEMP}/upx.tar.xz" | sha256sum -c -
+          tar -xJf "${RUNNER_TEMP}/upx.tar.xz" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/upx-${v}-amd64_linux" >> "${GITHUB_PATH}"
+
+      - name: UPX pack
+        run: |
+          set -euo pipefail
+          upx --version | sed -n '1p'
+          bin=.build/expander2-hs
+          before=$(stat -c %s "$bin")
+          # shellcheck disable=SC2086
+          if ! upx ${UPX_ARGS} --quiet "$bin"; then
+            echo "::error title=UPX 压缩失败（linux i386）::二进制保持未压缩"
+            exit 1
+          fi
+          after=$(stat -c %s "$bin")
+          upx -t "$bin" >/dev/null
+          pct=$(( (before - after) * 100 / before ))
+          echo "UPX: ${before} -> ${after} bytes (-${pct}%)"
+          {
+            echo "### UPX（linux i386）"
+            echo ""
+            echo "- 版本：$(upx --version | sed -n '1p')"
+            echo "- 参数：\`${UPX_ARGS}\`"
+            echo "- 体积：${before} → ${after} 字节（-${pct}%）"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Packed binary smoke
+        run: |
+          set -euo pipefail
+          ./.build/expander2-hs --version
+          ./.build/expander2-hs --list > /tmp/packed-notations.txt
+          sed -n '1,3p' /tmp/packed-notations.txt
+          printf '0,0,1,1\n' | ./.build/expander2-hs --id prss --term 2
+          out=$(printf 'list prss\nexpand prss 0,0,1,1 2\nquit\n' | ./.build/expander2-hs --repl)
+          printf '%s\n' "$out"
+          printf '%s' "$out" | grep -q '0,0,1,0,1'
+          python3 test/tui_pipe_test.py ./.build/expander2-hs
+          python3 test/tui_pty_smoke.py ./.build/expander2-hs
+
+      - name: Upload binary
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: expander2-hs-linux-i386
+          path: .build/expander2-hs
+          if-no-files-found: error
+          retention-days: 7

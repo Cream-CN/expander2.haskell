@@ -24,3 +24,5 @@ jobs:
       runner: ubuntu-latest
       artifact-name: expander2-hs-linux
       pty-full: true
+      # 唯一启用 UPX 的 POSIX 平台：macOS 上游已禁用，BSD 只有 i386 格式。
+      upx: true
