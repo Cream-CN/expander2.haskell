@@ -11,6 +11,16 @@
 [![OpenBSD](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-openbsd.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-openbsd.yml)
 [![NetBSD](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-netbsd.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-netbsd.yml)
 [![Windows](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-windows.yml/badge.svg)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-windows.yml)
+[![Release](https://img.shields.io/badge/release-%E4%B8%8B%E8%BD%BD-%232ea44f)](https://github.com/cream-cn/expander2.haskell/releases)
+
+## 下载
+
+预编译二进制在 [Releases](https://github.com/cream-cn/expander2.haskell/releases)：
+
+- `nightly`：main 每轮 7 平台 CI 全绿后自动刷新的滚动预发布，同名 zip 直接覆盖。
+- `v*` 标签：正式版本，打标签时重新构建，产物与标签源码严格对应。
+
+每个平台一个 zip（`expander2-hs-<平台>.zip`），内含二进制、README 与 LICENSE。Windows 里是 `expander2-hs.exe`，其余平台是 `expander2-hs`。
 
 ## 声明
 

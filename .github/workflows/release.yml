@@ -1,0 +1,270 @@
+# 把 CI 构建出来的 7 个平台二进制汇总进 GitHub Release。
+#
+# 三种触发面，语义不同：
+#   1) push main        —— 等这一轮 7 个平台 CI 全部通过后，刷新 nightly 预发布（滚动覆盖）。
+#                          任一平台失败/取消，本轮就不发布，nightly 保留上一轮完整产物。
+#   2) push v* 标签      —— 等该标签提交的 7 个平台 CI 全部通过后，发正式 Release（自动生成发行说明）。
+#   3) workflow_dispatch —— 按给定 commit + tag 重发一次，用于失败重试或补发。
+#
+# 本工作流不编译：只消费 CI 已经跑绿并上传的 artifact，构建口径与 CI 完全一致。
+# 产物：每平台一个 zip（二进制 + README + LICENSE），命名 expander2-hs-<平台>.zip。
+name: release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 要发布的提交 SHA（留空 = 当前分支 HEAD）
+        required: false
+        type: string
+      tag:
+        description: 目标 Release 标签（留空 = nightly）
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+# main 的滚动发布允许被下一次推送顶掉；标签发布各管各的，不互相打断。
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+env:
+  GH_REPO: ${{ github.repository }}
+  TARGET_SHA: ${{ github.event.inputs.commit || github.sha }}
+  RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || github.event.inputs.tag || 'nightly' }}
+
+jobs:
+  publish:
+    name: publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.commit || github.sha }}
+          fetch-depth: 1
+
+      - name: Resolve mode
+        id: mode
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            mode=tag
+          elif [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            mode=dispatch
+          else
+            mode=nightly
+          fi
+          echo "mode=${mode}" >> "$GITHUB_OUTPUT"
+          echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Release 发布"
+            echo ""
+            echo "- 模式：\`${mode}\`"
+            echo "- 提交：\`${TARGET_SHA}\`"
+            echo "- 标签：\`${RELEASE_TAG}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # 轮询这一提交的 7 个平台 CI。只看 event=push 的运行；nightly 只认 main 上的运行，
+      # 标签/手动发布只认本轮开始的运行，避免拿到旧提交上遗留的红/绿结果。
+      - name: Wait for 7-platform CI
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ steps.mode.outputs.mode }}
+          START: ${{ steps.mode.outputs.start }}
+        run: |
+          set -euo pipefail
+
+          platforms=(
+            ".github/workflows/ci.yml|expander2-hs-linux"
+            ".github/workflows/ci-windows.yml|expander2-hs-windows"
+            ".github/workflows/ci-macos-arm64.yml|expander2-hs-macos-arm64"
+            ".github/workflows/ci-macos-x86_64.yml|expander2-hs-macos-x86_64"
+            ".github/workflows/ci-freebsd.yml|expander2-hs-freebsd-x86_64"
+            ".github/workflows/ci-openbsd.yml|expander2-hs-openbsd-x86_64"
+            ".github/workflows/ci-netbsd.yml|expander2-hs-netbsd-x86_64"
+          )
+
+          deadline=$(( START + 190 * 60 ))
+
+          while :; do
+            runs=$(gh api "repos/${GH_REPO}/actions/runs?head_sha=${TARGET_SHA}&per_page=100&exclude_pull_requests=true")
+
+            latest=$(printf '%s' "$runs" | jq -r \
+              --arg mode "$MODE" --arg start "$START" '
+                [ .workflow_runs[]
+                  | select(.event == "push")
+                  | select(
+                      if $mode == "nightly" then
+                        .head_branch == "main"
+                        and ((.created_at | fromdateiso8601) >= (($start | tonumber) - 900))
+                      elif $mode == "tag" then
+                        (.created_at | fromdateiso8601) >= (($start | tonumber) - 900)
+                      else
+                        true
+                      end)
+                ]
+                | group_by(.path)
+                | map(max_by(.id))
+                | .[]
+                | [ .path, (.id | tostring), .status, (.conclusion // "-") ]
+                | @tsv
+              ')
+
+            declare -A RUN_ID=()
+            pending=0
+            failed=()
+
+            while IFS=$'\t' read -r path id status conclusion; do
+              if [ -z "${path:-}" ]; then
+                continue
+              fi
+              status=${status%$'\r'}
+              conclusion=${conclusion%$'\r'}
+              if [ "$status" = "completed" ]; then
+                if [ "$conclusion" = "success" ]; then
+                  RUN_ID[$path]=$id
+                else
+                  failed+=("$(basename "$path")=${conclusion}")
+                fi
+              else
+                pending=$((pending + 1))
+                echo "等待：$(basename "$path") → ${status}"
+              fi
+            done <<< "$latest"
+
+            missing=()
+            for spec in "${platforms[@]}"; do
+              path=${spec%%|*}
+              if [ -z "${RUN_ID[$path]:-}" ]; then
+                pending=$((pending + 1))
+                if ! printf '%s\n' "$latest" | grep -qF "$path"; then
+                  missing+=("$(basename "$path")")
+                fi
+              fi
+            done
+            if [ ${#missing[@]} -gt 0 ]; then
+              echo "尚未出现：${missing[*]}"
+            fi
+
+            if [ ${#failed[@]} -gt 0 ]; then
+              echo "::error title=CI 未全绿，本轮不发布::${failed[*]}"
+              exit 1
+            fi
+
+            if [ "$pending" -eq 0 ]; then
+              echo "7 个平台全部通过。"
+              break
+            fi
+
+            if [ "$(date +%s)" -gt "$deadline" ]; then
+              echo "::error title=等待 CI 超时::仍未凑齐 7 个平台的成功运行"
+              exit 1
+            fi
+
+            sleep 60
+          done
+
+          : > .release-runs.tsv
+          for spec in "${platforms[@]}"; do
+            path=${spec%%|*}
+            asset=${spec##*|}
+            printf '%s\t%s\t%s\n' "$path" "$asset" "${RUN_ID[$path]}" >> .release-runs.tsv
+          done
+          cat .release-runs.tsv
+
+      - name: Download artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -rf artifacts
+          mkdir -p artifacts
+          while IFS=$'\t' read -r path asset run_id; do
+            echo "::group::${asset} ← run ${run_id}"
+            gh run download "$run_id" --repo "$GH_REPO" --dir "artifacts/${asset}"
+            find "artifacts/${asset}" -maxdepth 2 -type f -printf '%p (%k KB)\n'
+            echo "::endgroup::"
+          done < .release-runs.tsv
+
+      - name: Package zips
+        run: |
+          set -euo pipefail
+          rm -rf stage dist
+          mkdir -p stage dist
+          while IFS=$'\t' read -r path asset run_id; do
+            src="artifacts/${asset}/${asset}"
+            if [ ! -d "$src" ]; then
+              echo "::error title=产物结构异常::找不到 $src"
+              exit 1
+            fi
+            stage="stage/${asset}"
+            mkdir -p "$stage"
+            cp "$src"/* "$stage"/
+            cp README.md LICENSE "$stage"/
+            ( cd stage && zip -qr "../dist/${asset}.zip" "$asset" )
+          done < .release-runs.tsv
+          ls -lh dist
+          {
+            echo ""
+            echo "| 平台 zip | 大小 |"
+            echo "|---|---|"
+            for f in dist/*.zip; do
+              echo "| $(basename "$f") | $(du -h "$f" | cut -f1) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish to Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: |
+          set -euo pipefail
+          subject=$(git log -1 --format='%h %s')
+          stamp=$(git log -1 --format='%cI')
+
+          exists=0
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            exists=1
+          fi
+
+          if [ "$MODE" = "nightly" ]; then
+            {
+              echo "## Nightly build（main 自动构建）"
+              echo
+              echo "每轮 main 的 7 个平台 CI 全部通过后刷新，同名 zip 直接覆盖。"
+              echo
+              echo "- 提交：\`${subject}\`"
+              echo "- 时间：\`${stamp}\`"
+              echo "- 平台：linux / windows / macos-arm64 / macos-x86_64 / freebsd / openbsd / netbsd"
+              echo
+              echo "解压后直接运行 \`expander2-hs\`（Windows 是 \`expander2-hs.exe\`）。"
+            } > notes.md
+            if [ "$exists" = "1" ]; then
+              gh release upload "$RELEASE_TAG" dist/*.zip --repo "$GH_REPO" --clobber
+              gh release edit "$RELEASE_TAG" --repo "$GH_REPO" --notes-file notes.md
+            else
+              gh release create "$RELEASE_TAG" dist/*.zip --repo "$GH_REPO" \
+                --target "$TARGET_SHA" --title "Nightly build" --notes-file notes.md --prerelease
+            fi
+          else
+            if [ "$exists" = "1" ]; then
+              gh release upload "$RELEASE_TAG" dist/*.zip --repo "$GH_REPO" --clobber
+            else
+              gh release create "$RELEASE_TAG" dist/*.zip --repo "$GH_REPO" \
+                --title "expander2-hs ${RELEASE_TAG}" --generate-notes --latest
+            fi
+          fi
+
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url,isPrerelease,assets \
+            | jq -r '"release: " + .url, ("prerelease: " + (.isPrerelease | tostring)),
+                     (.assets[] | "  - " + .name + " (" + (((.size / 1048576) * 100 | round) / 100 | tostring) + " MB)")'
