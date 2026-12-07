@@ -32,7 +32,7 @@
 
 预编译二进制在 [Releases](https://github.com/cream-cn/expander2.haskell/releases)：
 
-- `nightly`：main 每轮 8 平台 CI 全绿后自动刷新的滚动预发布，同名 zip 直接覆盖。
+- `nightly-<UTC时间>-<短SHA>`：main 每轮 8 平台 CI 全绿后新建的独立预发布；每次一个 Release，不覆盖旧版本。
 - `dev-latest`：Dev 分支的滚动预发布，产物为 `-O0 -g3`（不优化 + 调试符号）、未做 UPX 压缩，只用于复现崩溃和收集 dump。
 - `v*` 标签：正式版本，打标签时重新构建，产物与标签源码严格对应。
 

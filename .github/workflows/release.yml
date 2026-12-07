@@ -1,8 +1,10 @@
 # 把 CI 构建出来的 8 个平台二进制汇总进 GitHub Release。
 #
 # 三种触发面，语义不同：
-#   1) push main        —— 等这一轮 8 个平台 CI 全部通过后，刷新 nightly 预发布（滚动覆盖）。
-#                          任一平台失败/取消，本轮就不发布，nightly 保留上一轮完整产物。
+#   1) push main        —— 等这一轮 8 个平台 CI 全部通过后，新建一个
+#                          nightly-<UTC 时间>-<短 SHA> 预发布。
+#                          每次全绿都是独立 Release，不覆盖之前的 nightly。
+#                          任一平台失败/取消，本轮就不发布。
 #   1b) push Dev        —— 同样等 8 个平台通过，但刷新的是 dev-latest 预发布：
 #                          产物为 -O0 -g3（无优化 + 调试符号）、未压缩，供崩溃定位使用。
 #   2) push v* 标签      —— 等该标签提交的 8 个平台 CI 全部通过后，发正式 Release（自动生成发行说明）。
@@ -23,7 +25,7 @@ on:
         required: false
         type: string
       tag:
-        description: 目标 Release 标签（留空 = nightly）
+        description: 目标 Release 标签（留空 = 自动生成 nightly-<UTC时间>-<短SHA>）
         required: false
         type: string
 
@@ -31,10 +33,11 @@ permissions:
   contents: write
   actions: read
 
-# main 的滚动发布允许被下一次推送顶掉；标签发布各管各的，不互相打断。
+# Nightly 每次全绿都要独立发布：main 用 run_id 隔离并发组，避免互相顶掉；
+# Dev 的 dev-latest 仍共用一组，允许被下一次推送取消。
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+  group: release-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.run_id || 'shared' }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/Dev' }}
 
 env:
   GH_REPO: ${{ github.repository }}
@@ -58,14 +61,21 @@ jobs:
           INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
           set -euo pipefail
+          nightly_tag() {
+            printf 'nightly-%s-%s' "$(date -u +%Y%m%d-%H%M%S)" "${TARGET_SHA:0:7}"
+          }
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             mode=tag; tag="${GITHUB_REF_NAME}"
           elif [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            mode=dispatch; tag="${INPUT_TAG:-nightly}"
+            if [ -n "${INPUT_TAG:-}" ]; then
+              mode=dispatch; tag="${INPUT_TAG}"
+            else
+              mode=nightly; tag="$(nightly_tag)"
+            fi
           elif [ "${GITHUB_REF_NAME}" = "Dev" ]; then
             mode=dev; tag=dev-latest
           else
-            mode=nightly; tag=nightly
+            mode=nightly; tag="$(nightly_tag)"
           fi
           echo "mode=${mode}" >> "$GITHUB_OUTPUT"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
@@ -280,8 +290,9 @@ jobs:
             {
               echo "## Nightly build（main 自动构建）"
               echo
-              echo "每轮 main 的 8 个平台 CI 全部通过后刷新，同名 zip 直接覆盖。"
+              echo "main 的 8 个平台 CI 全部通过后自动发布的独立 Nightly；每次一个新标签，不覆盖之前的 nightly-* 发布。"
               echo
+              echo "- 标签：\`${RELEASE_TAG}\`"
               echo "- 提交：\`${subject}\`"
               echo "- 时间：\`${stamp}\`"
               echo "- 平台：linux / linux-i386 / windows / macos-arm64 / macos-x86_64 / freebsd / openbsd / netbsd"
@@ -291,12 +302,11 @@ jobs:
               echo "解压后直接运行 \`expander2-hs\`（Windows 是 \`expander2-hs.exe\`）。"
             } > notes.md
             if [ "$exists" = "1" ]; then
-              gh release upload "$RELEASE_TAG" dist/*.zip --repo "$GH_REPO" --clobber
-              gh release edit "$RELEASE_TAG" --repo "$GH_REPO" --notes-file notes.md
-            else
-              gh release create "$RELEASE_TAG" dist/*.zip --repo "$GH_REPO" \
-                --target "$TARGET_SHA" --title "Nightly build" --notes-file notes.md --prerelease
+              echo "::error title=Nightly 标签已存在::${RELEASE_TAG}"
+              exit 1
             fi
+            gh release create "$RELEASE_TAG" dist/*.zip --repo "$GH_REPO" \
+              --target "$TARGET_SHA" --title "Nightly build ${TARGET_SHA:0:7}" --notes-file notes.md --prerelease
           else
             if [ "$exists" = "1" ]; then
               gh release upload "$RELEASE_TAG" dist/*.zip --repo "$GH_REPO" --clobber
