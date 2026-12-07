@@ -55,7 +55,7 @@ Rewritten form ``Cream-CN/Expander2``.
 License GPLv3+: GNU GPL version 3 or later :
 __<https://gnu.org/licenses/gpl.html>__
 
-[![GPLv3 or later](https://www.gnu.org/licenses/gplv3-or-later.png)](https://www.gnu.org/licenses/gpl-3.0.html)
+[![GPLv3 or later](docs/gplv3-or-later.png)](https://www.gnu.org/licenses/gpl-3.0.html)
 
 This is free software: you are free to change and redistribute it.
 
