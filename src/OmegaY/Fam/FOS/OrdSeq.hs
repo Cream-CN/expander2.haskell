@@ -47,7 +47,7 @@ ordSeqNotation :: Notation
 ordSeqNotation =
   textNotation
     "fos-ordseq"
-    "FOS 序数序列内核"
-    ["FOS", "序数序列", "内核"]
+    "FOS ordinal sequence kernel"
+    ["FOS", "ordinal sequence", "kernel"]
     (\txt n -> either id (renderTop . (`expandOrdSeq` max 1 n)) (parseExpr txt))
     ""

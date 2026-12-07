@@ -25,9 +25,9 @@ data Term
   deriving (Eq, Show)
 
 errParse, errEmpty, errBudget :: String
-errParse = "ERR:FOS 解析失败，请使用 ASCII 括号与逗号"
-errEmpty = "ERR:FOS 表达式为空"
-errBudget = "ERR:FOS 表达式超出预算"
+errParse = "ERR:FOS parse failed; use ASCII parentheses and commas"
+errEmpty = "ERR:FOS empty expression"
+errBudget = "ERR:FOS expression budget exceeded"
 
 parseExpr :: String -> Either String Term
 parseExpr s0

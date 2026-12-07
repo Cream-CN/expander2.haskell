@@ -1,5 +1,5 @@
 ﻿<#
-  expander2.haskell — 唯一构建入口：编译 app\Main.hs（CLI + 交互提示符 + TUI）。
+  expander2.haskell — 唯一构建入口：编译 app\Main.hs（CLI + 交互提示符）。
 
   用法：
     .\build.ps1                     # 默认档（ghc-flags.mk 的 DEFAULT_PROFILE）-> .build\expander2-hs.exe
@@ -51,7 +51,7 @@ foreach ($line in Get-Content -LiteralPath $mkPath) {
 
 $prof = if ($Mode -eq 'debug') { 'debug' } elseif ($Profile -ne '') { $Profile } elseif ($Compat) { 'compat' } else { $defaultProfile }
 if ($Mode -eq 'debug') {
-  $optFlags = '-O0 -g3'
+  $optFlags = '-O0 -g3 -DDEBUG'
   $Llvm = 'off'
   if ($Profile -ne '' -or $Compat) { Write-Host "debug 模式忽略 -Profile / -Compat（固定 -O0 -g3）" }
 } else {

@@ -429,7 +429,7 @@ bmsIsStandard ver0 s = chkStd s == 0
               saCols = [ [ matAt s r c | r <- [0 .. rRows - 1] ]
                        | c <- [0 .. p]
                        ]
-              sa0 = Matrix rRows (p + 1) saCols
+              sa0 = fromColumns saCols
               cSize = rRows * (nc * 2 + 4)
               c0 = listArray (0, cSize - 1) (replicate cSize 0)
               c1 = foldl (\c i -> cSet c rRows i 1 1) c0 [0 .. rRows - 1]

@@ -19,16 +19,11 @@ on:
         required: false
         type: boolean
         default: false
-      pty-smoke:
-        description: 跑 pty 最小冒烟（进 TUI / Ctrl+X / quit）
+      build-mode:
+        description: release = -Profile compat；debug = -O0 -g3（Dev 预发布，保留调试符号）
         required: false
-        type: boolean
-        default: false
-      pty-full:
-        description: 跑完整 kitty 键盘端到端套件 test/tui_pty_test.py
-        required: false
-        type: boolean
-        default: true
+        type: string
+        default: release
       upx:
         description: 上传前用 UPX 压缩二进制（仅 Linux；macOS 与 BSD 上游不支持）
         required: false
@@ -37,6 +32,8 @@ on:
 
 env:
   GHC_VERSION: "9.14.1"
+  # 崩溃日志/dump 统一落到工作区，CI 每轮收集为 artifact（见 upload crash dumps）。
+  EXPANDER_CRASH_DIR: ${{ github.workspace }}/test/crashes
   # Windows runner 默认 CP1252，提示符里的中文会让 GHC 的 stdout 编码直接抛错；
   # 统一让 GHC 用 UTF-8 读写管道/控制台。
   GHC_CHARENC: "UTF-8"
@@ -63,16 +60,34 @@ jobs:
         run: |
           ghc --version
           uname -a
-          bash build.sh -Profile compat -Jobs 2 -Info
+          if [ "${{ inputs['build-mode'] }}" = "debug" ]; then
+            bash build.sh -Mode debug -Jobs 2 -Info
+          else
+            bash build.sh -Profile compat -Jobs 2 -Info
+          fi
 
-      - name: Build (compat)
-        run: bash build.sh -Profile compat -Jobs 2
+      # Dev 分支：-O0 -g3（不优化 + DWARF 调试符号），产物名 expander2-hs-d；
+      # 复制到 .build/expander2-hs，后续冒烟 / golden / 上传全部沿用同一路径。
+      - name: Build
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs['build-mode'] }}" = "debug" ]; then
+            bash build.sh -Mode debug -Jobs 2
+            mkdir -p .build
+            cp .debug-build/expander2-hs-d .build/expander2-hs
+            file .build/expander2-hs
+          else
+            bash build.sh -Profile compat -Jobs 2
+          fi
 
       - name: Inspect binary
         if: ${{ inputs.inspect-binary }}
         run: |
           file .build/expander2-hs
           lipo -info .build/expander2-hs || true
+
+      - name: Crash dump probe (Guard fatal path)
+        run: python3 test/crash_probe.py ./.build/expander2-hs
 
       - name: CLI smoke
         run: |
@@ -86,45 +101,18 @@ jobs:
           out=$(printf 'list prss\nexpand prss 0,0,1,1 2\nquit\n' | ./.build/expander2-hs --repl)
           printf '%s\n' "$out"
           printf '%s' "$out" | grep -q '0,0,1,0,1'
-          printf '%s' "$out" | grep -q '共 1 个记号'
+          printf '%s' "$out" | grep -q 'total 1 notations'
 
       - name: Default expressions self-check
         run: |
           runghc -isrc test/check_defaults.hs | tee /tmp/defaults.txt
-          grep -q '默认表达式不可解析 0' /tmp/defaults.txt
-
-      - name: TUI over pipe (VT fallback)
-        run: python3 test/tui_pipe_test.py ./.build/expander2-hs
-
-      - name: TUI pty smoke (POSIX termios)
-        if: ${{ inputs.pty-smoke }}
-        run: |
-          set +e
-          python3 test/tui_pty_smoke.py ./.build/expander2-hs 2>&1 | tee /tmp/pty-smoke.log
-          code=${PIPESTATUS[0]}
-          if [ "$code" -ne 0 ]; then
-            msg=$(tail -c 1200 /tmp/pty-smoke.log | tr '\r\n' '  ' | sed 's/%/%25/g' | tr -d '\000')
-            echo "::error title=pty smoke (${{ inputs.artifact-name }})::$msg"
-            exit "$code"
-          fi
-
-      - name: TUI end-to-end (pty)
-        if: ${{ inputs.pty-full }}
-        run: |
-          set +e
-          python3 test/tui_pty_test.py ./.build/expander2-hs 2>&1 | tee /tmp/pty-full.log
-          code=${PIPESTATUS[0]}
-          if [ "$code" -ne 0 ]; then
-            msg=$(tail -c 1200 /tmp/pty-full.log | tr '\r\n' '  ' | sed 's/%/%25/g' | tr -d '\000')
-            echo "::error title=pty full suite (${{ inputs.artifact-name }})::$msg"
-            exit "$code"
-          fi
+          grep -q 'default expression does not parse 0' /tmp/defaults.txt
 
       # UPX 只对 Linux ELF 启用：4.2 起上游关闭了 macOS 支持（与 macOS 13+ 不兼容），
       # BSD 只有 i386 格式、amd64 ELF 打包会被直接拒绝。压缩后再跑一遍冒烟，保证上传的
       # 就是跑得起来的那个文件；压缩失败就红，避免静默退回未压缩产物。
       - name: Install UPX
-        if: ${{ inputs.upx }}
+        if: ${{ inputs.upx && inputs['build-mode'] != 'debug' }}
         run: |
           set -euo pipefail
           v="${UPX_VERSION}"
@@ -135,7 +123,7 @@ jobs:
           echo "${RUNNER_TEMP}/upx-${v}-amd64_linux" >> "${GITHUB_PATH}"
 
       - name: UPX pack
-        if: ${{ inputs.upx }}
+        if: ${{ inputs.upx && inputs['build-mode'] != 'debug' }}
         run: |
           set -euo pipefail
           upx --version | sed -n '1p'
@@ -159,7 +147,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Packed binary smoke
-        if: ${{ inputs.upx }}
+        if: ${{ inputs.upx && inputs['build-mode'] != 'debug' }}
         run: |
           set -euo pipefail
           ./.build/expander2-hs --version
@@ -169,8 +157,49 @@ jobs:
           out=$(printf 'list prss\nexpand prss 0,0,1,1 2\nquit\n' | ./.build/expander2-hs --repl)
           printf '%s\n' "$out"
           printf '%s' "$out" | grep -q '0,0,1,0,1'
-          python3 test/tui_pipe_test.py ./.build/expander2-hs
-          python3 test/tui_pty_smoke.py ./.build/expander2-hs
+
+      - name: 有序子集比对（C++ fixture 对照）
+        if: always()
+        run: |
+          set +e
+          python3 test/check_list.py > /tmp/check-list.log 2>&1
+          rc=$?
+          cat /tmp/check-list.log
+          if [ $rc -ne 0 ]; then
+            tail -20 /tmp/check-list.log | while IFS= read -r l; do
+              printf '::error title=check_list 失败::%s\n' "${l//\%/%25}"
+            done
+            exit $rc
+          fi
+
+      - name: golden 逐字节差分
+        if: always()
+        run: |
+          set +e
+          python3 test/golden_snap.py diff ./.build/expander2-hs test/golden_matrix.json > /tmp/golden.log 2>&1
+          rc=$?
+          cat /tmp/golden.log
+          if [ $rc -ne 0 ]; then
+            tail -20 /tmp/golden.log | while IFS= read -r l; do
+              printf '::error title=golden 差分失败::%s\n' "${l//\%/%25}"
+            done
+            exit $rc
+          fi
+
+      - name: Collect crash dumps
+        if: always()
+        run: |
+          mkdir -p test/crashes
+          ls -l test/crashes 2>/dev/null || true
+
+      - name: Upload crash dumps
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: crashes-${{ inputs.artifact-name }}
+          path: test/crashes/**
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload binary
         if: always()

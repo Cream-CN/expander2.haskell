@@ -15,10 +15,10 @@ import qualified OmegaY.Fam.Bms.UpmsCore as UC
 -- BMS
 
 kParseError :: String
-kParseError = "解析失败，请确认你没有使用全角括号，逗号"
+kParseError = "parse failed; check for full-width parentheses or commas"
 
 kNonStandard :: String
-kNonStandard = "输入的矩阵为非标准表达式"
+kNonStandard = " input matrix is not a standard expression"
 
 bmsExpandTextWith :: BC.Version -> String -> Int -> String
 bmsExpandTextWith ver text cliTerm =
@@ -45,9 +45,9 @@ bmsTruncateFs out _term =
 -- UPMS
 
 kUpmsEmpty :: String
-kUpmsEmpty = "后继形展开为空矩阵，或未能定位坏根"
+kUpmsEmpty = "successor expansion is an empty matrix, or the bad root could not be located"
 
--- 逐字符扫描，不要「顺手修规整」：只按 '(' 切列、')' 收列，嵌套括号不参与结构；
+-- 逐字符扫描：只按 '(' 切列、')' 收列，嵌套括号不参与结构；
 -- 遇到非数字字符不中断累加（((1),(2)) 并成一列 [1,2]）；',' 无论读没读到数字都重置
 -- 当前值；'-' 只在未开始读数时生效；空列按 [0] 处理。
 parseUpmsText :: String -> Matrix
@@ -57,7 +57,7 @@ parseUpmsText s =
        then emptyMatrix
        else
          let maxRows = maximum (0 : map length cols)
-         in Matrix maxRows (length cols)
+         in fromColumns
               [ take maxRows (c ++ repeat 0) | c <- cols ]
   where
     parseCols :: String -> [[Int]]

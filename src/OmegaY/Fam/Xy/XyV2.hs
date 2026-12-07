@@ -718,4 +718,4 @@ expandXyV2 seq term
 
 xyV2Notation :: Notation
 xyV2Notation =
-  seqNotation "xy-v2" "X-Y V2" ["X-Y", "数列"] expandXyV2 ""
+  seqNotation "xy-v2" "X-Y V2" ["X-Y", "sequence"] expandXyV2 ""

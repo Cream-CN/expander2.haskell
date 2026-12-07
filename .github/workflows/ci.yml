@@ -5,7 +5,7 @@ name: linux (kitty)
 
 on:
   push:
-    branches: [main]
+    branches: [main, Dev]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -23,6 +23,7 @@ jobs:
     with:
       runner: ubuntu-latest
       artifact-name: expander2-hs-linux
-      pty-full: true
+      build-mode: ${{ github.ref_name == 'Dev' && 'debug' || 'release' }}
       # 唯一启用 UPX 的 POSIX 平台：macOS 上游已禁用，BSD 只有 i386 格式。
-      upx: true
+      # Dev 的 -O0 -g3 调试产物不压缩，保留符号。
+      upx: ${{ github.ref_name != 'Dev' }}

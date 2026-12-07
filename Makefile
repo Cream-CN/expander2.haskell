@@ -82,4 +82,4 @@ help:
 	@echo "make list|info           run/debug helpers"
 	@echo "make clean               drop .build"
 	@echo ""
-	@echo "产物包含 CLI + 提示符(--repl) + TUI(提示符键入 tui)，入口统一是 app/Main.hs"
+	@echo "产物包含 CLI + 提示符(--repl)，入口统一是 app/Main.hs"

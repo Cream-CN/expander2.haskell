@@ -5,7 +5,7 @@ import qualified OmegaY.Fam.Gms.LpmsCore as L
 
 familyNotations :: [Notation]
 familyNotations =
-  [ textNotation "gms-gbms-omega-p" "GMS GBMS ω-P" []
+  [ textNotation "gms-gbms-omega-p" "GMS GBMS w-P" []
       (G.runGms G.SysGBMS G.ProjOmegaP) ""
   , textNotation "gms-gbms-pqss" "GMS GBMS pQSS" []
       (G.runGms G.SysGBMS G.ProjPQSS) ""
@@ -15,7 +15,7 @@ familyNotations =
       (G.runGms G.SysGBMS G.ProjFull) ""
   , textNotation "gms-gbms-weird" "GMS GBMS Weirdly Full" []
       (G.runGms G.SysGBMS G.ProjWeirdlyFull) ""
-  , textNotation "gms-upms-omega-p" "GMS UPMS ω-P" []
+  , textNotation "gms-upms-omega-p" "GMS UPMS w-P" []
       (G.runGms G.SysUPMS G.ProjOmegaP) ""
   , textNotation "gms-upms-pqss" "GMS UPMS pQSS" []
       (G.runGms G.SysUPMS G.ProjPQSS) ""
@@ -25,7 +25,7 @@ familyNotations =
       (G.runGms G.SysUPMS G.ProjFull) ""
   , textNotation "gms-upms-weird" "GMS UPMS Weirdly Full" []
       (G.runGms G.SysUPMS G.ProjWeirdlyFull) ""
-  , textNotation "gms-lpms2-omega-p" "GMS LPMS2 ω-P" []
+  , textNotation "gms-lpms2-omega-p" "GMS LPMS2 w-P" []
       (G.runGms G.SysLPMS2 G.ProjOmegaP) ""
   , textNotation "gms-lpms2-pqss" "GMS LPMS2 pQSS" []
       (G.runGms G.SysLPMS2 G.ProjPQSS) ""

@@ -320,4 +320,4 @@ colsToMatrix cols
   | null cols = emptyMatrix
   | otherwise =
       let nr = rowCount cols
-      in Matrix nr (length cols) [ take nr (c ++ repeat 0) | c <- cols ]
+      in fromColumns [ take nr (c ++ repeat 0) | c <- cols ]

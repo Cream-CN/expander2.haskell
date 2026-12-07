@@ -1,7 +1,6 @@
 -- | 记号分组导航表：把 'OmegaY.Registry' 里注册的全部记号按 Family 来源
---   重组为「分类分组 → 组内记号」的结构，供后续 Haskell TUI（对齐 ne-rewritten
---   左侧分组导航：grouped 模式按分类分组 → 组内记号列表 → 选中记号后输入
---   表达式 / term / param → 展开树）使用。
+--   重组为「分类分组 → 组内记号」的结构，供 @--list@ 分组展示与默认表达式
+--   自检使用。
 --
 -- = 分组规则
 --
@@ -17,7 +16,7 @@
 --     注册源码目录归入 MRSS 组；如需在 UI 上并入 Y-seq 展示，调整 'groupsMeta'
 --     与 'groupById' 即可。
 --
--- = term / param 语义（一句话）
+-- = term / param 语义（简要）
 --
 --   * @text@：表达式原文（SeqCaps 为逗号分隔整数序列；TextCaps/ParamCaps 为
 --     矩阵 / 序数树等记号自有语法的文本）。
@@ -62,7 +61,7 @@ data NeNotation = NeNotation
   , neGroup :: String
   -- ^ 所属分组的英文短名（键，见 'groupsMeta' 第一列）。
   , neDesc :: String
-  -- ^ 一句话说明（取 Family 分组注释；缺省时回退到展示名）。
+  -- ^ 简要说明（取 Family 分组注释；缺省时回退到展示名）。
   , neTags :: [String]
   -- ^ 标签（直接透传注册表 @nTags@）。
   , neParam :: Maybe (Int, Int, Int, String)
@@ -76,60 +75,60 @@ data NeNotation = NeNotation
 neExpand :: NeNotation -> String -> Int -> Int -> Either String String
 neExpand = expandNotation . neNotation
 
--- | 分组元数据：@(组键, 展示名, 一句话说明)@，顺序即导航栏建议顺序。
+-- | 分组元数据：@(组键, 展示名, 简要说明)@，顺序即导航栏建议顺序。
 groupsMeta :: [(String, String, String)]
 groupsMeta =
   [ ( "Basic"
     , "Basic"
-    , "基础序列系：空记号 / PrSS / PPS / PPS4 家族（SeqBasic），与 ω-Y magma 内核同源" )
+    , "basic sequence family: empty / PrSS / PPS / PPS4 (SeqBasic), sharing the w-Y magma kernel" )
   , ( "BMS"
     , "BMS"
-    , "BMS 矩阵系：10 个 BMS 版本 + UPMS" )
+    , "BMS matrix family: 10 BMS versions + UPMS" )
   , ( "MRSS"
     , "MRSS"
-    , "MRSS / ω-Y 序列系：MrSS1.2.1 与 ω-Y sequence / medium / strong" )
+    , "MRSS / w-Y sequence family: MrSS1.2.1 and w-Y sequence / medium / strong" )
   , ( "BM-like"
     , "BM-like"
-    , "BM-like 其他 BM 矩阵：BSM / BHM / 1-3BM-BHM / CMS / DSM / BLM / wMM" )
+    , "BM-like other BM matrices: BSM / BHM / 1-3BM-BHM / CMS / DSM / BLM / wMM" )
   , ( "GMS"
     , "GMS"
-    , "GMS 通用矩阵系：GBMS / UPMS / LPMS2 × 5 投影，另加 LPMS / LPTSS" )
+    , "GMS general matrix family: GBMS / UPMS / LPMS2 x 5 projections, plus LPMS / LPTSS" )
   , ( "Tree"
     , "Tree"
-    , "树形巴斯丘矩阵：TBM / TUPMS / BTBM / BTBM-weak / BBM" )
+    , "tree Bashicu matrices: TBM / TUPMS / BTBM / BTBM-weak / BBM" )
   , ( "1ynss"
     , "1ynss"
-    , "负一 Y 序列系统（唯一参数化族，ParamCaps）" )
+    , "minus-one Y sequence system (the only parametric family, ParamCaps)" )
   , ( "DEN"
     , "DEN"
-    , "DEN 标记条目行系：DEN1 / blp / iblp" )
+    , "DEN labeled entry row family: DEN1 / blp / iblp" )
   , ( "Ton"
     , "Ton"
-    , "TON 序数树系（9 个配置变体）" )
+    , "TON ordinal tree family (9 configuration variants)" )
   , ( "MN"
     , "MN"
-    , "MN 序数矩阵系" )
+    , "MN ordinal matrix family" )
   , ( "UPMN"
     , "UPMN"
-    , "UPMN 上行 MN 系" )
+    , "UPMN upward MN family" )
   , ( "DBMS"
     , "DBMS"
-    , "DBMS 序数矩阵系" )
+    , "DBMS ordinal matrix family" )
   , ( "AW2MN"
     , "AW2MN"
-    , "AW2MN 前驱减法与列延展系" )
+    , " AW2MN predecessor subtraction and column-extension family" )
   , ( "Y-seq"
     , "Y-seq"
-    , "ε-Y / G-Y 山序列" )
+    , "e-Y / G-Y mountain sequence" )
   , ( "XY"
     , "XY"
-    , "X-Y 山序列 v1 / v2 / v3" )
+    , "X-Y mountain sequence v1 / v2 / v3" )
   , ( "11242"
     , "11242"
-    , "11242 预算受限图系：SRD / RPD / ARD / ARD2 / IPD" )
+    , " 11242 budget-limited graph family: SRD / RPD / ARD / ARD2 / IPD" )
   , ( "FOS"
     , "FOS"
-    , "FOS：序数序列内核 + bFOS 一阶片段" )
+    , "FOS: ordinal sequence kernel + bFOS first-order fragment" )
   ]
 
 -- | id → 组键登记表。顺序与注册表 @idOrder@ 展示顺序一致；

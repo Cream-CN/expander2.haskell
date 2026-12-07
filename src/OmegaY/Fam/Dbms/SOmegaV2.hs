@@ -107,7 +107,7 @@ parseHVal :: String -> Maybe (Bool, Int, String)
 parseHVal t =
   let s1 = skipSp t
    in case s1 of
-        ('ω' : r) -> Just (True, 0, r)
+        ('\x3C9' : r) -> Just (True, 0, r)
         ('w' : r) -> Just (True, 0, r)
         _ -> do
           (n, r) <- parseNum s1
@@ -192,7 +192,7 @@ display = concatMap colD
     entryD (E v h) = show (v + 1) ++ "^(" ++ concat (zipWith itemD [0 ..] h) ++ ")"
     itemD k he =
       (if k > 0 then "," else "") ++
-      (if vDef he then show (vVal he + 1) else "ω") ++
+      (if vDef he then show (vVal he + 1) else "w") ++
       (if pDef he then "@" ++ show (pVal he) else "")
       where
         pDef (HEntry x _ _ _) = x

@@ -117,7 +117,7 @@ expand input fsTerm =
  where
   rows = matRows input
   cols0 = matCols input
-  m1 = matData input
+  m1 = toColumns input
   endcol = cols0 - 1
   child = m1 !! endcol
   ymax = length child - 1

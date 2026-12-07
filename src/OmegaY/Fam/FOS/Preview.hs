@@ -19,7 +19,7 @@ import OmegaY.Fam.FOS.Syntax
 import OmegaY.Notation.Types (Notation)
 
 -- | 812 的四条歧义各一个开关；字段名对应 OPEN 1.5.3 的条目号。
--- 保留这套窄接口只是为了让既有断言继续可读，实际计算委托给 RowEngine 的 Variant。
+-- 保留窄接口供既有断言使用，计算委托给 RowEngine 的 Variant。
 data Reading = Reading
   { rdPsStrict :: Bool -- ① True=按 2.1①“PS 是末内项则不可做”；False=忽略该限制
   , rdOneValue :: Bool -- ③ True=“末内项是 1”指值 1；False=指结构自然数 1
@@ -50,49 +50,49 @@ expandPreview rd = RE.expandRow (toVariant rd)
 previewNotations :: [Notation]
 previewNotations =
   [ -- 812：OPEN 1.5.3 四条冲突
-    pv "pv812-ps-strict" "[Preview]812 次序列严格" RE.variant812
-  , pv "pv812-ps-loose" "[Preview]812 次序列宽松" RE.variant812{RE.rdPsStrict = False}
-  , pv "pv812-one-struct" "[Preview]812 末内项结构1" RE.variant812
-  , pv "pv812-one-value" "[Preview]812 末内项值1" RE.variant812{RE.rdOneValue = True}
-  , pv "pv812-root-direct" "[Preview]812 根集同层" RE.variant812
-  , pv "pv812-root-proj" "[Preview]812 根集投影" RE.variant812{RE.rdRootProj = True}
-  , pv "pv812-pad-off" "[Preview]812 不补齐" RE.variant812
-  , pv "pv812-pad-on" "[Preview]812 自然数补齐" RE.variant812{RE.rdPadNats = True}
+    pv "pv812-ps-strict" " [Preview]812 strict secondary sequence" RE.variant812
+  , pv "pv812-ps-loose" " [Preview]812 loose secondary sequence" RE.variant812{RE.rdPsStrict = False}
+  , pv "pv812-one-struct" " [Preview]812 last inner term structure 1" RE.variant812
+  , pv "pv812-one-value" " [Preview]812 last inner term value 1" RE.variant812{RE.rdOneValue = True}
+  , pv "pv812-root-direct" " [Preview]812 root set same level" RE.variant812
+  , pv "pv812-root-proj" " [Preview]812 root set projection" RE.variant812{RE.rdRootProj = True}
+  , pv "pv812-pad-off" " [Preview]812 no padding" RE.variant812
+  , pv "pv812-pad-on" " [Preview]812 natural-number padding" RE.variant812{RE.rdPadNats = True}
   , -- 729 / 729rev：Z-6 可找元素双读法（729rev = 删去该分支）
-    pv "pv729-find-first" "[Preview]729 可找含首位" RE.variant729{RE.rdFindFirst = True}
-  , pv "pv729-find-skip" "[Preview]729 可找不含首位" RE.variant729
-  , pv "pv729rev" "[Preview]729 阉割版" RE.variant729Rev
-  , pv "pv729rev-ps-loose" "[Preview]729rev 次序列宽松" RE.variant729Rev{RE.rdPsStrict = False}
+    pv "pv729-find-first" " [Preview]729 can-find with first" RE.variant729{RE.rdFindFirst = True}
+  , pv "pv729-find-skip" " [Preview]729 can-find without first" RE.variant729
+  , pv "pv729rev" " [Preview]729 stripped" RE.variant729Rev
+  , pv "pv729rev-ps-loose" " [Preview]729rev loose secondary sequence" RE.variant729Rev{RE.rdPsStrict = False}
   , -- Z-3b：最小内项比较基准（值 vs 形状）
-    pv "pv812-basis-value" "[Preview]812 最小内项按值" RE.variant812
-  , pv "pv812-basis-shape" "[Preview]812 最小内项按形状" RE.variant812{RE.rdMinBasis = True}
+    pv "pv812-basis-value" " [Preview]812 min inner term by value" RE.variant812
+  , pv "pv812-basis-shape" " [Preview]812 min inner term by shape" RE.variant812{RE.rdMinBasis = True}
   , -- Z-8/B-4：返回重合加读法
-    pv "pv812-ret-sub" "[Preview]812 返回带次序列比较" RE.variant812
-  , pv "pv812-ret-plain" "[Preview]812 返回纯最大重合" RE.variant812{RE.rdRetSub = False}
+    pv "pv812-ret-sub" " [Preview]812 return with secondary comparison" RE.variant812
+  , pv "pv812-ret-plain" " [Preview]812 return pure maximal overlap" RE.variant812{RE.rdRetSub = False}
   , -- 910：§2.1 坐标式 PS 判定 + 找不到预根判不合法
-    pv "pv910" "[Preview]910 基线" RE.variant910
-  , pv "pv910-basis-shape" "[Preview]910 最小内项按形状" RE.variant910{RE.rdMinBasis = True}
-  , pv "pv910-root-proj" "[Preview]910 根集投影" RE.variant910{RE.rdRootProj = True}
+    pv "pv910" " [Preview]910 baseline" RE.variant910
+  , pv "pv910-basis-shape" " [Preview]910 min inner term by shape" RE.variant910{RE.rdMinBasis = True}
+  , pv "pv910-root-proj" " [Preview]910 root set projection" RE.variant910{RE.rdRootProj = True}
   , -- 911：§2.4.1 找不到 p 值跳 2.5 + §3.3① nₛ 左腿分支
-    pv "pv911" "[Preview]911 基线" RE.variant911
-  , pv "pv911-ns-off" "[Preview]911 关闭 nₛ 左腿分支" RE.variant911{RE.vNsLeftLeg = False}
-  , pv "pv911-basis-shape" "[Preview]911 最小内项按形状" RE.variant911{RE.rdMinBasis = True}
+    pv "pv911" " [Preview]911 baseline" RE.variant911
+  , pv "pv911-ns-off" " [Preview]911 disable n_s left-leg branch" RE.variant911{RE.vNsLeftLeg = False}
+  , pv "pv911-basis-shape" " [Preview]911 min inner term by shape" RE.variant911{RE.rdMinBasis = True}
   , -- Z-4 / Z-7 / Z-8：余项模块的三个歧义（Remainder.hs）
-    pv "pv812-rem-map0" "[Preview]812 余项 映射序号0起" remOn{RE.rdMapIdx = False}
-  , pv "pv812-rem-map1" "[Preview]812 余项 映射序号1起" remOn{RE.rdMapIdx = True}
-  , pv "pv812-rem-drop-del" "[Preview]812 余项 去掉末内项=删除" remOn{RE.rdDropZero = False}
-  , pv "pv812-rem-drop-zero" "[Preview]812 余项 去掉末内项=置0" remOn{RE.rdDropZero = True}
-  , pv "pv812-rem-ret1" "[Preview]812 余项 舍弃只删1项" remOn{RE.rdDropOne = True}
-  , pv "pv812-rem-retmax" "[Preview]812 余项 舍弃删尽可能多" remOn{RE.rdDropOne = False}
+    pv "pv812-rem-map0" " [Preview]812 remainder index-from-0" remOn{RE.rdMapIdx = False}
+  , pv "pv812-rem-map1" " [Preview]812 remainder index-from-1" remOn{RE.rdMapIdx = True}
+  , pv "pv812-rem-drop-del" " [Preview]812 remainder drop-last-inner=delete" remOn{RE.rdDropZero = False}
+  , pv "pv812-rem-drop-zero" " [Preview]812 remainder drop-last-inner=zero" remOn{RE.rdDropZero = True}
+  , pv "pv812-rem-ret1" " [Preview]812 remainder discard-delete-one" remOn{RE.rdDropOne = True}
+  , pv "pv812-rem-retmax" " [Preview]812 remainder discard-delete-as-many" remOn{RE.rdDropOne = False}
   , -- 单步预演：只输出一次 §3.1 余项提前的结果，直接暴露三种读法的差异
-    pv "pv812-remdump-map0" "[Preview]812 余项诊断 映射序号0起" remDump{RE.rdMapIdx = False}
-  , pv "pv812-remdump-map1" "[Preview]812 余项诊断 映射序号1起" remDump{RE.rdMapIdx = True}
-  , pv "pv812-remdump-drop-del" "[Preview]812 余项诊断 去掉末内项=删除" remDump{RE.rdDropZero = False}
-  , pv "pv812-remdump-drop-zero" "[Preview]812 余项诊断 去掉末内项=置0" remDump{RE.rdDropZero = True}
-  , pv "pv812-remdump-ret1" "[Preview]812 余项诊断 舍弃只删1项" remDump{RE.rdDropOne = True}
-  , pv "pv812-remdump-retmax" "[Preview]812 余项诊断 舍弃删尽可能多" remDump{RE.rdDropOne = False}
+    pv "pv812-remdump-map0" " [Preview]812 remainder diag index-from-0" remDump{RE.rdMapIdx = False}
+  , pv "pv812-remdump-map1" " [Preview]812 remainder diag index-from-1" remDump{RE.rdMapIdx = True}
+  , pv "pv812-remdump-drop-del" " [Preview]812 remainder diag drop-last-inner=delete" remDump{RE.rdDropZero = False}
+  , pv "pv812-remdump-drop-zero" " [Preview]812 remainder diag drop-last-inner=zero" remDump{RE.rdDropZero = True}
+  , pv "pv812-remdump-ret1" " [Preview]812 remainder diag discard-delete-one" remDump{RE.rdDropOne = True}
+  , pv "pv812-remdump-retmax" " [Preview]812 remainder diag discard-delete-as-many" remDump{RE.rdDropOne = False}
   ]
  where
   remOn = RE.variant812{RE.rdUseRem = True}
   remDump = RE.variant812{RE.rdUseRem = True, RE.rdRemDump = True}
-  pv ident name vr = RE.previewNotation vr ident name ["FOS", "Preview", "假设版", RE.vTag vr]
+  pv ident name vr = RE.previewNotation vr ident name ["FOS", "Preview", " hypothetical", RE.vTag vr]

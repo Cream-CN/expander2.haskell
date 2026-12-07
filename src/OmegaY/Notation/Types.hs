@@ -11,6 +11,7 @@ module OmegaY.Notation.Types
   , uiExpand
   ) where
 
+import qualified OmegaY.Guard as Guard
 import OmegaY.Parse (parseIntStrict, parseSequence, seqToString)
 
 data Caps
@@ -51,8 +52,17 @@ paramAlterNotation :: String -> String -> [String] -> (Int, Int, Int, String)
 paramAlterNotation ident name tags prm _expand alter suffix =
   Notation ident name tags (Just prm) (ParamCaps alter suffix)
 
+-- | 统一展开入口。唯一对外语义与 'rawExpand' 相同，但整条结果会被强制求值，
+--   期间的同步异常（@error@ / @!!@ 越界 / 数组越界 …）转成
+--   @Left "expansion failed: ..."@：原实现遇到这些输入是段错误，这里按非法输入处理，
+--   进程不再被打断。CLI / REPL / 前端过滤器全部经由本函数，套一处即全局。
 expandNotation :: Notation -> String -> Int -> Int -> Either String String
 expandNotation n text term param =
+  Guard.guardExpand (nId n) text term param (rawExpand n text term param)
+
+-- | 纯展开本体，不做异常兜底（目前只有 'expandNotation' 与内部复用会调）。
+rawExpand :: Notation -> String -> Int -> Int -> Either String String
+rawExpand n text term param =
   case nCaps n of
     TextCaps expand suffix -> Right (expand text term ++ suffix)
     ParamCaps expand suffix ->
@@ -60,24 +70,24 @@ expandNotation n text term param =
         Just (mn, mx, _, _)
           | param < mn || param > mx ->
               Left
-                ( "参数必须是 " ++ show mn ++ " 到 " ++ show mx
-                    ++ " 之间的整数"
+                ( "parameter must be between " ++ show mn ++ " and " ++ show mx
+                    ++ " (inclusive, integers only)"
                 )
         _ -> Right (expand text term param ++ suffix)
     SeqCaps expand suffix
-      | term < 1 -> Left "项数必须为正整数"
+      | term < 1 -> Left "term must be a positive integer"
       | otherwise ->
           let seq = parseSequence text
            in if null seq
-                then Left "序列不能为空"
+                then Left "sequence must not be empty"
                 else Right (seqToString (expand seq term) ++ suffix)
 
 -- UI 层前置校验：提示语与判定顺序逐字复刻 Expander.cpp，CLI 不走这条路。
 -- termRaw / paramRaw 是输入框原文，按 std::stoi 的成败语义判定。
 uiErrTermNotInt, uiErrTermNotPos, uiErrTermParamNotInt :: String
-uiErrTermNotInt = "项数必须是整数，\n所以说你为什么要这样输入"
-uiErrTermNotPos = "项数必须为正整数，\n你难道要尝试向内存反方向写入序列吗"
-uiErrTermParamNotInt = "项数与参数都必须是整数，\n所以说你为什么要这样输入"
+uiErrTermNotInt = "term must be an integer,\nso why did you type it like that"
+uiErrTermNotPos = "term must be a positive integer,\nare you trying to write the sequence backwards into memory?"
+uiErrTermParamNotInt = "term and param must both be integers,\nso why did you type it like that"
 
 uiExpand :: Notation -> String -> String -> String -> Either String String
 uiExpand n termRaw paramRaw text =
@@ -87,7 +97,7 @@ uiExpand n termRaw paramRaw text =
         Nothing -> Left uiErrTermNotInt
         Just term
           | term < 1 -> Left uiErrTermNotPos
-          | null text -> Left "序列不能为空"
+          | null text -> Left "sequence must not be empty"
           | otherwise -> expandNotation n text term 0
     ParamCaps {} ->
       case (parseIntStrict termRaw, parseIntStrict paramRaw) of
@@ -100,17 +110,17 @@ uiExpand n termRaw paramRaw text =
                 Just (mn, mx, _, _)
                   | param < mn || param > mx ->
                       Left
-                        ( "参数必须是 " ++ show mn ++ " 到 " ++ show mx
-                            ++ " 之间的整数"
+                        ( "parameter must be between " ++ show mn ++ " and " ++ show mx
+                            ++ " (inclusive, integers only)"
                         )
                 _ ->
                   if null text
-                    then Left "序列不能为空"
+                    then Left "sequence must not be empty"
                     else expandNotation n text term param
     SeqCaps {} ->
       case parseIntStrict termRaw of
-        Nothing -> Left "项数必须是整数"
+        Nothing -> Left "term must be an integer"
         Just term
-          | term < 1 -> Left "项数必须为正整数"
-          | null (parseSequence text) -> Left "序列不能为空"
+          | term < 1 -> Left "term must be a positive integer"
+          | null (parseSequence text) -> Left "sequence must not be empty"
           | otherwise -> expandNotation n text term 0

@@ -6,7 +6,7 @@ import OmegaY.Notation.Types (Notation, textAlterNotation)
 import OmegaY.Fam.Mn.SmnShare
 
 errText :: String
-errText = "解析失败，请确认你没有使用全角括号，逗号，分号"
+errText = "parse failed; check for full-width parentheses, commas or semicolons"
 
 fromDisplayOmega :: String -> Maybe Mountain
 fromDisplayOmega s0 = go s0 0
@@ -238,7 +238,7 @@ expandImpl :: Bool -> String -> Int -> String
 expandImpl longer text term0 =
   let term = max 1 term0
       raw = trimWS text
-   in if null raw || raw == "0" || raw == "∅"
+   in if null raw || raw == "0" || raw == "\x2205"
           then ""
           else case fromDisplayOmega raw of
                  Nothing -> errText
@@ -252,7 +252,7 @@ trimWS = reverse . dropWhile (`elem` " \t") . reverse . dropWhile (`elem` " \t")
 
 omegaMnNotation :: Notation
 omegaMnNotation =
-  textAlterNotation "omega-mn" "ωMN" []
+  textAlterNotation "omega-mn" "wMN" []
     (expandImpl False)
     (expandImpl True)
     ""

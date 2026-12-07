@@ -8,7 +8,7 @@ import OmegaY.Notation.Types (Notation, textAlterNotation)
 import OmegaY.Safe (headDef)
 
 errText :: String
-errText = "解析失败，请确认你没有使用全角括号，逗号，分号"
+errText = "parse failed; check for full-width parentheses, commas or semicolons"
 
 -- 字段顺序即 C++ 的 entry_compare 顺序：value 优先，再比 sep。
 data TEntry = TE { teValue :: Int, teSep :: TExpr } deriving (Eq, Ord, Show)
@@ -284,7 +284,7 @@ expandImpl :: Bool -> String -> Int -> String
 expandImpl longer text term0 =
   let term = max 1 term0
       raw = trimWS text
-   in if null raw || raw == "0" || raw == "∅"
+   in if null raw || raw == "0" || raw == "\x2205"
           then ""
           else case fromDisplayT raw of
             Nothing -> errText
@@ -295,7 +295,7 @@ expandImpl longer text term0 =
 
 tOmegaMnNotation :: Notation
 tOmegaMnNotation =
-  textAlterNotation "t-omega-mn" "TωMN" []
+  textAlterNotation "t-omega-mn" "TwMN" []
     (expandImpl False)
     (expandImpl True)
     ""

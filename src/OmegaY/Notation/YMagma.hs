@@ -443,14 +443,14 @@ rewire g col = do
 
 omegaYMediumNotation :: Notation
 omegaYMediumNotation =
-  seqNotation "omega-y-medium" "ω-Y (medium)" ["Y序列", "ω-Y", "中等", "数列"]
+  seqNotation "omega-y-medium" "w-Y (medium)" ["Y sequence", "w-Y", " medium", "sequence"]
     (\seq t -> if null seq then [] else if seq == [maxBound :: Int] then [1, 1 + t]
                else if last seq == 1 then init seq else magmaExpand Medium seq (max 1 t))
     ""
 
 omegaYStrongNotation :: Notation
 omegaYStrongNotation =
-  seqNotation "omega-y-strong" "ω-Y (strong)" ["Y序列", "ω-Y", "强", "数列"]
+  seqNotation "omega-y-strong" "w-Y (strong)" ["Y sequence", "w-Y", " strong", "sequence"]
     (\seq t -> if null seq then [] else if seq == [maxBound :: Int] then [1, 1 + t]
                else if last seq == 1 then init seq else magmaExpand Strong seq (max 1 t))
     ""

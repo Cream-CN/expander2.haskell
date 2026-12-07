@@ -307,7 +307,7 @@ expandTextImpl :: String -> Int -> Bool -> String
 expandTextImpl text term longer =
   let term' = max 1 term
    in case parse text of
-        Nothing -> "解析失败，请确认你没有使用全角括号，逗号，分号"
+        Nothing -> "parse failed; check for full-width parentheses, commas or semicolons"
         Just e
           | length (d1Rows e) <= 1 -> toString (Den1Expr [[]])
           | otherwise -> toString (expand e term' longer)

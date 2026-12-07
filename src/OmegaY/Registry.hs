@@ -233,6 +233,7 @@ rawNotations = [n | i <- idOrder, Just n <- [M.lookup i poolMap]]
 allNotations :: [Notation]
 allNotations = sortOn (firstCodepoint . nName) rawNotations
 
+
 firstCodepoint :: String -> Int
 firstCodepoint [] = 0
 firstCodepoint (c : _) = ord c

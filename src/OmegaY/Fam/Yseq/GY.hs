@@ -835,4 +835,4 @@ expandGY seq term
 
 gYNotation :: Notation
 gYNotation =
-  seqNotation "g-y" "G-Y" ["Y序列", "G-Y"] expandGY ""
+  seqNotation "g-y" "G-Y" ["Y sequence", "G-Y"] expandGY ""

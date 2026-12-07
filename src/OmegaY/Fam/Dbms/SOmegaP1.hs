@@ -154,7 +154,7 @@ parseHPos :: String -> Maybe (HP, String)
 parseHPos t =
   let s1 = skipSp t
    in case s1 of
-        ('ω' : r) -> Just (HP True 0, r)
+        ('\x3C9' : r) -> Just (HP True 0, r)
         ('w' : r) -> Just (HP True 0, r)
         _ -> do
           (n, r) <- parseNum s1
@@ -234,7 +234,7 @@ display = concatMap colD
       show (v + 1) ++ "^(" ++ concat [ itemD k (h !! k) | k <- [0 .. length h - 1] ] ++ ")"
     itemD k (HE v p) =
       (if k > 0 then "," else "") ++ show (v + 1) ++ "@" ++
-      (if hpIsW p then "ω" else show (pNum p + 1))
+      (if hpIsW p then "w" else show (pNum p + 1))
       where hpIsW (HP w _) = w; pNum (HP _ n) = n
 
 expand :: Expr -> Int -> Bool -> Expr

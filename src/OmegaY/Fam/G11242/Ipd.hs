@@ -79,7 +79,7 @@ tickC :: M Core ()
 tickC = do
   c <- get
   if coWork c + 1 > kMaxWork
-    then failM "计算预算不足"
+    then failM "computation budget exceeded"
     else put c {coWork = coWork c + 1}
 
 enterC :: M Core ()
@@ -87,7 +87,7 @@ enterC = do
   tickC
   c <- get
   if coDepth c + 1 > kDepth
-    then failM "递归深度超出预算"
+    then failM "recursion depth budget exceeded"
     else put c {coDepth = coDepth c + 1}
 
 leaveC :: M Core ()
@@ -102,14 +102,14 @@ ordCmp x y = (if x > y then 1 else 0) - (if x < y then 1 else 0)
 make :: Int -> Int -> [Int] -> M Core Int
 make d h children = do
   tickC
-  if length children > kArity then failM "节点元数超出预算" else pure ()
+  if length children > kArity then failM " node arity budget exceeded" else pure ()
   let key = show d ++ ":" ++ show h ++ ":" ++ intercalate "," (map show children)
   c <- get
   case M.lookup key (coIndex c) of
     Just i -> pure i
     Nothing ->
       if IM.size (coNodes c) >= kNodes || coSlots c + length children + 1 > kSlots
-        then failM "共享树容量超出预算"
+        then failM "shared tree capacity budget exceeded"
         else do
           let i = IM.size (coNodes c)
           put
@@ -169,7 +169,7 @@ cmp d a c0 = do
                             childCmp <- firstNonZero (zip (ndChildren x) (ndChildren y))
                             case childCmp of
                               Just r -> pure r
-                              Nothing -> failM "共享树规范化内部错误"
+                              Nothing -> failM "internal error normalizing the shared tree"
             leaveC
             st2 <- get
             if M.size (coCmpCache st2) < 180000
@@ -364,7 +364,7 @@ blockVisit d t phi = do
 
 makeGraph :: [[Edge]] -> M Core Graph
 makeGraph columns = do
-  when (length columns > kColumns) (failM "列数超出预算")
+  when (length columns > kColumns) (failM "column budget exceeded")
   st0 <- get
   put st0 {coTextCache = M.empty}
   go 0 0 [] [] columns
@@ -376,10 +376,10 @@ makeGraph columns = do
   go edges chars colsOut texts (col : rest) = do
     col' <- normalize col
     let edges' = edges + length col'
-    if edges' > kEdges then failM "边数超出预算" else pure ()
+    if edges' > kEdges then failM "edge budget exceeded" else pure ()
     text <- columnText (length colsOut) col'
     let chars' = chars + length text
-    if chars' > 1000000 then failM "表达式文本过长" else pure ()
+    if chars' > 1000000 then failM "expression text too long" else pure ()
     go edges' chars' (colsOut ++ [col']) (texts ++ [text]) rest
 
   columnText colIdx col = do
@@ -392,7 +392,7 @@ makeGraph columns = do
 
 seedGraph :: Int -> M Core Graph
 seedGraph index = do
-  when (index < 0 || index > kLevel) (failM "层号超出预算")
+  when (index < 0 || index > kLevel) (failM "level budget exceeded")
   makeGraph [[], [Edge 0 index 0]]
 
 expandGraph :: Graph -> Int -> M Core Graph
@@ -408,7 +408,7 @@ expandGraph g index
               cut = edP control
               width = x - cut
               total = x + index * width
-          when (total > kColumns) (failM "展开列数超出预算")
+          when (total > kColumns) (failM "expansion column budget exceeded")
           let seedCols = take cut (gCols g) ++ replicate (total - cut) []
           loop 0 cut width x index total seedCols
  where
@@ -457,7 +457,7 @@ parseIpd raw = do
   tickC
   let s = filter (not . isSpace) raw
       n = length s
-  when (n > 1000000) (failM "输入文本过长")
+  when (n > 1000000) (failM " input text too long")
   if isAlias s
     then do
       (v, i1) <- integerAt s 1 kLevel
@@ -470,7 +470,7 @@ parseIpd raw = do
         finish s n i1 g0
       else do
         (cols, i1) <- parseColumns s n 0 []
-        when (null cols) (failM "请输入 A0、A1[3] 或完整列列表")
+        when (null cols) (failM "expected A0, A1[3] or a full column list")
         g0 <- makeGraph cols
         finish s n i1 g0
  where
@@ -481,12 +481,12 @@ parseIpd raw = do
       && isDigit (s0 !! 1)
 
   finish s0 n i g0 =
-    if i == n then pure g0 else failM "表达式后有未识别内容"
+    if i == n then pure g0 else failM "unrecognized content after the expression"
 
   expansionLoop s0 n alias i steps g0
     | alias && i < n && s0 !! i == '[' =
         if steps + 1 > 256
-          then failM "展开路径过长"
+          then failM "expansion path too long"
           else do
             (v, i1) <- integerAt s0 (i + 1) kLevel
             i2 <- takeAt ']' s0 i1
@@ -496,7 +496,7 @@ parseIpd raw = do
 
   parseColumns s0 n i cols
     | i < n && s0 !! i == '[' = do
-        when (length cols >= kColumns) (failM "列数超出预算")
+        when (length cols >= kColumns) (failM "column budget exceeded")
         let j = length cols
         if i + 1 < n && s0 !! (i + 1) /= ']'
           then do
@@ -511,7 +511,7 @@ parseIpd raw = do
   parseEdges s0 n i j acc
     | i < n && s0 !! i /= ']' = do
         (p, i1) <- integerAt s0 i kColumns
-        when (p >= j) (failM "父列必须严格早于本列")
+        when (p >= j) (failM "the parent column must be strictly earlier than this column")
         i2 <- takeAt ':' s0 i1
         (d, i3) <- integerAt s0 i2 kLevel
         i4 <- takeAt '/' s0 i3
@@ -523,18 +523,18 @@ parseIpd raw = do
 integerAt :: String -> Int -> Int -> M Core (Int, Int)
 integerAt s i maxV = do
   let (ds, _) = span isDigit (drop i s)
-  when (null ds) (failM "需要非负整数")
-  when (length ds > 16) (failM "整数过长")
+  when (null ds) (failM "expected a non-negative integer")
+  when (length ds > 16) (failM "integer literal too long")
   let v = foldl (\a c -> a * 10 + fromEnum c - fromEnum '0') 0 ds
       i' = i + length ds
-  when (v > maxV) (failM "整数范围超出预算")
+  when (v > maxV) (failM "integer range budget exceeded")
   pure (v, i')
 
 takeAt :: Char -> String -> Int -> M Core Int
 takeAt c s i =
   if i < length s && s !! i == c
     then pure (i + 1)
-    else failM "格式错误"
+    else failM "format error"
 
 termAt :: String -> Int -> Int -> Int -> Int -> Int -> M Core (Int, Int)
 termAt s n i d p j = do
@@ -546,7 +546,7 @@ termAt s n i d p j = do
           then pure (j, i + 1)
           else do
             (q, i1) <- integerAt s i kColumns
-            if not (q <= p || q == j) then failM "引用必须是父列以前的 ROOT 或当前 SELF" else pure (q, i1)
+            if not (q <= p || q == j) then failM "a reference must be an earlier ROOT in the parent column or the current SELF" else pure (q, i1)
       else
         if i < n && s !! i == '.'
           then pure (0, i + 1)
@@ -582,9 +582,9 @@ parseChildren s n i d p j acc
         if i1 < n && s !! i1 == '~'
           then do
             (r, i3) <- integerAt s (i1 + 1) kArity
-            if r == 0 then failM "重复次数不能为零" else pure (r, i3)
+            if r == 0 then failM "repeat count must not be zero" else pure (r, i3)
           else pure (1, i1)
-      when (length acc + repeatN > kArity) (failM "节点元数超出预算")
+      when (length acc + repeatN > kArity) (failM " node arity budget exceeded")
       mapM_ (\_ -> tickC) [1 .. repeatN]
       let acc' = acc ++ replicate repeatN child
       if i2 < n && s !! i2 == ','
@@ -598,4 +598,4 @@ expandIpd text term =
     Right g -> gKey g
 
 ipdNotation :: Notation
-ipdNotation = textNotation "ipd" "IPD" ["11242", "文本"] expandIpd ""
+ipdNotation = textNotation "ipd" "IPD" ["11242", "text"] expandIpd ""

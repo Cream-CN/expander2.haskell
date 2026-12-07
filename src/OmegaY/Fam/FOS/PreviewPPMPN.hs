@@ -64,15 +64,15 @@ subO (p, q, z) (p0, q0, z0)
 parseItem :: Term -> Either String Item
 parseItem (S [N a, N b, N c, N v])
   | a > 0 || b > 0, c >= 1, v >= 0 = Right (Item a b c v)
-parseItem _ = Left "ERR:[Preview] pPMPN 输入格式：(((a,b,c,v),...),...)，要求 a²+b²>0、c≥1"
+parseItem _ = Left "ERR:[Preview] pPMPN input format: (((a,b,c,v),...),...), requiring a^2+b^2>0 and c>=1"
 
 parseState :: Term -> Either String [Col]
 parseState (S cols) = mapM parseCol cols
-parseState _ = Left "ERR:[Preview] pPMPN 输入应为列的序列"
+parseState _ = Left "ERR:[Preview] pPMPN input must be a sequence of columns"
 
 parseCol :: Term -> Either String Col
 parseCol (S its) = mapM parseItem its
-parseCol _ = Left "ERR:[Preview] pPMPN 列应为项的序列"
+parseCol _ = Left "ERR:[Preview] pPMPN column must be a sequence of terms"
 
 stateTerm :: [Col] -> Term
 stateTerm = S . map (S . map (\(Item a b c v) -> S [N a, N b, N c, N v]))
@@ -82,14 +82,14 @@ stateTerm = S . map (S . map (\(Item a b c v) -> S [N a, N b, N c, N v]))
 colAt :: [Col] -> Int -> Either String Col
 colAt cols x
   | x >= 1 && x <= length cols = Right (cols !! (x - 1))
-  | otherwise = Left ("ERR:[Preview] Q-1 第 " ++ show x ++ " 列不存在")
+  | otherwise = Left (" ERR:[Preview] Q-1 item " ++ show x ++ "  column does not exist")
 
 -- | 查列内的位。列不存在或位缺失按 Q-1a 读法处理。
 lookupItem :: PVariant -> [Col] -> Int -> (Int, Int, Int) -> Either String (Maybe LItem)
 lookupItem v cols x pos
   | x >= 1 && x <= length cols = Right ((,) x <$> lookupPos (cols !! (x - 1)) pos)
   | rdCol0 v = Right Nothing -- 隐藏第 0 行：缺失视为空
-  | otherwise = Left ("ERR:[Preview] Q-1 第 " ++ show x ++ " 列不存在")
+  | otherwise = Left (" ERR:[Preview] Q-1 item " ++ show x ++ "  column does not exist")
 
 lookupPos :: Col -> (Int, Int, Int) -> Maybe Item
 lookupPos col (a, b, c) =
@@ -145,7 +145,7 @@ sameOrderRightLeg v cols li = do
       let m = maximumOn (ordOf . snd) cands
           ties = [q | q <- cands, ordOf (snd q) == ordOf (snd m)]
        in if length ties > 1 && not (rdLegMax v)
-            then Left "ERR:[Preview] Q-1 同阶右腿项不唯一"
+            then Left "ERR:[Preview] Q-1 right-leg term of the same order is not unique"
             else Right (Just m)
 
 -- | 左腿项（pPMPN §11.1 四分支）。
@@ -169,7 +169,7 @@ leftLegOf v cols li@(x, it)
             [ordOf (snd rl) | Just rl <- [mrl]]
               ++ [o | not (null smaller), let o = maximum smaller]
       case cands of
-        [] -> Left "ERR:[Preview] pPMPN 左腿项无候选"
+        [] -> Left "ERR:[Preview] pPMPN no candidate for the left-leg term"
         _ -> do
           let target = minimum cands
           case [q | q <- col, ordOf q == target] of
@@ -191,11 +191,11 @@ stepExpand v cols = do
   let x = length cols
   lastCol <- colAt cols x
   case reverse lastCol of
-    [] -> Left "ERR:[Preview] pPMPN 末列为空"
+    [] -> Left "ERR:[Preview] pPMPN last column is empty"
     (it : _) -> do
       mroot <- rootOf v cols (x, it)
       case mroot of
-        Nothing -> Left "ERR:[Preview] pPMPN 找不到根项"
+        Nothing -> Left "ERR:[Preview] pPMPN root term not found"
         Just (rx, rt) -> do
           rcol <- colAt cols rx
           let pat =
@@ -229,17 +229,17 @@ maximumOn f = foldr1 (\a b -> if f a >= f b then a else b)
 
 ppmpnNotations :: [Notation]
 ppmpnNotations =
-  [ pv "pv-ppmpn-0209" "[Preview]pPMPN 0209 基线" baseP
-  , pv "pv-ppmpn-0312" "[Preview]pPMPN 0312 基线" baseP
-  , pv "pv-ppmpn-col0" "[Preview]pPMPN 第0行回退" baseP{rdCol0 = True}
-  , pv "pv-ppmpn-leg-max" "[Preview]pPMPN 同阶右腿取最大" baseP{rdLegMax = True}
+  [ pv "pv-ppmpn-0209" " [Preview]pPMPN 0209 baseline" baseP
+  , pv "pv-ppmpn-0312" " [Preview]pPMPN 0312 baseline" baseP
+  , pv "pv-ppmpn-col0" " [Preview]pPMPN row-0 fallback" baseP{rdCol0 = True}
+  , pv "pv-ppmpn-leg-max" " [Preview]pPMPN same-order right leg takes max" baseP{rdLegMax = True}
   ]
  where
   pv ident name vr =
     textNotation
       ident
       name
-      ["FOS", "PMPN", "Preview", "假设版"]
+      ["FOS", "PMPN", "Preview", " hypothetical"]
       ( \txt n ->
           case parseExpr txt of
             Left e -> e

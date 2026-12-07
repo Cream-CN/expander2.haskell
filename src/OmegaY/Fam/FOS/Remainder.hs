@@ -202,7 +202,7 @@ detectRoot row p
 -- | §3.1 余项提前。返回新末项所在的行与所走分支（分支名进错误/诊断信息）。
 advance :: RemPolicy -> [Term] -> [Rem] -> ([Term], String)
 advance rp row rems
-  | null row = (row, "3.1 空行")
+  | null row = (row, " 3.1 empty row")
   | otherwise = (init row ++ [newLast], tag)
  where
   li = length row - 1
@@ -220,18 +220,18 @@ advance rp row rems
   branch2 = not (null rootR) && not (null grandR) && coincideAddDrop rp a b == b
 
   (newLast, tag)
-    | null rootR && null grandR = (S ys, "3.1 无余项")
-    | null grandR = (S (map rTerm rootR ++ others rootIdx), "3.1① 仅根集余项")
-    | null rootR = (S (map rTerm grandR ++ others grandIdx), "3.1① 仅祖父余项")
+    | null rootR && null grandR = (S ys, " 3.1 no remainder")
+    | null grandR = (S (map rTerm rootR ++ others rootIdx), " 3.1(i) root-set-only remainder")
+    | null rootR = (S (map rTerm grandR ++ others grandIdx), " 3.1(i) grandparent-only remainder")
     | branch2 =
         let rest =
               if rpDropZero rp
                 then [if i `elem` rootIdx then N 0 else y | (i, y) <- zip [0 :: Int ..] ys, i `notElem` grandIdx]
                 else others (rootIdx ++ grandIdx)
-         in (S (map rTerm grandR ++ rest), "3.1② 删根集余项")
+         in (S (map rTerm grandR ++ rest), " 3.1(ii) delete root-set remainder")
     | otherwise =
         ( S (map rTerm grandR ++ [y | (i, y) <- zip [0 :: Int ..] ys, i `notElem` grandIdx])
-        , "3.1③ 只提前祖父余项"
+        , " 3.1(iii) advance only grandparent remainder"
         )
 
 -- | §3.3①/③ 的重合加：只做“去掉部分末项”的舍弃策略（Z-8），

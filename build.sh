@@ -160,7 +160,7 @@ esac
 if [ "$MODE" = debug ]; then
   [ -z "$PROFILE" ] || warn "debug 模式忽略 -Profile $PROFILE"
   PROFILE_LABEL=debug
-  OPTFLAGS="-O0 -g3"
+  OPTFLAGS="-O0 -g3 -DDEBUG"
   LLVM=off
 else
   [ -n "$DEFAULT_PROFILE" ] || die "$MK 里没有 DEFAULT_PROFILE"

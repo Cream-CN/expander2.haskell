@@ -3,7 +3,7 @@ name: macos-x86_64
 
 on:
   push:
-    branches: [main]
+    branches: [main, Dev]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -23,5 +23,4 @@ jobs:
       runner: macos-15-intel
       artifact-name: expander2-hs-macos-x86_64
       inspect-binary: true
-      pty-smoke: true
-      pty-full: true
+      build-mode: ${{ github.ref_name == 'Dev' && 'debug' || 'release' }}

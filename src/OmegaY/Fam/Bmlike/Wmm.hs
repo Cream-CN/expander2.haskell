@@ -194,7 +194,7 @@ wmmExpand input fsterm = result
  where
   rows = matRows input
   cols = matCols input
-  m0 = Grid (matData input) (replicate cols True)
+  m0 = Grid (toColumns input) (replicate cols True)
 
   lnzX = cols - 1
   lnzY = lastNonzero m0 lnzX

@@ -1,9 +1,9 @@
-# Windows 附加兼容面：只保证能编、能进 TUI、基本键可用；不作为 kitty 行为的判据。
+# Windows 附加兼容面：只保证能编、CLI/REPL 可用。
 name: windows
 
 on:
   push:
-    branches: [main]
+    branches: [main, Dev]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -17,6 +17,7 @@ concurrency:
 
 env:
   GHC_VERSION: "9.14.1"
+  EXPANDER_CRASH_DIR: ${{ github.workspace }}\test\crashes
   # Windows runner 默认 CP1252，提示符里的中文会让 GHC 的 stdout 编码直接抛错；
   # 统一让 GHC 用 UTF-8 读写管道/控制台。
   GHC_CHARENC: "UTF-8"
@@ -43,11 +44,30 @@ jobs:
         shell: pwsh
         run: |
           ghc --version
-          ./build.ps1 -Profile compat -Jobs 2 -Info
+          if ('${{ github.ref_name }}' -eq 'Dev') {
+            ./build.ps1 -Mode debug -Jobs 2 -Info
+          } else {
+            ./build.ps1 -Profile compat -Jobs 2 -Info
+          }
 
-      - name: Build (compat, CLI + REPL + TUI)
+      # Dev：-O0 -g3，产物 expander2-hs-d.exe；复制成 .build\expander2-hs.exe 供后续步骤复用。
+      - name: Build (CLI + REPL)
         shell: pwsh
-        run: ./build.ps1 -Profile compat -Jobs 2
+        run: |
+          if ('${{ github.ref_name }}' -eq 'Dev') {
+            ./build.ps1 -Mode debug -Jobs 2
+            if ($LASTEXITCODE -ne 0) { throw "debug build failed" }
+            New-Item -ItemType Directory -Force -Path .build | Out-Null
+            Copy-Item -LiteralPath '.debug-build\expander2-hs-d.exe' -Destination '.build\expander2-hs.exe' -Force
+          } else {
+            ./build.ps1 -Profile compat -Jobs 2
+          }
+
+      - name: Crash dump probe (Guard fatal path)
+        shell: pwsh
+        run: |
+          python test/crash_probe.py ./.build/expander2-hs.exe
+          if ($LASTEXITCODE -ne 0) { throw "crash probe failed (exit $LASTEXITCODE)" }
 
       - name: CLI smoke
         shell: pwsh
@@ -72,25 +92,12 @@ jobs:
         run: |
           $out = runghc -isrc test/check_defaults.hs
           $out
-          if (($out | Out-String) -notmatch '默认表达式不可解析 0') { throw '默认表达式自检未通过' }
-
-      - name: TUI over pipe (VT fallback / mintty-like)
-        shell: pwsh
-        run: |
-          $out = python test/tui_pipe_test.py ./.build/expander2-hs.exe 2>&1
-          $code = $LASTEXITCODE
-          $out | Write-Output
-          if ($code -ne 0) {
-            $msg = ($out | Out-String).Trim()
-            if ($msg.Length -gt 1200) { $msg = $msg.Substring($msg.Length - 1200) }
-            $msg = $msg -replace "`r", "" -replace "`n", "%0A"
-            Write-Output "::error title=TUI pipe failure::$msg"
-            exit 1
-          }
+          if (($out | Out-String) -notmatch 'default expression does not parse 0') { throw '默认表达式自检未通过' }
 
       # Windows PE 是 UPX 支持最成熟的格式。压缩完再跑一遍冒烟，确保上传的就是能跑的
       # 那个文件；压缩失败就红，避免静默退回未压缩产物。
       - name: Install UPX
+        if: ${{ github.ref_name != 'Dev' }}
         shell: pwsh
         run: |
           $v = $env:UPX_VERSION
@@ -102,6 +109,7 @@ jobs:
           "$env:RUNNER_TEMP\upx-$v-win64" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: UPX pack
+        if: ${{ github.ref_name != 'Dev' }}
         shell: pwsh
         run: |
           $ver = upx --version | Select-Object -First 1
@@ -125,6 +133,7 @@ jobs:
           )
 
       - name: Packed binary smoke
+        if: ${{ github.ref_name != 'Dev' }}
         shell: pwsh
         run: |
           ./.build/expander2-hs.exe --version
@@ -137,10 +146,42 @@ jobs:
           $out = "list prss`nexpand prss 0,0,1,1 2`nquit`n" | ./.build/expander2-hs.exe --repl
           $text = $out | Out-String
           if ($text -notmatch '0,0,1,0,1') { throw 'REPL expand 输出不对' }
-          $tui = python test/tui_pipe_test.py ./.build/expander2-hs.exe 2>&1
-          $code = $LASTEXITCODE
-          $tui | Write-Output
-          if ($code -ne 0) { throw "TUI pipe 测试失败（exit $code）" }
+
+      - name: 有序子集比对（C++ fixture 对照）
+        if: always()
+        shell: pwsh
+        run: |
+          python test/check_list.py 2>&1 | Tee-Object -FilePath check-list.log
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content check-list.log -Tail 20 | ForEach-Object { Write-Host "::error title=check_list 失败::$_" }
+            throw "check_list 失败（exit $LASTEXITCODE）"
+          }
+
+      - name: golden 逐字节差分
+        if: always()
+        shell: pwsh
+        run: |
+          python test/golden_snap.py diff ./.build/expander2-hs.exe test/golden_matrix.json 2>&1 | Tee-Object -FilePath golden.log
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content golden.log -Tail 20 | ForEach-Object { Write-Host "::error title=golden 差分失败::$_" }
+            throw "golden 差分失败（exit $LASTEXITCODE）"
+          }
+
+      - name: Collect crash dumps
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path test/crashes | Out-Null
+          Get-ChildItem test/crashes -File | Select-Object Name,Length
+
+      - name: Upload crash dumps
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: crashes-expander2-hs-windows
+          path: test/crashes/**
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload binary
         uses: actions/upload-artifact@v7

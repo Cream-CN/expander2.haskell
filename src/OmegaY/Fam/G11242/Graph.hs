@@ -38,7 +38,7 @@ tick :: M Budget ()
 tick = do
   (w, c) <- get
   if w + 1 > kCells * 4
-    then failM "计算预算不足"
+    then failM "computation budget exceeded"
     else put (w + 1, c)
 
 moveTick :: M Budget ()
@@ -46,7 +46,7 @@ moveTick = do
   tick
   (w, c) <- get
   if c + 1 > kCells
-    then failM "计算预算不足"
+    then failM "computation budget exceeded"
     else put (w, c + 1)
 
 pairCompare :: Edge -> Edge -> Ordering
@@ -81,7 +81,7 @@ skyline col =
 checkEdge :: Kind -> Int -> Edge -> M Budget ()
 checkEdge kind j e = do
   tick
-  if eK e < 0 || eP e < 0 || eQ e < 0 then failM "需要非负整数" else pure ()
+  if eK e < 0 || eP e < 0 || eQ e < 0 then failM "expected a non-negative integer" else pure ()
   let p = eP e
       k = eK e
       q = eQ e
@@ -89,11 +89,11 @@ checkEdge kind j e = do
         | p >= j = True
         | kind == ARD2 = k > j || q > j
         | otherwise = q > p || (kind == ARD && k > p)
-  if bad then failM "父列、层标或根标超出本记号允许的范围" else pure ()
+  if bad then failM "parent column, level index or root index is outside this notation's range" else pure ()
 
 normalize :: Kind -> [[Edge]] -> M Budget [[Edge]]
 normalize kind cols0 = do
-  if length cols0 > kWidth then failM "列数超出预算" else pure ()
+  if length cols0 > kWidth then failM "column budget exceeded" else pure ()
   if kind == RPD then rpd cols0 0 0 else other cols0 0 0
  where
   rpd [] _ _ = pure []
@@ -104,7 +104,7 @@ normalize kind cols0 = do
     rpdCol [] _ cells acc = pure (sortDescEdge (M.elems acc), cells)
     rpdCol (e : es) j cells acc = do
       checkEdge kind j e
-      if eQ e >= kCells then failM "计算预算不足" else pure ()
+      if eQ e >= kCells then failM "computation budget exceeded" else pure ()
       let qs = [0 .. eQ e]
       (acc', cells') <- foldQ acc cells qs e
       rpdCol es j cells' acc'
@@ -112,7 +112,7 @@ normalize kind cols0 = do
     foldQ acc cells (q : qs) e = do
       tick
       let acc' = M.insert (eK e, eP e, q) (Edge (eK e) (eP e) q) acc
-      if cells + 1 > kCells then failM "计算预算不足" else pure ()
+      if cells + 1 > kCells then failM "computation budget exceeded" else pure ()
       foldQ acc' (cells + 1) qs e
 
   other [] _ _ = pure []
@@ -120,7 +120,7 @@ normalize kind cols0 = do
     mapM_ (checkEdge kind j) col
     let sky = skyline col
         cells' = cells + length sky
-    if cells' > kCells then failM "计算预算不足" else (sky :) <$> other rest (j + 1) cells'
+    if cells' > kCells then failM "computation budget exceeded" else (sky :) <$> other rest (j + 1) cells'
 
 predecessor :: Kind -> Edge -> Int -> [Edge]
 predecessor kind e child
@@ -131,7 +131,7 @@ predecessor kind e child
 seed :: Kind -> Int -> M Budget Graph
 seed kind index = do
   let cap = if kind == RPD then 4096 else kWidth
-  if index < 0 || index > cap then failM "输入过大" else pure ()
+  if index < 0 || index > cap then failM "input too large" else pure ()
   if kind == RPD
     then pure [[], [Edge k 0 0 | k <- [index, index - 1 .. 0]]]
     else
@@ -140,7 +140,7 @@ seed kind index = do
 
 fs :: Kind -> Graph -> Int -> M Budget Graph
 fs kind graph n
-  | n < 0 = failM "需要非负整数"
+  | n < 0 = failM "expected a non-negative integer"
   | x < 0 = pure []
   | n == 0 || null (graph !! x) = pure (take x graph)
   | otherwise = do
@@ -155,7 +155,7 @@ fs kind graph n
             | otherwise = last last_
           c = eP control
           width = x - c
-      if x + n * width > kWidth then failM "展开列数超出预算" else go 0 (take x graph) width c control last_
+      if x + n * width > kWidth then failM "expansion column budget exceeded" else go 0 (take x graph) width c control last_
  where
   x = length graph - 1
 
@@ -220,7 +220,7 @@ parse kind raw = case routeOr of
    where
     go 0 g rest
       | null rest = pure g
-      | otherwise = failM "表达式后有未识别内容"
+      | otherwise = failM "unrecognized content after the expression"
     go steps g rest = case rest of
       ('[' : r1) ->
         let (v, next, _) = readDigitsAt 0 r1
@@ -229,14 +229,14 @@ parse kind raw = case routeOr of
                 put (0, 0)
                 g' <- fs kind g v
                 go (steps - 1) g' (drop (next + 1) r1)
-              else failM "路由展开格式错误"
-      _ -> if null rest then pure g else failM "表达式后有未识别内容"
+              else failM "routing expansion format error"
+      _ -> if null rest then pure g else failM "unrecognized content after the expression"
 
   ordinary
-    | null s || s == "∅" = pure []
+    | null s || s == "\x2205" = pure []
     | all isDigit s =
         let n = foldl (\a ch -> a * 10 + fromEnum ch - fromEnum '0') 0 s
-         in if n > kWidth then failM "输入过大" else do
+         in if n > kWidth then failM "input too large" else do
               put (0, 0)
               normalize kind (replicate n [])
     | otherwise = columns 0 []
@@ -245,24 +245,24 @@ parse kind raw = case routeOr of
 
   columns i out
     | i >= n =
-        if null out then failM "请输入 [(层,父列,根)] 列表" else do
+        if null out then failM "expected a [(level,parentColumn,root)] list" else do
           put (0, 0)
           normalize kind out
-    | s !! i /= '[' = failM "请输入 [(层,父列,根)] 列表"
+    | s !! i /= '[' = failM "expected a [(level,parentColumn,root)] list"
     | otherwise = do
         (col, j) <- parseCol (i + 1) []
         if j >= n || s !! j /= ']'
-          then failM "请输入 [(层,父列,根)] 列表"
+          then failM "expected a [(level,parentColumn,root)] list"
           else columns (j + 1) (out ++ [col])
 
   parseCol j acc
     | j < n && s !! j == '(' = do
         let (a, p1, any1) = readDigitsAt (j + 1) s
-        if not any1 || p1 >= n || s !! p1 /= ',' then failM "请输入 [(层,父列,根)] 列表" else do
+        if not any1 || p1 >= n || s !! p1 /= ',' then failM "expected a [(level,parentColumn,root)] list" else do
           let (b, p2, any2) = readDigitsAt (p1 + 1) s
-          if not any2 || p2 >= n || s !! p2 /= ',' then failM "请输入 [(层,父列,根)] 列表" else do
+          if not any2 || p2 >= n || s !! p2 /= ',' then failM "expected a [(level,parentColumn,root)] list" else do
             let (c, p3, any3) = readDigitsAt (p2 + 1) s
-            if not any3 then failM "请输入 [(层,父列,根)] 列表" else do
+            if not any3 then failM "expected a [(level,parentColumn,root)] list" else do
               let p4 = if p3 < n && s !! p3 == ')' then p3 + 1 else p3
                   acc' = acc ++ [Edge a b c]
               if p4 < n && s !! p4 == ',' then parseCol (p4 + 1) acc' else pure (acc', p4)
@@ -286,6 +286,6 @@ expandArd = expand ARD
 expandArd2 = expand ARD2
 
 rpdNotation, ardNotation, ard2Notation :: Notation
-rpdNotation = textNotation "rpd" "RPD" ["11242", "文本"] expandRpd ""
-ardNotation = textNotation "ard" "ARD" ["11242", "文本"] expandArd ""
-ard2Notation = textNotation "ard2" "ARD2" ["11242", "文本"] expandArd2 ""
+rpdNotation = textNotation "rpd" "RPD" ["11242", "text"] expandRpd ""
+ardNotation = textNotation "ard" "ARD" ["11242", "text"] expandArd ""
+ard2Notation = textNotation "ard2" "ARD2" ["11242", "text"] expandArd2 ""

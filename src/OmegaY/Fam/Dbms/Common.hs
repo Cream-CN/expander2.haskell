@@ -14,10 +14,10 @@ module OmegaY.Fam.Dbms.Common
   ) where
 
 errParse :: String
-errParse = "解析失败，请确认你没有使用全角括号，逗号，分号"
+errParse = "parse failed; check for full-width parentheses, commas or semicolons"
 
 errResource :: String
-errResource = "展开超出资源上限（表达式过大或下标过大）"
+errResource = "expansion exceeded resource limits (expression or index too large)"
 
 type Err = String
 

@@ -16,88 +16,88 @@ import qualified OmegaY.Translator.ZeroYBms as ZeroYBms
 translators :: [Translator]
 translators =
   [ Translator
-      { trDisplayName = "恒等互译器"
+      { trDisplayName = "identity translator"
       , trId = "identity"
-      , trSource = "任意"
-      , trTarget = "相同（不改变）"
+      , trSource = "any"
+      , trTarget = "same (unchanged)"
       , trDescription =
-          "占位互译器：把输入原样返回，作为互译器框架的基线与调试工具。"
-            ++ "选中它输入任意文本，点击“互译”后输出应与输入逐字节一致。"
+          "identity translator: returns the input unchanged; a baseline and debugging tool for the translator framework."
+            ++ "select it and type any text; after clicking \"translate\" the output should match the input byte for byte."
       , trTranslate = id
       }
   , Translator
-      { trDisplayName = "0-Y → BMS"
+      { trDisplayName = "0-Y -> BMS"
       , trId = "0y-to-bms"
-      , trSource = "0-Y 序列"
-      , trTarget = "BMS 矩阵"
+      , trSource = " 0-Y sequence"
+      , trTarget = " BMS matrix"
       , trDescription =
-          "用山脉图把 0-Y(a1,...,an) 互译为等价 BMS 矩阵文本 (a,b,c)(d,e,f)...；"
-            ++ "输入为正整数逗号序列（可带 0-Y(...) 外壳）。"
+          "uses the mountain diagram to translate 0-Y(a1,...,an) into the equivalent BMS matrix text (a,b,c)(d,e,f)...; "
+            ++ "input is a comma-separated sequence of positive integers (optionally wrapped in 0-Y(...))."
       , trTranslate = renderResult . ZeroYBms.zeroYToBms
       }
   , Translator
-      { trDisplayName = "BMS → 0-Y"
+      { trDisplayName = "BMS -> 0-Y"
       , trId = "bms-to-0y"
-      , trSource = "BMS 矩阵"
-      , trTarget = "0-Y 序列"
+      , trSource = " BMS matrix"
+      , trTarget = " 0-Y sequence"
       , trDescription =
-          "反着用山脉图，把 BMS 矩阵文本 (a,b,c)(d,e,f)... 互译为等价的 0-Y 序列"
-            ++ "（逗号分隔正整数）。"
+          "uses the mountain diagram backwards to translate BMS matrix text (a,b,c)(d,e,f)... into the equivalent 0-Y sequence"
+            ++ " (comma-separated positive integers)."
       , trTranslate = renderResult . ZeroYBms.bmsToZeroY
       }
   , Translator
-      { trDisplayName = "BTBMS → ωMN"
+      { trDisplayName = "BTBMS -> wMN"
       , trId = "btbms-to-omn"
       , trSource = "BTBMS"
-      , trTarget = "ωMN"
+      , trTarget = "wMN"
       , trDescription =
-          "把 BTBMS 表达式互译为等价的 ωMN 写法（精确互译，覆盖 [0, V(ω²))，"
-            ++ "V(ω²) = (0)(1^(2)(2)) = ()(,,1)(,2)(,1)(,4,,4)(,5,,4)）。"
+          "translates BTBMS expressions into the equivalent wMN form (exact translation, covers [0, V(w^2)), "
+            ++ "V(w^2) = (0)(1^(2)(2)) = ()(,,1)(,2)(,1)(,4,,4)(,5,,4))."
       , trTranslate = renderResult . BtbmsOmn.btbmsToOmn
       }
   , Translator
-      { trDisplayName = "ωMN → BTBMS"
+      { trDisplayName = "wMN -> BTBMS"
       , trId = "omn-to-btbms"
-      , trSource = "ωMN"
+      , trSource = "wMN"
       , trTarget = "BTBMS"
       , trDescription =
-          "把 ωMN 表达式互译为等价的 BTBMS 写法（精确互译，覆盖 [0, V(ω²))）。"
+          "translates wMN expressions into the equivalent BTBMS form (exact translation, covers [0, V(w^2)))."
       , trTranslate = renderResult . BtbmsOmn.omnToBtbms
       }
   , Translator
-      { trDisplayName = "BTBMS → ω-Y"
+      { trDisplayName = "BTBMS -> w-Y"
       , trId = "btbms-to-omega-y"
       , trSource = "BTBMS"
-      , trTarget = "ω-Y 序列"
+      , trTarget = "w-Y sequence"
       , trDescription =
-          "把 BTBMS 表达式互译为等价的 ω-Y 序列（逗号分隔正整数；覆盖 [0, Y(1,3,4,2,5,8))）。"
+          "translates BTBMS expressions into the equivalent w-Y sequence (comma-separated positive integers; covers [0, Y(1,3,4,2,5,8)))."
       , trTranslate = renderResult . BtbmsOmn.btbmsToOmegaY
       }
   , Translator
-      { trDisplayName = "ω-Y → BTBMS"
+      { trDisplayName = "w-Y -> BTBMS"
       , trId = "omega-y-to-btbms"
-      , trSource = "ω-Y 序列"
+      , trSource = "w-Y sequence"
       , trTarget = "BTBMS"
       , trDescription =
-          "把 ω-Y 序列互译为等价的 BTBMS 表达式（覆盖 [0, Y(1,3,4,2,5,8))）。"
+          "translates w-Y sequences into the equivalent BTBMS expression (covers [0, Y(1,3,4,2,5,8)))."
       , trTranslate = renderResult . BtbmsOmn.omegaYToBtbms
       }
   , Translator
-      { trDisplayName = "ω-Y → ωMN"
+      { trDisplayName = "w-Y -> wMN"
       , trId = "omega-y-to-omn"
-      , trSource = "ω-Y 序列"
-      , trTarget = "ωMN"
+      , trSource = "w-Y sequence"
+      , trTarget = "wMN"
       , trDescription =
-          "把 ω-Y 序列互译为等价的 ωMN 表达式（覆盖 [0, Y(1,3,4,2,5,8))）。"
+          "translates w-Y sequences into the equivalent wMN expression (covers [0, Y(1,3,4,2,5,8)))."
       , trTranslate = renderResult . BtbmsOmn.omegaYToOmn
       }
   , Translator
-      { trDisplayName = "ωMN → ω-Y"
+      { trDisplayName = "wMN -> w-Y"
       , trId = "omn-to-omega-y"
-      , trSource = "ωMN"
-      , trTarget = "ω-Y 序列"
+      , trSource = "wMN"
+      , trTarget = "w-Y sequence"
       , trDescription =
-          "把 ωMN 表达式互译为等价的 ω-Y 序列（覆盖 [0, Y(1,3,4,2,5,8))）。"
+          "translates wMN expressions into the equivalent w-Y sequence (covers [0, Y(1,3,4,2,5,8)))."
       , trTranslate = renderResult . BtbmsOmn.omnToOmegaY
       }
   ]

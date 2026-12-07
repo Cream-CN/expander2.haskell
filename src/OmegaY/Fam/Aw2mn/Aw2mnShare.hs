@@ -42,7 +42,7 @@ data SubtractKind = V2 | V3
   deriving (Eq, Show)
 
 kParseFail :: String
-kParseFail = "解析失败，请确认你没有使用全角括号，逗号，分号"
+kParseFail = "parse failed; check for full-width parentheses, commas or semicolons"
 
 -- 比较
 

@@ -167,13 +167,13 @@ rConfig a b
 displayNoraise :: TonNode -> String
 displayNoraise (TLeaf v)
   | v < 0 = "0"
-  | otherwise = "Ω"
+  | otherwise = "W"
 displayNoraise (TNode l r) = displayNoraise l ++ displayNoraise r ++ "C"
 
 displayMain :: TonNode -> String
 displayMain (TLeaf v)
   | v < 0 = "0"
-  | otherwise = "Ω<" ++ fmtVal v ++ ">"
+  | otherwise = "W<" ++ fmtVal v ++ ">"
 displayMain (TNode l r) = displayMain l ++ displayMain r ++ "C"
 
 -- 解析
@@ -192,7 +192,7 @@ parseImpl s0 mainStyle =
     go s st =
       case s of
         ('0':rest) -> go rest (TLeaf (-1) : st)
-        ('\x3A9':rest) ->
+        (c:rest) | c == '\x3A9' || c == 'W' ->
           if mainStyle
             then case rest of
               ('<':rest1) ->
@@ -551,7 +551,7 @@ tonExpandText :: TonConfig -> String -> Int -> String
 tonExpandText cfg text term0 =
   let term = if term0 < 0 then 0 else term0
   in case parseImpl text (tcMainStyle cfg) of
-       Nothing -> "解析失败，请确认输入是 TON 文本（0 / Ω / Ω<n> / C 后缀），且不是全角字符"
+       Nothing -> "parse failed; check that the input is TON text (0 / W / W<n> / C suffix) and contains no full-width characters"
        Just t -> evalState (expand cfg t term) initialTonState
 
 expand :: TonConfig -> TonNode -> Int -> State TonState String

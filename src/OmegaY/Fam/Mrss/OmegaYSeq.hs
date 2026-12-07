@@ -609,15 +609,15 @@ expandOmegaYStrong = expandOmegaY KindStrong
 
 omegaYSeqNotation :: Notation
 omegaYSeqNotation =
-  seqNotation "omega-y-sequence" "ω-Y sequence" ["Y序列", "ω-Y", "数列"]
+  seqNotation "omega-y-sequence" "w-Y sequence" ["Y sequence", "w-Y", "sequence"]
     expandOmegaYSeq ""
 
 omegaYMediumNotation :: Notation
 omegaYMediumNotation =
-  seqNotation "omega-y-medium" "ω-Y (medium)" ["Y序列", "ω-Y", "中等"]
+  seqNotation "omega-y-medium" "w-Y (medium)" ["Y sequence", "w-Y", " medium"]
     expandOmegaYMedium ""
 
 omegaYStrongNotation :: Notation
 omegaYStrongNotation =
-  seqNotation "omega-y-strong" "ω-Y (strong)" ["Y序列", "ω-Y", "强"]
+  seqNotation "omega-y-strong" "w-Y (strong)" ["Y sequence", "w-Y", " strong"]
     expandOmegaYStrong ""
