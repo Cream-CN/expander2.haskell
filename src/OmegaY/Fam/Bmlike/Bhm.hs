@@ -41,8 +41,7 @@ packColumns :: [[Int]] -> Matrix
 packColumns cols =
   let rows = maximum (0 : map length cols)
    in normalizeMatrix
-        (Matrix rows (length cols)
-           [ take rows (c ++ repeat 0) | c <- cols ])
+        (fromColumns [ take rows (c ++ repeat 0) | c <- cols ])
 
 ascensionThresholds :: [[Int]] -> Int -> [Int] -> Int -> [Int]
 ascensionThresholds pTab r roots b = result

@@ -81,7 +81,7 @@ normalizeSeq v xs = mapM liftOne xs
  where
   liftOne t = case toLevel v t of
     Just y -> Right y
-    Nothing -> Left "ERR:FOS 项形式的阶高于序列阶数"
+    Nothing -> Left "ERR:FOS term order exceeds the sequence order"
 
 -- | 序列阶数 v（FOS 2.0 §7.2 1.1）的可执行近似：
 -- 0、1（空序列与单一项）为 0 阶；首项是 0 的序列按 1 阶处理；

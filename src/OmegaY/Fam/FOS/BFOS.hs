@@ -29,7 +29,7 @@ expandBFOSL1 t n0 =
                       let badPart = take (length xs - 1 - r) (drop r xs)
                        in Right (S (take r xs ++ concat (replicate n badPart)))
  where
-  errNested = "ERR:FOS bFOS 仅实现一阶片段（输入含嵌套项）"
+  errNested = "ERR:FOS bFOS implements only the first-order fragment (input contains nested terms)"
 
 lastIndexLtNat :: [Int] -> Int -> Maybe Int
 lastIndexLtNat vals lastV =
@@ -64,8 +64,8 @@ subsequence1 t = t
 bfosL1Notation :: Notation
 bfosL1Notation =  textNotation
     "bfos-l1"
-    "bFOS 一阶片段"
-    ["FOS", "bFOS", "一阶"]
+    "bFOS first-order fragment"
+    ["FOS", "bFOS", " first order"]
     (\txt n ->
        case parseExpr txt of
          Left e -> e

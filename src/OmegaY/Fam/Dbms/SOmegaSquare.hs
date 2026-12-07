@@ -163,7 +163,7 @@ parseHP :: String -> Maybe (HP, String)
 parseHP t =
   let s1 = skipSp t
    in case s1 of
-        ('ω' : r) -> doOmega (skipSp r) 1
+        ('\x3C9' : r) -> doOmega (skipSp r) 1
         ('w' : r) -> doOmega (skipSp r) 1
         _ -> do
           (m, r) <- parseNum s1
@@ -268,9 +268,9 @@ display = concatMap colD
     itemD k (HE v (HP a b bd)) =
       (if k > 0 then "," else "") ++ show (v + 1) ++ "@" ++ fmt a b bd
     fmt a b bd
-      | not bd = "ω" ++ (if a /= 0 then show (a + 1) else "")
+      | not bd = "w" ++ (if a /= 0 then show (a + 1) else "")
       | a == 0 = show (b + 1)
-      | otherwise = "ω" ++ (if a /= 1 then show a else "") ++ "+" ++ show (b + 1)
+      | otherwise = "w" ++ (if a /= 1 then show a else "") ++ "+" ++ show (b + 1)
 
 expand :: Expr -> Int -> Bool -> Expr
 expand expr index shorter

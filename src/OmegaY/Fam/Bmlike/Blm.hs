@@ -42,7 +42,7 @@ colsToString = concatMap fmt
 
 blmExpand :: Matrix -> Int -> Cols
 blmExpand input a = runST $ do
-  let raw = matData input
+  let raw = toColumns input
       rows = matRows input
       b = [ take rows (col ++ repeat 0) | col <- raw ]
       d3 = length b - 1

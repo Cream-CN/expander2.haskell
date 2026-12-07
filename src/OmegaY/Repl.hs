@@ -1,7 +1,6 @@
 -- | 交互提示符（REPL）。
 --
 --   expander2-hs            # 无参数且 stdin 为终端 → 进入本提示符（也可 --repl 强制）
---   expander2-hs> tui       # 进入 TUI（ne-rewritten 样式）；TUI 内 Ctrl+X 退回到这里
 --
 -- 其他命令见 'printHelp'。以 @--@ 开头的行原样交给 CLI 参数解析（'OmegaY.Cli.cliRun'）。
 module OmegaY.Repl
@@ -11,22 +10,23 @@ module OmegaY.Repl
 
 import Control.Exception (IOException, SomeException, evaluate, try)
 import Data.Char (toLower)
-import Data.List (isInfixOf, isPrefixOf)
+import Data.List (isInfixOf)
 import Data.Maybe (listToMaybe)
 import System.IO
 import System.Timeout (timeout)
 
 import OmegaY.Cli (cliRun)
+import OmegaY.ErrorText (isErrorOutput)
 import OmegaY.Ne.NotationTable
 import OmegaY.Translator
-import OmegaY.Tui (defaultExprFor, defaultMayDiverge, runTui)
+import OmegaY.Defaults (defaultExprFor, defaultMayDiverge)
 
 replPrompt :: String
 replPrompt = "expander2-hs> "
 
 runRepl :: IO ()
 runRepl = do
-  putStrLn "expander2-hs 交互模式。输入 help 查看命令；键入 tui 进入 TUI（TUI 内 Ctrl+X 退出）；quit 退出。"
+  putStrLn "expander2-hs interactive mode. Type help for commands; quit exits."
   loop
   where
     loop = do
@@ -62,13 +62,7 @@ dispatchLine :: String -> IO Bool
 dispatchLine raw = case tokenize raw of
   [] -> pure True
   (cmd : rest) -> case cmd of
-    _ | cmd `elem` ["quit", "exit", ":q", "q"] -> putStrLn "再见。" >> pure False
-    "tui" -> do
-      r <- try runTui :: IO (Either SomeException ())
-      case r of
-        Left e -> putStrLn ("TUI 异常: " ++ show e)
-        Right () -> putStrLn "已退出 TUI（Ctrl+X），回到提示符。"
-      pure True
+    _ | cmd `elem` ["quit", "exit", ":q", "q"] -> putStrLn "Goodbye." >> pure False
     "help" -> printHelp >> pure True
     "?" -> printHelp >> pure True
     "list" -> printNotations (listToMaybe rest) >> pure True
@@ -77,18 +71,18 @@ dispatchLine raw = case tokenize raw of
     "check-defaults" -> checkDefaults >> pure True
     "expand" -> case rest of
       (i : e : more) -> doExpand i e more >> pure True
-      _ -> putStrLn "用法: expand <记号id> <表达式> [项数] [参数]    例: expand prss 0,0,1,1 3" >> pure True
+      _ -> putStrLn "usage: expand <notation-id> <expression> [term] [param]    e.g. expand prss 0,0,1,1 3" >> pure True
     "translate" -> case rest of
       (i : e) -> doTranslate i (unwords e) >> pure True
-      _ -> putStrLn "用法: translate <互译器id> <表达式>" >> pure True
+      _ -> putStrLn "usage: translate <translator-id> <expression>" >> pure True
     _ | take 2 cmd == "--" ->
       if hasInlineInput (cmd : rest)
         then cliRun (cmd : rest) >> pure True
         else do
           putStrLn
-            "REPL 里的 -- 行请用 --expr 给出表达式，例如: --id prss --expr 0,0,1,1 --term 2"
+            "In the REPL, pass the expression after --expr, e.g. --id prss --expr 0,0,1,1 --term 2"
           pure True
-    _ -> putStrLn ("未知命令: " ++ cmd ++ "（输入 help 查看命令列表）") >> pure True
+    _ -> putStrLn ("unknown command: " ++ cmd ++ " (type help for the command list)") >> pure True
 
 -- | REPL 不能像管道那样从 stdin 读表达式，否则会卡住提示符，所以要求内联给出。
 hasInlineInput :: [String] -> Bool
@@ -97,12 +91,12 @@ hasInlineInput = any (`elem` ["--expr", "--file"])
 -- | 自检：为每个记号生成默认表达式并试展开一次，报告不能解析的条目。
 checkDefaults :: IO ()
 checkDefaults = do
-  putStrLn ("共 " ++ show (length neAll) ++ " 个记号，逐条检查默认表达式（带超时保护）")
+  putStrLn (" total " ++ show (length neAll) ++ " notations; checking default expressions one by one (with timeout)")
   mapM_ one neAll
   where
     one n
       | defaultMayDiverge n = do
-          putStrLn (neId n ++ "\t" ++ defaultExprFor n ++ "\tDIVERGES（按设计发散，跳过求值）")
+          putStrLn (neId n ++ "\t" ++ defaultExprFor n ++ "\tDIVERGES (diverges by design, skipping evaluation)")
           hFlush stdout
       | otherwise = do
           let p = case neParam n of Just (_, _, d, _) -> d; Nothing -> 0
@@ -123,18 +117,10 @@ checkDefaults = do
           Left err -> putStrLn ("BADT\t" ++ neId n ++ "\tterm=" ++ show t ++ "\t" ++ take 30 err)
           Right out | isErrOut out -> putStrLn ("BADT\t" ++ neId n ++ "\tterm=" ++ show t ++ "\t" ++ take 30 out)
           Right _ -> pure ()
-    -- 正常结果也常含中文（如 FOS 的 remdump 诊断），只有明确的错误文案才算失败。
-    isErrOut x =
-      any (`isPrefixOf` x)
-        [ "解析失败"
-        , "请输入"
-        , "父列"
-        , "不合法"
-        , "超出"
-        , "错误"
-        , "无法"
-        , "TUI 异常"
-        ]
+    -- 只有明确的错误文案才算失败；正常输出里的诊断文本不参与判定。
+    -- 错误文案判定统一走 OmegaY.ErrorText（前端过滤器共用同一张表）。
+    isErrOut = isErrorOutput
+
     pick _ _ [] = pure Nothing
     pick n p (c : cs) = do
       let x = neExpand n c 1 p
@@ -150,18 +136,17 @@ printHelp :: IO ()
 printHelp =
   mapM_
     putStrLn
-    [ "命令列表："
-    , "  tui                       进入 TUI（ne-rewritten 样式，纯键盘）；TUI 内 Ctrl+X 退出"
-    , "  list [关键字]              列出全部记号（可按 id/名称/标签过滤）"
-    , "  find <关键字>              同 list <关键字>"
-    , "  expand <id> <表达式> [项数] [参数]"
-    , "                            展开一次，等价于 --id <id> --term <项数> --param <参数>"
-    , "  translators                列出全部互译器"
-    , "  check-defaults             自检：121 个记号的默认表达式是否都能解析"
-    , "  translate <id> <表达式>    运行互译器"
-    , "  --<任意 CLI 参数>           原样执行 CLI，如 --id prss --term 3 --file expr.txt"
-    , "  help | ?                   显示本帮助"
-    , "  quit | exit | :q | q       退出"
+    [ "commands:"
+    , "   list [keyword]             list all notations (filter by id/name/tag)"
+    , "   find <keyword>             same as list <keyword>"
+    , "   expand <id> <expression> [term] [param]"
+    , "                             expand once; same as --id <id> --term <n> --param <p>"
+    , "   translators                list all translators"
+    , "   check-defaults             check that the " ++ show (length neAll) ++ " default expressions parse"
+    , "   translate <id> <expression>   run a translator"
+    , "   --<any CLI option>          run the CLI as-is, e.g. --id prss --term 3 --file expr.txt"
+    , "   help | ?                   show this help"
+    , "   quit | exit | :q | q       quit"
     ]
 
 printNotations :: Maybe String -> IO ()
@@ -173,7 +158,7 @@ printNotations mfilter = do
         , null fs || fs `isInfixOf` map toLower (neId n ++ " " ++ neName n ++ " " ++ unwords (neTags n))
         ]
   if null hits
-    then putStrLn "（无匹配记号）"
+    then putStrLn " (no matching notation)"
     else
       mapM_
         ( \n ->
@@ -183,12 +168,12 @@ printNotations mfilter = do
               )
         )
         hits
-  putStrLn ("共 " ++ show (length hits) ++ " 个记号")
+  putStrLn (" total " ++ show (length hits) ++ " notations")
 
 printTranslators :: IO ()
 printTranslators =
   mapM_
-    (\t -> putStrLn (trId t ++ "\t" ++ trDisplayName t ++ "\t" ++ trSource t ++ " → " ++ trTarget t))
+    (\t -> putStrLn (trId t ++ "\t" ++ trDisplayName t ++ "\t" ++ trSource t ++ " -> " ++ trTarget t))
     translators
 
 defaultParamOf :: NeNotation -> Int

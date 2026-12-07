@@ -165,7 +165,7 @@ normalizeOmega = go
     go [] = []
     -- Haskell getContents 已把 UTF-8 解码为 Unicode Char；ω (U+03C9) 直接替换。
     go (c:rest)
-      | c == 'ω' = kW : go rest
+      | c == '\x3C9' = kW : go rest
       | c == 'w' = kW : go rest
       | c == 'W' = kW : go rest
       | (c == 'o' || c == 'O'),
@@ -306,7 +306,7 @@ ordToPlain a
     termStr t
       | isZero (tExp t) = show (tCoeff t)
       | otherwise =
-          let e = "ω" <> (if isOne (tExp t) then "" else "^{" <> ordToPlain (tExp t) <> "}")
+          let e = "w" <> (if isOne (tExp t) then "" else "^{" <> ordToPlain (tExp t) <> "}")
            in e <> (if tCoeff t /= 1 then show (tCoeff t) else "")
 
 -- e0MN 表达式比较
@@ -405,7 +405,7 @@ parseColumn s0 =
 parseExpr :: String -> Maybe Expr
 parseExpr text =
   let raw = trimWS text
-   in if null raw || raw == "0" || raw == "∅"
+   in if null raw || raw == "0" || raw == "\x2205"
         then Just []
         else go raw
   where

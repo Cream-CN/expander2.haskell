@@ -92,7 +92,7 @@ ghc -O0 -isrc -outputdir .build-fos-unit -o .build-fos-unit/fos-unit.exe test/fo
 
 ## 6 Windows 原生 GHC 的验证方式
 
-`app/Main.hs` 经 `OmegaY.Repl` 拉入 `OmegaY.Tui.Term`，后者 `import System.Posix.IO`，Windows 原生 GHC 没有 `unix` 包，完整入口无法链接。FOS 验证改用 CLI-only 临时入口：
+`app/Main.hs` 只经 `OmegaY.Repl` 进入 CLI/提示符，Windows 原生 GHC 没有 `unix` 依赖，完整入口可直接链接：
 
 ```powershell
 # cli_only_main.hs 只有三行：getArgs >>= cliMain
@@ -100,4 +100,4 @@ ghc -O1 -isrc -iapp -outputdir .build-cli -o .build-cli/expander2-hs.exe <cli_on
 python docs\FOS\smoke.py --bin .build-cli\expander2-hs.exe
 ```
 
-`OmegaY.Tui` 自身用临时 `System.Posix` 桩做过 `-fno-code` 类型检查（2026-12-04，通过；仅剩两处既有的 `-Woverlapping-patterns` 警告）。
+

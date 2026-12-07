@@ -153,7 +153,7 @@ data BtPCol = BtPCol
   , bpSubs :: [BtNode -> BtNode]  -- 占位，实际由 compute 填充
   }
 
--- 我们用更直接的表示：PNode = [BtPCol']，其中每个 PCol 有 parr 和 subs(PNode)
+-- 这里采用更直接的表示：PNode = [BtPCol']，其中每个 PCol 有 parr 和 subs(PNode)
 data BtPNode = BtPNode [BtPColN]
 data BtPColN = BtPColN
   { bpnParr :: [Int]

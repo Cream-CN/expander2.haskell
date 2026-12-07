@@ -706,4 +706,4 @@ expandXyV3Count seqv term
 
 xyV3Notation :: Notation
 xyV3Notation =
-  seqNotation "xy-v3" "X-Y V3" ["X-Y", "数列"] expandXyV3 ""
+  seqNotation "xy-v3" "X-Y V3" ["X-Y", "sequence"] expandXyV3 ""

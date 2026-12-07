@@ -48,27 +48,26 @@ versionText :: String
 versionText =
   unlines
     [ "expander2-hs " ++ versionString
-    , compilerTag ++ "  " ++ buildProfile ++ "  built UTC+0 " ++ buildStamp
+    , compilerTag ++ " " ++ buildProfile ++ ", built " ++ buildStamp
     ]
 
 copyrightText :: String
 copyrightText =
   unlines
-    [ "Expander2.Haskell"
-    , "Copyright(C) 2026 Cream-CN,ylc1145,5bccf,5bwt1"
+    [ "Expander2.Haskell " ++ versionString ++ " (" ++ buildProfile ++ ")"
+    , "Copyright (C) 2026 Cream-CN, ylc1145, 5bccf, 5bwt1"
     , "Cream-CN/expander2.haskell"
-    , compilerTag ++ " built UTC+0 " ++ buildStamp
-    , buildProfile ++ " Version " ++ versionString
-    , "Version " ++ versionString
+    , compilerTag ++ ", built " ++ buildStamp
     , "Rewritten from Cream-CN/Expander2."
-    , "License GPLv3+: GNU GPL version 3 or later :"
+    , ""
+    , "License GPLv3+: GNU GPL version 3 or later"
     , "<https://gnu.org/licenses/gpl.html>"
     , "This is free software: you are free to change and redistribute it."
     , "There is NO WARRANTY, to the extent permitted by law."
     , ""
     , "Credits:"
     , "FOS is defined by 3183`4139"
-    , "Code for mountain notations etc. and the TUI engine are modified from"
+    , "Mountain notations are modified from"
     , "Smilelee-lyx/ne-rewritten <https://github.com/smilelee-lyx/ne-rewritten>"
     , "The BMS v1-v4 expansion engine (Fam/Bms/BmsCore.hs) is derived under"
     , "GPL-3.0 from kyodaisuu/basmat <https://github.com/kyodaisuu/basmat>;"

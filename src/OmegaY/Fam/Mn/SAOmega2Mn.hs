@@ -7,7 +7,7 @@ import OmegaY.Notation.Types (Notation, textAlterNotation)
 import OmegaY.Safe (headDef)
 
 errText :: String
-errText = "解析失败，请确认你没有使用全角括号，逗号，分号"
+errText = "parse failed; check for full-width parentheses, commas or semicolons"
 
 type Sep = [Int]
 type Vertical = [Sep]
@@ -356,7 +356,7 @@ expandImpl longer text term0 =
 
 saOmega2MnNotation :: Notation
 saOmega2MnNotation =
-  textAlterNotation "sa-omega2-mn" "SAω2MN" []
+  textAlterNotation "sa-omega2-mn" "SAw2MN" []
     (expandImpl False)
     (expandImpl True)
     ""

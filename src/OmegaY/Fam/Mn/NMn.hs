@@ -6,7 +6,7 @@ import OmegaY.Notation.Types (Notation, textAlterNotation)
 import OmegaY.Fam.Mn.SmnShare
 
 errText :: String
-errText = "解析失败，请确认你没有使用全角括号，逗号，分号"
+errText = "parse failed; check for full-width parentheses, commas or semicolons"
 
 expandImpl :: Int -> Bool -> String -> Int -> String
 expandImpl n longer text term0 =

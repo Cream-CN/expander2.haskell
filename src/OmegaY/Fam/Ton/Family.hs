@@ -13,13 +13,13 @@ mkNot ident name tags cfg =
 
 familyNotations :: [Notation]
 familyNotations =
-  [ mkNot "ton-m"    "TON"      ["TON", "序数记号", "文本"]        tonMConfig
-  , mkNot "ton-i"    "TON_I"    ["TON", "n-built", "文本"]           tonIConfig
-  , mkNot "ton-dr"   "TON_DoR"  ["TON", "反射度", "文本"]            tonDrConfig
-  , mkNot "ton-drc"  "TON_DRC"  ["TON", "反射配置", "文本"]          tonDrcConfig
-  , mkNot "ton-drp"  "TON_DRP"  ["TON", "passthrough", "文本"]       tonDrpConfig
-  , mkNot "ton-drpc" "TON_DRPC" ["TON", "反射配置", "passthrough", "文本"] tonDrpcConfig
-  , mkNot "ton-ibp"  "TON_IBP"  ["TON", "n-built", "文本"]           tonIbpConfig
-  , mkNot "ton-mc"   "TON_MC"   ["TON", "反射配置", "文本"]           tonMcConfig
-  , mkNot "ton-mpc"  "TON_MPC"  ["TON", "反射配置", "passthrough", "文本"] tonMpcConfig
+  [ mkNot "ton-m"    "TON"      ["TON", "ordinal notation", "text"]        tonMConfig
+  , mkNot "ton-i"    "TON_I"    ["TON", "n-built", "text"]           tonIConfig
+  , mkNot "ton-dr"   "TON_DoR"  ["TON", "reflection degree", "text"]            tonDrConfig
+  , mkNot "ton-drc"  "TON_DRC"  ["TON", "reflection config", "text"]          tonDrcConfig
+  , mkNot "ton-drp"  "TON_DRP"  ["TON", "passthrough", "text"]       tonDrpConfig
+  , mkNot "ton-drpc" "TON_DRPC" ["TON", "reflection config", "passthrough", "text"] tonDrpcConfig
+  , mkNot "ton-ibp"  "TON_IBP"  ["TON", "n-built", "text"]           tonIbpConfig
+  , mkNot "ton-mc"   "TON_MC"   ["TON", "reflection config", "text"]           tonMcConfig
+  , mkNot "ton-mpc"  "TON_MPC"  ["TON", "reflection config", "passthrough", "text"] tonMpcConfig
   ]

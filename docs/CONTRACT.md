@@ -60,7 +60,7 @@ Haskell 输出与预言机输出在空白、全半角、换行数量上完全相
 build-release.cmd -Profile fast             # Windows（cmd.exe）
 build-debug.cmd                             # Windows（cmd.exe）
 ./build-release.sh -Profile fast            # sh/bash/dash/zsh、WSL、Git Bash、macOS、Linux
-./build-debug.sh                            # 同上，-O0 -g3
+./build-debug.sh                            # 同上，-O0 -g3 -DDEBUG
 ./build-release.fish -Profile fast          # fish（转交 build.sh）
 ./build-debug.fish                          # fish（转交 build.sh）
 make PROFILE=fast                           # GNU make，release
@@ -68,7 +68,7 @@ printf '1,2,3' | ./.build/expander2-hs --id omega-y-sequence --term 2
 ```
 
 也可以走通用入口加 `-Mode release|debug`（`build.sh`、`build.cmd`、`build.ps1`、`build.fish` 都认）。
-发布版档位 `fast|strong|extreme(默认)|compat`；调试版固定 `-O0 -g3` 并强制关 LLVM，忽略档位。
+发布版档位 `fast|strong|extreme(默认)|compat`；调试版固定 `-O0 -g3 -DDEBUG` 并强制关 LLVM，忽略档位。
 可选 `-Llvm auto|on|off`、`-Jobs N`、`-Ghc <path>`、`-Info`（只打印命令）、
 `-Clean`（只删本模式产物目录：release 删 `.build*`，debug 删 `.debug-build*`）。
 
@@ -129,9 +129,18 @@ c）序列型：`term<1` → `项数必须为正整数`；空序列 → `序列�
 
 4.5.1 逐字节：空白、全半角、换行数量都属于输出的一部分。矩阵型输出按 `matrixToString`。
 
-4.5.2 错误文本照抄：C++ 返回的 `解析失败，请确认你没有使用全角括号，逗号` 等字符串应原样（UTF-8）出现在 Haskell 输出里。
+4.5.2 错误文本等价：C++ 返回的错误文案在 Haskell 侧保留同样的触发条件与分支，但自 2026-12 起**程序内所有字符串统一为英文**（如 `parse failed; check for full-width parentheses or commas`），不再逐字照抄中文。
 
 4.5.3 固有异常照搬：越界索引、整数除法、负数取模、`std::stoi` 的截断行为与遍历顺序应与原实现一致；原实现存在未定义行为时，以预言机实测行为为准。
+
+4.5.3.1 运行时兜底（对 4.5.3 的显式例外）：原实现因未定义行为而崩溃（段错误、越界写、未捕获的 `std::terminate`）的输入，一律视为**非法输入**，不再复刻崩溃本身。Haskell 侧在展开入口统一兜底（`src/OmegaY/Guard.hs`）：
+
+- 展开期的同步异常（`error`、`!!` 越界、数组越界、除零、模式匹配失败等）→ 输出 `ERR:expansion failed: illegal expression: …`，退出码 0；`Either` 的构造函数、`Left` 的错误消息、结果字符串三处都在 `try` 内强制求值，不留惰性炸弹；构造函数本身抛出（在 `case` 之前炸）与错误消息里的惰性异常同样收敛为这条 `Left`；
+- 展开期的栈溢出 / 堆溢出 → **不在进程内恢复**：写 `.log` + `.dump`，打印 `[fatal] <异常> while expanding` 与两份文件路径，`exitWith (ExitFailure 70)`。理由：栈回卷后 Haskell 调用栈已丢失，继续返回“展开失败”会把资源耗尽伪装成普通非法输入；
+- 真实 `SIGSEGV` / `SIGBUS` 不在此列：GHC 无法在故障指令重试前恢复（实测 RTS 报 `too many pending signals` 后 abort），本移植也没有 FFI，此类故障不存在于观测样本中；
+- 展开期之外的异常 → 打印异常类型 / 消息 / 调用栈，写 `.log` + `.dump`，退出码 70。
+
+该条只改变「崩溃 → 失败文案 / 资源耗尽 → 明确退出」的呈现方式，不改变任何合法输入上的展开结果；4.5.1 的逐字节要求仅对合法输入成立（4.5.2 已改为文案等价 + 全英文）。
 
 4.5.4 整数语义：C++ `int` 是 32 位。可能出现溢出的地方用 `Int`（64 位）并在需要时模拟 32 位截断，以预言机为准验证。
 

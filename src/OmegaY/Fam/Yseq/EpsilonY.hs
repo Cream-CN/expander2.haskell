@@ -742,4 +742,4 @@ expandEpsilonY seq term
 
 epsilonYNotation :: Notation
 epsilonYNotation =
-  seqNotation "epsilon-y" "ε-Y" ["Y序列", "ε-Y"] expandEpsilonY ""
+  seqNotation "epsilon-y" "e-Y" ["Y sequence", "e-Y"] expandEpsilonY ""

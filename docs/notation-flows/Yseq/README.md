@@ -51,7 +51,7 @@
 自共用骨架某一步起，因实现模块或 `d`/`f` 参数不同而进入不同分支的行为。
 
 3.10 运行时崩溃
-由 `error` 抛出的硬崩，不属于 `Either` 的 `Left`，分派层不将其包成 `ERR:` 文本。
+由 `error` / 部分函数（`!!`、`last` 等）抛出的同步异常。原先是进程级硬崩；自 2026-12 起由 `OmegaY.Guard.guardExpand` 在 `expandNotation` 统一接住，转成 `Left "expansion failed: illegal expression: …"`（CLI 输出 `ERR:expansion failed: …`，同步异常不再导致非零退出码；栈/堆溢出另行写日志+dump 后退出 70）。判据见 `docs/CONTRACT.md` 4.5.3.1。
 
 ## 4 要求
 
@@ -122,7 +122,7 @@ c）`expandElements` 主体：
 
 4.3.6 分叉：与 ε-Y 共用山结构大框架；本 id 的 `d=[0]`、`f=True`（复制循环扫 `bCol+1..tCol` 整段列，不只 `tCol`）。独有内容：`getFootRow`（`GY.hs:260`）内部反复调 `expandImpl` 试算候选行；`expandDimensionSequnece` 的两遍参考/偏移计算；节点比 ε-Y 多 `bs`/`br`/`off`/`offs`/`maxR`/`ex`/`n` 一组字段（`GY.hs:26-36`）。`copyElementImpl`（`GY.hs:540`）的 `maxRow1` 按 `hasMax`/`hasOff`/`brMatch`/`itBs` 多条分支取行（`GY.hs:587-658`）。
 
-4.3.7 错误：`SeqCaps` 两条通用错误之外，另有运行时崩溃：`gP t == Nothing` 时执行 `error "gy: null b"`（`GY.hs:762`）。该点为 `error` 硬崩，不是 `Either` 的 `Left`，`expandNotation` 不将其包成 `ERR:` 文本。
+4.3.7 错误：`SeqCaps` 两条通用错误之外，另有运行时崩溃：`gP t == Nothing` 时执行 `error "gy: null b"`（`GY.hs:762`）。该异常由 `OmegaY.Guard.guardExpand` 在 `expandNotation` 统一接住，输出 `ERR:expansion failed: illegal expression: gy: null b`；不会再让进程硬崩。
 
 ### 4.4 共用骨架与变体分叉的判定
 

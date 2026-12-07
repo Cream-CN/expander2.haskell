@@ -28,7 +28,7 @@ applyWrites total writes =
 
 emptyNotation :: Notation
 emptyNotation =
-  seqNotation "empty" "空记号" ["测试", "基础"] (\seq _ -> seq) "  (尚在重构中)"
+  seqNotation "empty" "empty notation" ["test", " basic"] (\seq _ -> seq) "  (under construction)"
 
 -- PrSS
 
@@ -61,7 +61,7 @@ expandPrss seq n0
   r = prssBadRoot seq
 
 prssNotation :: Notation
-prssNotation = seqNotation "prss" "PrSS" ["PrSS", "原始数列", "数列", "入门", "基础"] expandPrss ""
+prssNotation = seqNotation "prss" "PrSS" ["PrSS", "primitive sequence", "sequence", " intro", " basic"] expandPrss ""
 
 -- PPS（原始数列系统的第二版）
 
@@ -110,7 +110,7 @@ expandPps1 seq n0
         go res targetLen (i + 1)
 
 ppsNotation :: Notation
-ppsNotation = seqNotation "pps" "PPS" ["PPS", "原始数列", "数列", "入门"] expandPps1 ""
+ppsNotation = seqNotation "pps" "PPS" ["PPS", "primitive sequence", "sequence", " intro"] expandPps1 ""
 
 -- PPS4 家族
 
@@ -216,10 +216,10 @@ expandPps4Variant variant seq n0
           goN res targetLen (i + 1)
 
 pps4Notation, wpps4Notation, tpps4Notation, ewpps4Notation :: Notation
-pps4Notation = seqNotation "pps4" "PPS4" ["PPS", "原始数列", "4行", "数列"] (expandPps4Variant PPS4) ""
-wpps4Notation = seqNotation "wpps4" "Weak PPS4" ["PPS", "弱", "4行", "数列"] (expandPps4Variant WPPS4) ""
-tpps4Notation = seqNotation "tpps4" "Third PPS4" ["PPS", "第三", "4行", "数列"] (expandPps4Variant TPPS4) ""
-ewpps4Notation = seqNotation "ewpps4" "Ex. Weak PPS4" ["PPS", "扩展弱", "4行", "数列"] (expandPps4Variant EWPPS4) ""
+pps4Notation = seqNotation "pps4" "PPS4" ["PPS", "primitive sequence", "4-row", "sequence"] (expandPps4Variant PPS4) ""
+wpps4Notation = seqNotation "wpps4" "Weak PPS4" ["PPS", "weak", "4-row", "sequence"] (expandPps4Variant WPPS4) ""
+tpps4Notation = seqNotation "tpps4" "Third PPS4" ["PPS", "third", "4-row", "sequence"] (expandPps4Variant TPPS4) ""
+ewpps4Notation = seqNotation "ewpps4" "Ex. Weak PPS4" ["PPS", "extended weak", "4-row", "sequence"] (expandPps4Variant EWPPS4) ""
 
 -- Second PPS4
 
@@ -275,7 +275,7 @@ secondPps4Notation =
   seqNotation
     "spps4"
     "Second PPS4"
-    ["PPS", "第二", "4行", "数列"]
+    ["PPS", "second", "4-row", "sequence"]
     expandSecondPps4
     ""
 
@@ -330,4 +330,4 @@ expand2Pps4 seq n
 
 pps2Notation :: Notation
 pps2Notation =
-  seqNotation "2-pps4" "2-pps4" ["PPS", "2行", "4行", "数列"] expand2Pps4 ""
+  seqNotation "2-pps4" "2-pps4" ["PPS", " 2-row", "4-row", "sequence"] expand2Pps4 ""

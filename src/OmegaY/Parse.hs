@@ -127,8 +127,9 @@ replaceAt i v xs = take i xs ++ [v] ++ drop (i + 1) xs
 matrixToString :: Matrix -> Int -> String
 matrixToString m term =
   concat
-    [ "(" ++ intercalate' "," ([show (matAt m r c) | r <- [0 .. matRows m - 1]]) ++ ")"
-    | c <- [0 .. matCols m - 1]
+    [ "(" ++ intercalate' ","
+        ([show v | v <- take (matRows m) (col ++ repeat 0)]) ++ ")"
+    | col <- toColumns m
     ]
     ++ if term > 0 then "[" ++ show term ++ "]" else ""
  where

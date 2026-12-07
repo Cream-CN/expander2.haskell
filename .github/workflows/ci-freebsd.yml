@@ -4,7 +4,7 @@ name: freebsd
 
 on:
   push:
-    branches: [main]
+    branches: [main, Dev]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -36,11 +36,20 @@ jobs:
           run: |
             set -eu
             export GHC_CHARENC=UTF-8
+            export EXPANDER_CRASH_DIR="$PWD/test/crashes"
+            mkdir -p test/crashes
             uname -a
             ghc --version
             pkg info ghc | sed -n '1,6p' || true
-            sh build.sh -Profile compat -Jobs 2 -Info
-            sh build.sh -Profile compat -Jobs 2
+            if [ "${{ github.ref_name }}" = "Dev" ]; then
+              sh build.sh -Mode debug -Jobs 2 -Info
+              sh build.sh -Mode debug -Jobs 2
+              mkdir -p .build
+              cp .debug-build/expander2-hs-d .build/expander2-hs
+            else
+              sh build.sh -Profile compat -Jobs 2 -Info
+              sh build.sh -Profile compat -Jobs 2
+            fi
             file .build/expander2-hs
             ./.build/expander2-hs --version
             ./.build/expander2-hs --list > /tmp/notations.txt
@@ -50,11 +59,25 @@ jobs:
             printf '%s\n' "$out"
             printf '%s' "$out" | grep -q '0,0,1,0,1'
             runghc -isrc test/check_defaults.hs | tee /tmp/defaults.txt
-            grep -q '默认表达式不可解析 0' /tmp/defaults.txt
-            python3 test/tui_pipe_test.py ./.build/expander2-hs
-            python3 test/tui_pty_smoke.py ./.build/expander2-hs
+            grep -q 'default expression does not parse 0' /tmp/defaults.txt
 
       # UPX 5.x 只支持 bsd/elf 的 i386 格式；这里是 amd64 ELF，打包会被拒绝，保持原样上传。
+      # 崩溃目录在工作区内，vmactions 的 copyback 会把它带回宿主。
+      - name: Collect crash dumps
+        if: always()
+        run: |
+          mkdir -p test/crashes
+          ls -l test/crashes 2>/dev/null || true
+
+      - name: Upload crash dumps
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: crashes-expander2-hs-freebsd-x86_64
+          path: test/crashes/**
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload FreeBSD binary
         uses: actions/upload-artifact@v7
         with:

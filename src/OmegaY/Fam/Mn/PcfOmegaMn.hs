@@ -7,7 +7,7 @@ import Data.List (intercalate)
 import OmegaY.Notation.Types (Notation, textAlterNotation)
 
 errText :: String
-errText = "解析失败，请确认你没有使用全角括号，逗号，分号"
+errText = "parse failed; check for full-width parentheses, commas or semicolons"
 
 type Vertical = [Int]
 data PEntry = PE { peP :: Int, peV :: Vertical } deriving (Show)
@@ -183,7 +183,7 @@ verticalDisplay :: Vertical -> String
 verticalDisplay v =
   let parts =
         [ if j == 0 then show c
-          else (if j > 1 then "ω^" ++ show j else "ω") ++ (if c > 1 then "*" ++ show c else "")
+          else (if j > 1 then "w^" ++ show j else "w") ++ (if c > 1 then "*" ++ show c else "")
         | j <- [0 .. length v - 1], let c = v !! j, c > 0
         ]
    in if null parts then "0" else intercalate "+" (reverse parts)
@@ -199,7 +199,7 @@ displayExpr = concatMap colDisplay
 
 -- 解析
 normalizeW :: String -> String
-normalizeW = map (\c -> if c == 'ω' || c == 'w' || c == 'W' then '\DEL' else c)
+normalizeW = map (\c -> if c == '\x3C9' || c == 'w' || c == 'W' then '\DEL' else c)
 
 skipSpaces :: String -> Int -> Int
 skipSpaces s i = if i < length s && s !! i == ' ' then skipSpaces s (i + 1) else i
@@ -313,7 +313,7 @@ expandImpl :: Bool -> String -> Int -> String
 expandImpl longer text term0 =
   let term = max 1 term0
       raw = trimWS text
-   in if null raw || raw == "0" || raw == "∅"
+   in if null raw || raw == "0" || raw == "\x2205"
           then ""
           else case fromDisplayPcf raw of
             Nothing -> errText
@@ -324,7 +324,7 @@ expandImpl longer text term0 =
 
 pcfOmegaMnNotation :: Notation
 pcfOmegaMnNotation =
-  textAlterNotation "pcf-omega-mn" "PCF's ωMN" []
+  textAlterNotation "pcf-omega-mn" "PCF's wMN" []
     (expandImpl False)
     (expandImpl True)
     ""

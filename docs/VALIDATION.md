@@ -55,9 +55,9 @@
 
 | 分支 | 适用记号 | 检查顺序 | 提示文本（逐字） |
 |---|---|---|---|
-| 文本型 `has_text` | BMS 族、BM-like、GMS、MrSS121、TON 族、Den、DBMS/MN 矩阵文本… | 项数能否 `stoi` → 项数 `<1` → 文本为空 | `项数必须是整数，\n所以说你为什么要这样输入` / `项数必须为正整数，\n你难道要尝试向内存反方向写入序列吗` / `序列不能为空` |
-| 参数化 `has_text_n` | `-1y-(n+1)ss`、`t--1y-…`、`bt1/2/3ynss`、`btlynss`、`abs/rel-bm1ynss` | 项数与参数能否 `stoi` → 项数 `<1` → 参数越界 → 文本为空 | `项数与参数都必须是整数，\n所以说你为什么要这样输入` / 同上长效文案 / `参数必须是 {min} 到 {max} 之间的整数` / `序列不能为空` |
-| 序列型 `else` | `omega-y-medium/strong/sequence`、`mrss121` 等序列记号 | 项数能否 `stoi` → 项数 `<1` → `parse_sequence` 结果为空 | `项数必须是整数` / `项数必须为正整数` / `序列不能为空` |
+| 文本型 `has_text` | BMS 族、BM-like、GMS、MrSS121、TON 族、Den、DBMS/MN 矩阵文本… | 项数能否 `stoi` → 项数 `<1` → 文本为空 | `term must be an integer,\nso why did you type it like that` / `term must be a positive integer,\nare you trying to write the sequence backwards into memory?` / `sequence must not be empty` |
+| 参数化 `has_text_n` | `-1y-(n+1)ss`、`t--1y-…`、`bt1/2/3ynss`、`btlynss`、`abs/rel-bm1ynss` | 项数与参数能否 `stoi` → 项数 `<1` → 参数越界 → 文本为空 | `term and param must both be integers,\nso why did you type it like that` / same long form as above / `parameter must be between {min} and {max} (inclusive, integers only)` / `sequence must not be empty` |
+| 序列型 `else` | `omega-y-medium/strong/sequence`、`mrss121` 等序列记号 | 项数能否 `stoi` → 项数 `<1` → `parse_sequence` 结果为空 | `term must be an integer` / `term must be a positive integer` / `sequence must not be empty` |
 
 4.1.1 注：文本型与参数化分支使用带换行的长文案，序列型使用短文案；该差异为原程序既有，照抄不统一。
 
@@ -69,15 +69,16 @@
 
 | 记号族 | 规则 | 不合法时的输出 |
 |---|---|---|
-| `bms-v1`…`bms-v4` | `parse_matrix` 能否解析；再按版本做 `is_standard` 判定 | `解析失败，请确认你没有使用全角括号，逗号`；`输入的矩阵为非标准表达式` |
-| `upms` | 省略尾随零的列写法，逐字符扫描（`(` 切列、`)` 收列，数字位跨非数字字符继续累加，`-` 仅在未读数字时生效，`,` 处重置） | 空矩阵 → `解析失败，请确认你没有使用全角括号，逗号`；展开成空矩阵 → `后继形展开为空矩阵，或未能定位坏根` |
-| BM-like / GMS / Tree 等矩阵文本 | `bmlike::parse` 失败 | `解析失败，请确认你没有使用全角括号，逗号`（GMS 的 `GmsError` 也收敛到这句） |
-| TON 族（`ton-*`） | TON 文法：`0` / `Ω` / `Ω<n>` / `C` 后缀 | `解析失败，请确认输入是 TON 文本（0 / Ω / Ω<n> / C 后缀），且不是全角字符` |
-| `den1` / `blp` / `iblp` | Den 文本文法 | `解析失败，请确认你没有使用全角括号，逗号`（`den1` 用 `…逗号，分号`） |
-| MN / DBMS / Aw2mn 族 | 矩阵文本（`ord` 记法） | `解析失败，请确认你没有使用全角括号，逗号，分号` |
+| `bms-v1`…`bms-v4` | `parse_matrix` 能否解析；再按版本做 `is_standard` 判定 | `parse failed; check for full-width parentheses or commas`；`input matrix is not a standard expression` |
+| `upms` | 省略尾随零的列写法，逐字符扫描（`(` 切列、`)` 收列，数字位跨非数字字符继续累加，`-` 仅在未读数字时生效，`,` 处重置） | 空矩阵 → `parse failed; check for full-width parentheses or commas`；展开成空矩阵 → `successor expansion is an empty matrix, or the bad root could not be located` |
+| BM-like / GMS / Tree 等矩阵文本 | `bmlike::parse` 失败 | `parse failed; check for full-width parentheses or commas`（GMS 的 `GmsError` 也收敛到这句） |
+| TON 族（`ton-*`） | TON 文法：`0` / `Ω` / `Ω<n>` / `C` 后缀 | `parse failed; check that the input is TON text (0 / Ω / Ω<n> / C suffix) and contains no full-width characters` |
+| `den1` / `blp` / `iblp` | Den 文本文法 | `parse failed; check for full-width parentheses or commas`（`den1` 用 `… commas or semicolons`） |
+| MN / DBMS / Aw2mn 族 | 矩阵文本（`ord` 记法） | `parse failed; check for full-width parentheses, commas or semicolons` |
 | `mrss121`、Y 序列族 | MrSS 表达式文法：原子数字、`(…,…)` 列、`,` 分隔；逗号后应还有元素 | 解析失败 → 输出 `[]`（原实现不报错，只返回空） |
-| 序列型记号 | `parse_sequence`：按 `,` 切分、段内空白剔除、非数字段丢弃 | 结果为空 → `序列不能为空` |
-| 参数化记号 | 参数范围来自元数据（`0–25` 或 `1–25`） | 越界 → `参数必须是 {min} 到 {max} 之间的整数` |
+| 序列型记号 | `parse_sequence`：按 `,` 切分、段内空白剔除、非数字段丢弃 | 结果为空 → `sequence must not be empty` |
+| 参数化记号 | 参数范围来自元数据（`0–25` 或 `1–25`） | 越界 → `parameter must be between {min} and {max} (inclusive, integers only)` |
+| 全部记号（运行时兜底） | 展开期抛出同步异常（原实现对应输入上是未定义行为 / 硬崩） | `expansion failed: illegal expression: …`；CLI 前缀 `ERR:`。判据见 `docs/CONTRACT.md` 4.5.3.1 |
 
 ### 4.3 解析口径要点
 

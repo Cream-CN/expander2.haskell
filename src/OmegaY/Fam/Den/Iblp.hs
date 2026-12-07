@@ -367,7 +367,7 @@ expandTextImpl :: String -> Int -> Bool -> String
 expandTextImpl text term longer =
   let term' = max 1 term
    in case parse text of
-        Nothing -> "解析失败，请确认你没有使用全角括号，逗号"
+        Nothing -> "parse failed; check for full-width parentheses or commas"
         Just e
           | null (d3Rows e) -> toString (Den3Expr [])
           | otherwise -> toString (expand e term' longer)

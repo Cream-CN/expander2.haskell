@@ -34,7 +34,7 @@ emptyHeight :: Expr
 emptyHeight = Expr []
 
 kParseError :: String
-kParseError = "解析失败，请确认你没有使用全角括号，逗号"
+kParseError = "parse failed; check for full-width parentheses or commas"
 
 -- 比较
 

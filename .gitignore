@@ -76,8 +76,6 @@ __pycache__/
 *.orig
 *.rej
 
-# ---- TUI exports ----
-ne-tui-*.txt
 
 # ---- FOS hash-diff release backups ----
 /.fos-backup/
@@ -94,3 +92,13 @@ commit-layers.bat
 /.tmp-out.txt
 /tongji.py
 /tools/fos_hash_diff.py
+
+# ---- CI crash artifacts (dump/log collected per run) ----
+test/crashes/
+.crash-probe/
+
+# ---- generated test binaries / scan dumps ----
+test/oracle/refui
+test/oracle/refui.exe
+test/legal_scan.json
+

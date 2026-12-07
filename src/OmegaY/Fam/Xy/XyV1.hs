@@ -435,4 +435,4 @@ expandXyV1 seq term
 
 xyV1Notation :: Notation
 xyV1Notation =
-  seqNotation "xy-v1" "X-Y V1" ["X-Y", "数列"] expandXyV1 ""
+  seqNotation "xy-v1" "X-Y V1" ["X-Y", "sequence"] expandXyV1 ""

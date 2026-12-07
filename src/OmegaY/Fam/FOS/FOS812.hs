@@ -33,14 +33,14 @@ expandFOS812L1 t n0 =
                       let badPart = take (length xs - 1 - r) (drop r xs)
                        in Right (S (take r xs ++ concat (replicate n badPart)))
  where
-  errNested = "ERR:FOS812 仅实现一阶片段（输入含嵌套项）"
+  errNested = "ERR:FOS812 implements only the first-order fragment (input contains nested terms)"
 
 fos812L1Notation :: Notation
 fos812L1Notation =
   textNotation
     "fos812-l1"
-    "FOS812 一阶片段"
-    ["FOS", "FOS812", "一阶", "片段"]
+    "FOS812 first-order fragment"
+    ["FOS", "FOS812", " first order", "fragment"]
     (\txt n ->
        case parseExpr txt of
          Left e -> e

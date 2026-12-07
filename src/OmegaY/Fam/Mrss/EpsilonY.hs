@@ -11,4 +11,4 @@ expandEpsilonY seq _term = seq
 
 epsilonYNotation :: Notation
 epsilonYNotation =
-  seqNotation "epsilon-y" "ε-Y" ["Y序列", "ε-Y", "数列"] expandEpsilonY ""
+  seqNotation "epsilon-y" "e-Y" ["Y sequence", "e-Y", "sequence"] expandEpsilonY ""

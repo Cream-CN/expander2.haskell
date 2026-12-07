@@ -25,13 +25,13 @@ data Translator = Translator
   }
 
 kParseError :: String
-kParseError = "互译失败：无法解析输入"
+kParseError = "translation failed: cannot parse the input"
 
 kRangeError :: String
-kRangeError = "互译失败：输入超出该互译器的适用范围"
+kRangeError = "translation failed: input is outside this translator's scope"
 
 kNotSupported :: String
-kNotSupported = "互译失败：该表达式暂不支持互译"
+kNotSupported = "translation failed: this expression is not supported yet"
 
 renderResult :: Either String String -> String
 renderResult = either id id

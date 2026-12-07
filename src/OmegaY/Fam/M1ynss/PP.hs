@@ -15,7 +15,7 @@ module OmegaY.Fam.M1ynss.PP
 import Control.Monad (ap, unless)
 
 kParseError :: String
-kParseError = "解析失败，请确认你没有使用全角括号，逗号"
+kParseError = "parse failed; check for full-width parentheses or commas"
 
 newtype P a = P { unP :: String -> Int -> Either String (a, Int) }
 

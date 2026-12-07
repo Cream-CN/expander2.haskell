@@ -18,38 +18,38 @@ import qualified OmegaY.Fam.Dbms.TsOmegaDbms as TsΩ
 
 familyNotations :: [Notation]
 familyNotations =
-  [ textAlterNotation "up1dbms" "UP1DBMS" ["MN","UPMN","DBMS","文本"]
+  [ textAlterNotation "up1dbms" "UP1DBMS" ["MN","UPMN","DBMS","text"]
       Up1.expandText Up1.expandAlter ""
-  , textAlterNotation "s1dbms" "S1DBMS" ["MN","DBMS","文本"]
+  , textAlterNotation "s1dbms" "S1DBMS" ["MN","DBMS","text"]
       S1.expandText S1.expandAlter ""
-  , textAlterNotation "s2dbms" "S2DBMS" ["MN","DBMS","文本"]
+  , textAlterNotation "s2dbms" "S2DBMS" ["MN","DBMS","text"]
       S2.expandText S2.expandAlter ""
-  , textAlterNotation "up2dbms-v1" "UP2DBMS v1" ["MN","UPMN","DBMS","文本"]
+  , textAlterNotation "up2dbms-v1" "UP2DBMS v1" ["MN","UPMN","DBMS","text"]
       Up2V1.expandText Up2V1.expandAlter ""
-  , textAlterNotation "up2dbms-v1b-plus" "UP2DBMS v1B+" ["MN","UPMN","DBMS","文本"]
+  , textAlterNotation "up2dbms-v1b-plus" "UP2DBMS v1B+" ["MN","UPMN","DBMS","text"]
       Up2V1b.expandText Up2V1b.expandAlter ""
-  , textAlterNotation "up2dbms-v1c" "UP2DBMS v1C" ["MN","UPMN","DBMS","文本"]
+  , textAlterNotation "up2dbms-v1c" "UP2DBMS v1C" ["MN","UPMN","DBMS","text"]
       Up2V1c.expandText Up2V1c.expandAlter ""
-  , textAlterNotation "up2dbms-v2" "UP2DBMS v2" ["MN","UPMN","DBMS","文本"]
+  , textAlterNotation "up2dbms-v2" "UP2DBMS v2" ["MN","UPMN","DBMS","text"]
       Up2V2.expandText Up2V2.expandAlter ""
-  , textAlterNotation "s-omega-dbms" "SωDBMS v1" ["MN","DBMS","文本"]
+  , textAlterNotation "s-omega-dbms" "SwDBMS v1" ["MN","DBMS","text"]
       SΩV1.expandText SΩV1.expandAlter ""
-  , textAlterNotation "s-omega-dbms-v2" "SωDBMS v2" ["MN","DBMS","文本"]
+  , textAlterNotation "s-omega-dbms-v2" "SwDBMS v2" ["MN","DBMS","text"]
       SΩV2.expandText SΩV2.expandAlter ""
-  , textAlterNotation "s-omega-dbms-v3" "SωDBMS v3" ["MN","DBMS","文本"]
+  , textAlterNotation "s-omega-dbms-v3" "SwDBMS v3" ["MN","DBMS","text"]
       SΩV3.expandText SΩV3.expandAlter ""
-  , textAlterNotation "s-omega-p1-dbms" "Sω+1DBMS" ["MN","DBMS","文本"]
+  , textAlterNotation "s-omega-p1-dbms" "Sw+1DBMS" ["MN","DBMS","text"]
       SΩP1.expandText SΩP1.expandAlter ""
-  , textAlterNotation "s-omega2-dbms" "Sω2DBMS" ["MN","DBMS","文本"]
+  , textAlterNotation "s-omega2-dbms" "Sw2DBMS" ["MN","DBMS","text"]
       SΩ2.expandText SΩ2.expandAlter ""
-  , textAlterNotation "s-omega-square-dbms" "Sω^2DBMS" ["MN","DBMS","文本"]
+  , textAlterNotation "s-omega-square-dbms" "Sw^2DBMS" ["MN","DBMS","text"]
       SΩSq.expandText SΩSq.expandAlter ""
-  , textAlterNotation "ts-2-dbms" "TS2DBMS" ["MN","DBMS","文本"]
+  , textAlterNotation "ts-2-dbms" "TS2DBMS" ["MN","DBMS","text"]
       Ts2.expandText Ts2.expandAlter ""
   -- 已知差异（ts-omega-dbms）：Height=[HeightEntry{anchor,position}] 的 CNF 互转与 C++
   -- 对不上，(1^(1@w)) 这类输入解析失败。位置在 TsOmegaDbms.convertMatrixOne 的
   -- to_relative=False 分支：suspend 结果 [[],[(1,HE 0 [])]] 的 pureLow 被判成 anchor=1，
   -- 需要对照 C++ clean_matrix_padding 的 anchor 重置逻辑修。
-  , textAlterNotation "ts-omega-dbms" "TSωDBMS" ["MN","DBMS","文本"]
+  , textAlterNotation "ts-omega-dbms" "TSwDBMS" ["MN","DBMS","text"]
       TsΩ.expandText TsΩ.expandAlter ""
   ]

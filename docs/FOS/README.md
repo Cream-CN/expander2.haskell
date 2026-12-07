@@ -101,7 +101,7 @@ expr  = term
 ghc -O1 -isrc -iapp -outputdir .build -o .build/expander2-hs app/Main.hs
 ```
 
-`app/Main.hs` 会经 `OmegaY.Repl` 拉入 `OmegaY.Tui.Term`，该模块依赖 `System.Posix`，Windows 原生 GHC 无法链接。Windows 上做 FOS 验证时改用只含 CLI 的临时入口（见 `TEST.md` 第 6 节），FOS 模块本身与平台无关。
+`app/Main.hs` 只经 `OmegaY.Repl` 进入 CLI/提示符，不依赖 `System.Posix`，Windows 原生 GHC 可直接链接；FOS 模块本身与平台无关。
 
 5.2 冒烟：
 

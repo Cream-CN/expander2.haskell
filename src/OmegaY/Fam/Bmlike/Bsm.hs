@@ -48,7 +48,7 @@ delta m endCol r lnz =
 expansion :: Matrix -> Int -> Int -> Int -> [Int] -> [[Int]] -> [Int]
           -> Matrix
 expansion m r n endCol del pTab roots =
-  Matrix rows (endCol + n * seg) (baseCols ++ addedCols)
+  fromColumns (baseCols ++ addedCols)
  where
   rows = matRows m
   seg = endCol - r
@@ -70,12 +70,11 @@ expansion m r n endCol del pTab roots =
 expansionAppend :: Matrix -> Int -> Int -> [Int] -> [[Int]] -> [Int]
                 -> Matrix
 expansionAppend m r endCol del pTab roots =
-  Matrix rows (baseColsCount + 1) (baseCols ++ [lastCol])
+  fromColumns (baseCols ++ [lastCol])
  where
   rows = matRows m
   base = expansion m r 1 endCol del pTab roots
-  baseCols = matData base
-  baseColsCount = length baseCols
+  baseCols = toColumns base
   lastCol =
     snd (foldl stepY (Map.empty, []) [0 .. rows - 1])
    where
@@ -98,7 +97,7 @@ expandBody m term = result
   endCol = matCols m - 1
   yMax = rows - 1
   pTab = parentsOf m
-  prefix = Matrix rows endCol
+  prefix = fromColumns
     [ [ matAt m y c | y <- [0 .. rows - 1] ] | c <- [0 .. endCol - 1] ]
 
   lnz = lastNonzero endCol
@@ -144,7 +143,7 @@ expandBody m term = result
         res = expansion m rActual term endCol del pTab roots
         res1 =
           if yMax > 0 && allZeroRow res yMax
-            then Matrix yMax (matCols res) [ take yMax col | col <- matData res ]
+            then fromColumns [ take yMax col | col <- toColumns res ]
             else res
      in normalizeMatrix res1
 

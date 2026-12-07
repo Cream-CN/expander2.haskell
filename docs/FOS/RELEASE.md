@@ -84,7 +84,7 @@ ghc -O0 -isrc -outputdir .build-fos-unit -o .build-fos-unit\fos-unit.exe test\fo
 - `src/OmegaY/Fam/FOS/FOS812.hs` 与 id `fos812-l1`（一阶片段，域同 `bfos-l1`）；
 - `test/corpus/fos_812_l1.txt`（22 条）、`test/fos_unit.hs` 扩到 22 项、`smoke.py` 三条语料。
 
-验证（Windows 原生 GHC 9.14.1，CLI-only 入口；完整入口的 `OmegaY.Tui.Term` 依赖 `System.Posix`）：
+验证（Windows 原生 GHC 9.14.1，完整入口）：
 
 ```text
 cases=207 fail=0

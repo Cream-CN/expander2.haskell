@@ -23,6 +23,8 @@ module OmegaY.Fam.Bmlike.Share
   ) where
 
 import Data.Char (isDigit, isSpace)
+import Data.IntMap.Strict (IntMap)
+import qualified Data.IntMap.Strict as IM
 import OmegaY.Matrix
 
 data BmExpr = BmExpr
@@ -30,7 +32,7 @@ data BmExpr = BmExpr
   } deriving (Eq, Show)
 
 kParseError :: String
-kParseError = "解析失败，请确认你没有使用全角括号，逗号"
+kParseError = "parse failed; check for full-width parentheses or commas"
 
 bmAt :: Matrix -> Int -> Int -> Int
 bmAt = matAt
@@ -52,7 +54,7 @@ normalizeMatrix :: Matrix -> Matrix
 normalizeMatrix m
   | matCols m == 0 = emptyMatrix
   | otherwise =
-      Matrix rows (matCols m)
+      fromColumns
         [ [ matAt m r c | r <- [0 .. h' c - 1] ]
         | c <- [0 .. matCols m - 1]
         ]
@@ -65,10 +67,9 @@ standardizeMatrix :: Int -> Matrix -> Matrix
 standardizeMatrix minRows m
   | matCols m == 0 = m
   | rows == matRows m = m
-  | otherwise = Matrix rows (matCols m) oldCols
+  | otherwise = Matrix rows (matCols m) (matData m)
  where
   rows = max (matRows m) minRows
-  oldCols = matData m
 
 -- 第 j 行的父项只读第 j-1 行，所以 pRows 可以惰性自引用、按需展开；改成行列互相
 -- 引用或加严格求值都会把这条链打断。输出再转回列主序 pTab !! i !! j。
@@ -134,8 +135,11 @@ isLimit m =
 
 dropLastColumn :: Matrix -> Matrix
 dropLastColumn m
-  | matCols m <= 1 = Matrix (matRows m) 0 []
-  | otherwise = Matrix (matRows m) (matCols m - 1) (init (matData m))
+  | matCols m <= 1 = Matrix (matRows m) 0 IM.empty
+  | otherwise =
+      m { matCols = matCols m - 1
+        , matData = IM.delete (matCols m - 1) (matData m)
+        }
 
 ascendingThreshold :: [[Int]] -> Int -> Int -> [Int]
 ascendingThreshold pTab r jmax = [ result i | i <- [0 .. nc - 1] ]
@@ -200,8 +204,7 @@ bm4Expand m index shorter
 packColumns :: [[Int]] -> Matrix
 packColumns cols =
   let rows = maximum (0 : map length cols)
-   in Matrix rows (length cols)
-        [ take rows (c ++ repeat 0) | c <- cols ]
+   in fromColumns [ take rows (c ++ repeat 0) | c <- cols ]
 
 parseBm :: String -> Maybe BmExpr
 parseBm text0 =
@@ -212,7 +215,7 @@ parseBm text0 =
               cols <- parseCols s
               let heights = [ trimmedHeight c | c <- cols ]
                   rows = maximum (0 : heights)
-                  mat = Matrix rows (length cols)
+                  mat = fromColumns
                     [ [ (cols !! c) !! r
                       | r <- [0 .. min rows (length (cols !! c)) - 1]
                       ]

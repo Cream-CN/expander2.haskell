@@ -61,12 +61,12 @@ variant910 = Variant "910" 2 False False True False False True False False False
 variant911 = Variant "911" 2 False False True True True True False False False False False True False False False False False
 
 errIllegal, errStuck, errRows :: String
-errIllegal = "ERR:[Preview] 表达式不合法：s 不存在且找不到预根"
-errStuck = "ERR:[Preview] 次序列无进展（引擎近似边界，见 OPEN 1.7）"
-errRows = "ERR:[Preview] 行数超出上限"
+errIllegal = "ERR:[Preview] illegal expression: s does not exist and no pre-root was found"
+errStuck = "ERR:[Preview] secondary sequence makes no progress (engine approximation boundary, see OPEN 1.7)"
+errRows = "ERR:[Preview] row count exceeds the limit"
 
 atRow :: String -> Int -> String
-atRow e d = e ++ "（第" ++ show d ++ "行）"
+atRow e d = e ++ " (line " ++ show d ++ ")"
 
 type Cmp = Term -> Term -> Ordering
 
@@ -205,7 +205,7 @@ remainderStep vr t =
       | null row -> Right (S [])
       | otherwise ->
           case [k | k <- [2 .. v], canDo vr row k] of
-            [] -> Left ("[Preview] 余项单步：s 不存在或不可做" ++ " [" ++ vTag vr ++ "]")
+            [] -> Left ("[Preview] remainder single step: s does not exist or cannot be performed" ++ " [" ++ vTag vr ++ "]")
             (k : _)
               | v <= k -> Right (S row)
               | otherwise ->
@@ -227,8 +227,8 @@ remainderStep vr t =
 remainderReport :: Variant -> Term -> String
 remainderReport vr t =
   case t of
-    N n -> "v=0 s=- | 0 rem | 非序列 | row=" ++ show n
-    S [] -> "v=0 s=- | 0 rem | 空序列"
+    N n -> "v=0 s=- | 0 rem | not a sequence | row=" ++ show n
+    S [] -> "v=0 s=- | 0 rem | empty sequence"
     S xs0 ->
       let v = max 2 (seqLevelAt (vLevelItem vr) t)
           xs =

@@ -8,4 +8,4 @@ import OmegaY.Notation.Types (Notation, textNotation)
 
 mrss121Notation :: Notation
 mrss121Notation =
-  textNotation "mrss121" "MrSS1.2.1" ["MrSS", "矩阵", "数列"] mrssExpandText ""
+  textNotation "mrss121" "MrSS1.2.1" ["MrSS", "matrix", "sequence"] mrssExpandText ""

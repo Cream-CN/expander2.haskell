@@ -11,4 +11,4 @@ expandGY seq _term = seq
 
 gYNotation :: Notation
 gYNotation =
-  seqNotation "g-y" "G-Y" ["G-Y", "数列"] expandGY ""
+  seqNotation "g-y" "G-Y" ["G-Y", "sequence"] expandGY ""
