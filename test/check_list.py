@@ -12,8 +12,20 @@ id 若缺失、或两侧共同 id 的相对顺序被改变，则必须判失败�
 """
 import subprocess, sys, os
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+def default_binary():
+    base = os.path.join(os.path.dirname(HERE), ".build", "expander2-hs")
+    if os.name == "nt" and not os.path.exists(base):
+        base += ".exe"
+    return base
+
+BIN = sys.argv[1] if len(sys.argv) > 1 else default_binary()
+if not os.path.exists(BIN):
+    print("check_list: binary not found: %s" % BIN, file=sys.stderr)
+    sys.exit(2)
+
 ref_raw = open(os.path.join(HERE, "oracle", "list.txt"), encoding="utf-8").read().splitlines()
-hs_raw = subprocess.run([sys.argv[1], "--list"], stdout=subprocess.PIPE).stdout.decode("utf-8").splitlines()
+hs_raw = subprocess.run([BIN, "--list"], stdout=subprocess.PIPE).stdout.decode("utf-8").splitlines()
 
 # 只比 id 列（第一字段）：显示名是界面文案，两侧允许各自语言（HS 侧已全英文化）。
 def idcol(x):
