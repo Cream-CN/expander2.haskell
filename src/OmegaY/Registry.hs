@@ -221,6 +221,8 @@ idOrder =
   , "pv812-remdump-drop-zero"
   , "pv812-remdump-ret1"
   , "pv812-remdump-retmax"
+  -- Local additions that are not part of the C++ kMetaArray order yet.
+  , "omega-marked-row-ms"
   ]
 
 poolMap :: M.Map String Notation

@@ -67,6 +67,7 @@ overrideExpr n
       -- Mn 的列条目必须写成 序号:序数；(,1) 是旧的分组猜测，解析器不接受。
       , ("e0mn", "(1:1)")
       , ("strong-e0mn", "(1:1)")
+      , ("omega-marked-row-ms", "()(1^1)")
       -- MnUp2 系（up2dbms / s*dbms / ts*dbms）用 (1)(2) 这种列文本，
       -- 不能直接喂 BMS 的 (1^1)(2^1)。
       , ("up2dbms-v1", "(1)(2)")

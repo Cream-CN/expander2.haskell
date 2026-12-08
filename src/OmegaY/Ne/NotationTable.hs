@@ -178,6 +178,7 @@ groupById =
   , ("pcf-omega-mn", "MN"), ("t-omega-mn", "MN"), ("1-mn", "MN")
   , ("2-mn", "MN"), ("3-mn", "MN"), ("s-omega2-mn", "MN")
   , ("sa-omega2-mn", "MN"), ("s-omega-pow-omega-mn", "MN")
+  , ("omega-marked-row-ms", "MN")
     -- UPMN
   , ("up1mn", "UPMN"), ("up2mn-v1a", "UPMN"), ("up2mn-v1b", "UPMN")
   , ("up2mn-v1b-plus", "UPMN")

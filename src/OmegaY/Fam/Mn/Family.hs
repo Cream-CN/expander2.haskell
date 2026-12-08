@@ -8,6 +8,7 @@ import OmegaY.Fam.Mn.TOmegaMn (tOmegaMnNotation)
 import OmegaY.Fam.Mn.SOmega2Mn (sOmega2MnNotation)
 import OmegaY.Fam.Mn.SAOmega2Mn (saOmega2MnNotation)
 import OmegaY.Fam.Mn.SOmegaPowOmegaMn (sOmegaPowOmegaMnNotation)
+import OmegaY.Fam.Mn.MarkedRowMS (markedRowMSNotation)
 
 familyNotations :: [Notation]
 familyNotations =
@@ -22,4 +23,5 @@ familyNotations =
   , sOmega2MnNotation
   , saOmega2MnNotation
   , sOmegaPowOmegaMnNotation
+  , markedRowMSNotation
   ]
