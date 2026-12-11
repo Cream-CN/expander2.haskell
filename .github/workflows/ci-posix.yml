@@ -111,6 +111,9 @@ jobs:
       - name: Marked-row notation regression
         run: python3 test/check_markedrow.py ./.build/expander2-hs
 
+      - name: TMS2.1 notation regression
+        run: python3 test/check_tms21.py ./.build/expander2-hs
+
       # UPX 只对 Linux ELF 启用：4.2 起上游关闭了 macOS 支持（与 macOS 13+ 不兼容），
       # BSD 只有 i386 格式、amd64 ELF 打包会被直接拒绝。压缩后再跑一遍冒烟，保证上传的
       # 就是跑得起来的那个文件；压缩失败就红，避免静默退回未压缩产物。

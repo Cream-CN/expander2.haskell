@@ -95,7 +95,7 @@ groupsMeta =
     , "GMS general matrix family: GBMS / UPMS / LPMS2 x 5 projections, plus LPMS / LPTSS" )
   , ( "Tree"
     , "Tree"
-    , "tree Bashicu matrices: TBM / TUPMS / BTBM / BTBM-weak / BBM" )
+    , "tree Bashicu matrices: TBM / TUPMS / BTBM / BTBM-weak / BBM / TMS2.1" )
   , ( "1ynss"
     , "1ynss"
     , "minus-one Y sequence system (the only parametric family, ParamCaps)" )
@@ -162,7 +162,7 @@ groupById =
   , ("gms-lpms2-weird", "GMS"), ("lpms", "GMS"), ("lptss", "GMS")
     -- Tree
   , ("tbm", "Tree"), ("tupms", "Tree"), ("btbm", "Tree")
-  , ("btbm-weak", "Tree"), ("bbm", "Tree")
+  , ("btbm-weak", "Tree"), ("bbm", "Tree"), ("tms2.1.120822", "Tree")
     -- 1ynss（参数化）
   , ("-1y-(n+1)ss", "1ynss"), ("t--1y-(n+1)ss", "1ynss")
   , ("bt1ynss", "1ynss"), ("bt2ynss", "1ynss"), ("bt3ynss", "1ynss")
