@@ -6,7 +6,7 @@ module OmegaY.Translator.ZeroYBms
 
 import Control.Monad (guard)
 import Data.Char (digitToInt, isDigit)
-import Data.List (intercalate)
+import Data.List (foldl', intercalate)
 import qualified Data.Map.Strict as Map
 
 import OmegaY.Translator.Types (kNotSupported, kParseError, kRangeError)
@@ -35,25 +35,26 @@ splitComma s =
     (a, _ : b) -> a : splitComma b
     (a, []) -> [a]
 
-stoiPrefix :: String -> Maybe Int
-stoiPrefix tok = do
+-- Matrix coordinates and parent indices are Ints, but sequence values can
+-- grow as binomial coefficients even for shallow matrices. Keep the numeric
+-- prefix grammar and use Integer in both directions, including while parsing.
+integerPrefix :: String -> Maybe Integer
+integerPrefix tok = do
   (sign, rest0) <- case tok of
     ('-' : r) -> Just (-1, r)
     ('+' : r) -> Just (1, r)
     _ -> Just (1, tok)
   let ds = takeWhile isDigit rest0
   guard (not (null ds))
-  let v = sign * foldl (\a d -> a * 10 + digitToInt d) 0 ds
-  guard (v >= -2147483648 && v <= 2147483647)
-  Just v
+  Just (sign * foldl' (\a d -> a * 10 + toInteger (digitToInt d)) 0 ds)
 
-parseSequence :: String -> [Int]
+parseSequence :: String -> [Integer]
 parseSequence str =
   [ v
   | part <- splitComma str
   , let tok = filter (not . asciiSpace) part
   , not (null tok)
-  , Just v <- [stoiPrefix tok]
+  , Just v <- [integerPrefix tok]
   ]
 
 findChar :: Char -> String -> Maybe Int
@@ -70,7 +71,7 @@ findLastChar c = go Nothing 0
     go acc _ [] = acc
     go acc i (x : xs) = go (if x == c then Just i else acc) (i + 1) xs
 
-extractSequence :: String -> [Int]
+extractSequence :: String -> [Integer]
 extractSequence inp =
   case (findChar '(' inp, findLastChar ')' inp) of
     (Just lp, Just rp)
@@ -79,7 +80,7 @@ extractSequence inp =
 
 
 data Level = Level
-  { lvVal :: [Int]
+  { lvVal :: [Integer]
   , lvPar :: [Maybe Int]
   }
 
@@ -139,7 +140,7 @@ render levels =
     renderCol c =
       "(" ++ intercalate "," [show (atDef 0 (atDef [] rs l) c) | l <- [h - 2, h - 3 .. 0]] ++ ")"
 
-forward :: [Int] -> Either String String
+forward :: [Integer] -> Either String String
 forward seq = go [Level seq par0] 0
   where
     n = length seq
@@ -182,11 +183,11 @@ firstScan = go False 0 0
       | otherwise = go inPar rowCnt nr rest
 
 -- 128/64 row caps follow the C++ fixed buffers; writes past them land in a Map.
-secondScan :: String -> Int -> [[Int]]
+secondScan :: String -> Int -> [[Integer]]
 secondScan s nr = reverse colsRev
   where
     initState = (0, False, False, Map.empty, [], False)
-    (_, _, _, _, colsRev, _) = foldl step initState s
+    (_, _, _, _, colsRev, _) = foldl' step initState s
     step (row, hd, neg, cur, cols, stopped) ch
       | stopped = (row, hd, neg, cur, cols, True)
       | otherwise = case ch of
@@ -207,7 +208,7 @@ secondScan s nr = reverse colsRev
                   else
                     let cur' = if not hd then Map.insert row 0 cur else cur
                         prev = Map.findWithDefault 0 row cur'
-                        cur'' = Map.insert row (prev * 10 + digitToInt d) cur'
+                        cur'' = Map.insert row (prev * 10 + toInteger (digitToInt d)) cur'
                      in (row, True, False, cur'', cols, False)
           '-' ->
             if row < 64 && not hd
@@ -217,7 +218,7 @@ secondScan s nr = reverse colsRev
             | asciiSpace c -> (row, hd, neg, cur, cols, False)
           _ -> (row, False, neg, cur, cols, False)
 
-parseBmsMatrix :: String -> (Int, Int, [[Int]])
+parseBmsMatrix :: String -> (Int, Int, [[Integer]])
 parseBmsMatrix s =
   let nr = firstScan s
    in if nr <= 0
@@ -227,7 +228,7 @@ parseBmsMatrix s =
               ncols = length cols
            in (nr, ncols, cols)
 
-buildParents :: Int -> Int -> [[Int]] -> Either String [[Maybe Int]]
+buildParents :: Int -> Int -> [[Integer]] -> Either String [[Maybe Int]]
 buildParents rows cols mat = mapM level [0 .. rows - 1]
   where
     level l =
@@ -242,7 +243,7 @@ buildParents rows cols mat = mapM level [0 .. rows - 1]
               [] -> Left kRangeError
     matVal (c, r) = maybe 0 id (mat !!? c >>= (!!? r))
 
-descend :: Int -> Int -> [Int] -> [[Maybe Int]] -> [[Int]]
+descend :: Int -> Int -> [Integer] -> [[Maybe Int]] -> [[Integer]]
 descend rows cols top parents = go 0
   where
     go l
@@ -257,7 +258,7 @@ descend rows cols top parents = go 0
                 ]
            in cur : next
 
-reverseBms :: Int -> Int -> [[Int]] -> Either String String
+reverseBms :: Int -> Int -> [[Integer]] -> Either String String
 reverseBms rows cols mat = do
   parents <- buildParents rows cols mat
   let d0 = atDef [] (descend rows cols (replicate cols 1) parents) 0
@@ -270,4 +271,6 @@ bmsToZeroY input =
 -- kRangeError survives only when depth d>0 and no depth d-1 column exists.
       if rows == 0 || cols == 0
         then Left kParseError
-        else reverseBms rows cols mat
+        else if rows > 128
+          then Left kRangeError
+          else reverseBms rows cols mat
