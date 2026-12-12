@@ -1,5 +1,5 @@
 # Windows 附加兼容面：只保证能编、CLI/REPL 可用。
-name: windows
+name: Windows
 
 on:
   push:

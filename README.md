@@ -7,7 +7,6 @@
 ### 发布版（main，`-Profile compat`）
 
 [![GNU/Linux](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml?query=branch%3Amain)
-[![GNU/Linux-i386](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-linux32.yml/badge.svg?branch=main)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-linux32.yml?query=branch%3Amain)
 [![MacOS-arm64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml/badge.svg?branch=main)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml?query=branch%3Amain)
 [![MacOS-x86_64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml/badge.svg?branch=main)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml?query=branch%3Amain)
 [![FreeBSD](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml/badge.svg?branch=main)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml?query=branch%3Amain)
@@ -18,7 +17,6 @@
 ### 预发布版（Dev，`-O0 -g3` 调试构建）
 
 [![GNU/Linux](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml/badge.svg?branch=Dev)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci.yml?query=branch%3ADev)
-[![GNU/Linux-i386](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-linux32.yml/badge.svg?branch=Dev)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-linux32.yml?query=branch%3ADev)
 [![MacOS-arm64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml/badge.svg?branch=Dev)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-arm64.yml?query=branch%3ADev)
 [![MacOS-x86_64](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml/badge.svg?branch=Dev)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-macos-x86_64.yml?query=branch%3ADev)
 [![FreeBSD](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml/badge.svg?branch=Dev)](https://github.com/cream-cn/expander2.haskell/actions/workflows/ci-freebsd.yml?query=branch%3ADev)
@@ -32,15 +30,15 @@
 
 预编译二进制在 [Releases](https://github.com/cream-cn/expander2.haskell/releases)：
 
-- `nightly-<UTC时间>-<短SHA>`：main 每轮 8 平台 CI 全绿后新建的独立预发布；每次一个 Release，不覆盖旧版本。
+- `nightly-<UTC时间>-<短SHA>`：main 每轮 7 平台 CI 全绿后新建的独立预发布；每次一个 Release，不覆盖旧版本。
 - `dev-latest`：Dev 分支的滚动预发布，产物为 `-O0 -g3`（不优化 + 调试符号）、未做 UPX 压缩，只用于复现崩溃和收集 dump。
 - `v*` 标签：正式版本，打标签时重新构建，产物与标签源码严格对应。
 
 每个平台一个 zip（`expander2-hs-<平台>.zip`），内含二进制、README 与 LICENSE。Windows 里是 `expander2-hs.exe`，其余平台是 `expander2-hs`。
 
-Linux x86_64 产物在 `ubuntu-latest`（24.04）上构建，要求 glibc ≥ 2.38；Linux i386 产物在 `ubuntu-22.04` 上构建，要求 glibc ≥ 2.35（32 位发行版普遍较旧，刻意用老 runner 压低下限）。更老的发行版请用 `build.sh` 在本机构建。
+Linux x86_64 产物在 `ubuntu-latest`（24.04）上构建，要求 glibc ≥ 2.38。更老的发行版请用 `build.sh` 在本机构建。
 
-Linux（x86_64 与 i386）和 Windows 产物在 CI 里用 UPX 5.3.1（`--best --lzma`）压缩后再打包；macOS 自 UPX 4.2 起被上游关闭支持，FreeBSD / OpenBSD / NetBSD 只有 i386 格式，这四个平台保持原样。UPX 只改可执行文件体积，运行行为不变（Windows 上个别杀毒软件可能对加壳产物误报）。
+Linux（x86_64）和 Windows 产物在 CI 里用 UPX 5.3.1（`--best --lzma`）压缩后再打包；macOS 自 UPX 4.2 起被上游关闭支持，FreeBSD / OpenBSD / NetBSD 只有 i386 格式，这四个平台保持原样。UPX 只改可执行文件体积，运行行为不变（Windows 上个别杀毒软件可能对加壳产物误报）。
 
 ## 声明
 
