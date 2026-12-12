@@ -5,10 +5,11 @@ module OmegaY.Parse
   , parseMatrix
   , matrixToString
   , parseBMCols
-  , digitsToInt
   ) where
 
+import Control.Monad (foldM)
 import Data.Char (isDigit, isSpace)
+import Data.Int (Int64)
 import Data.List (dropWhileEnd)
 import OmegaY.Matrix
 
@@ -18,37 +19,32 @@ parseSequence s =
   | part <- splitOn ',' s
   , let tok = filter (not . isSpace) part
   , not (null tok)
-  , Just v <- [stoi tok]
+  , Just v <- [parseIntStrict tok]
   ]
 
--- std::stoi semantics: optional sign, int32 overflow fails.
+-- std::stoi accepts a signed decimal prefix and throws on int32 overflow.
+-- Bound each step before narrowing, including on 32-bit GHC.
 parseIntStrict :: String -> Maybe Int
-parseIntStrict s0 =
-  let hs = dropWhile isSpace s0
-      (sign, rest0) = case hs of
-        ('-' : r) -> (-1, r)
-        ('+' : r) -> (1, r)
-        _ -> (1, hs)
-      (ds, _) = span isDigit rest0
-   in if null ds
-        then Nothing
-        else
-          let v = sign * digitsToInt ds
-           in if v < -2147483648 || v > 2147483647 then Nothing else Just v
+parseIntStrict text =
+  let (negative, rest) = case dropWhile isSpace text of
+        '-' : xs -> (True, xs)
+        '+' : xs -> (False, xs)
+        xs -> (False, xs)
+      lim = if negative then 2147483648 else 2147483647
+   in do
+     n <- decimalUpTo lim (takeWhile isDigit rest)
+     pure (fromIntegral (if negative then negate n else n))
 
-stoi :: String -> Maybe Int
-stoi s0 =
-  case s0 of
-    ('-' : rest) -> negate <$> unsigned rest
-    ('+' : rest) -> unsigned rest
-    _ -> unsigned s0
- where
-  unsigned s =
-    let (ds, _) = span isDigit s
-     in if null ds then Nothing else Just (digitsToInt ds)
+decimalUpTo :: Int64 -> String -> Maybe Int64
+decimalUpTo _ [] = Nothing
+decimalUpTo lim ds = foldM (addDigit lim) 0 ds
 
-digitsToInt :: String -> Int
-digitsToInt = foldl (\a c -> a * 10 + fromEnum c - fromEnum '0') 0
+addDigit :: Int64 -> Int64 -> Char -> Maybe Int64
+addDigit lim n c
+  | not (isDigit c) = Nothing
+  | n > (lim - digit) `quot` 10 = Nothing
+  | otherwise = Just (10 * n + digit)
+  where digit = fromIntegral (fromEnum c - fromEnum '0')
 
 splitOn :: Char -> String -> [String]
 splitOn sep s = go s
@@ -73,8 +69,9 @@ parseMatrix s =
    in if nr <= 0
         then (emptyMatrix, Nothing)
         else
-          let (cols, mterm) = secondPass nr s
-           in (fromColumns cols, mterm)
+          case secondPass nr s of
+            Nothing -> (emptyMatrix, Nothing)
+            Just (cols, mterm) -> (fromColumns cols, mterm)
 
 maxRowCount :: String -> Int
 maxRowCount = go 0 0 False
@@ -88,11 +85,11 @@ maxRowCount = go 0 0 False
     | c == ')' = go (if inParen && rowCnt > nr then rowCnt else nr) rowCnt False cs
     | otherwise = go nr rowCnt inParen cs
 
-secondPass :: Int -> String -> ([[Int]], Maybe Int)
+secondPass :: Int -> String -> Maybe ([[Int]], Maybe Int)
 secondPass nr s0 = go 0 [] Nothing (replicate nr 0) False s0
  where
-  go :: Int -> [[Int]] -> Maybe Int -> [Int] -> Bool -> String -> ([[Int]], Maybe Int)
-  go _ cols mterm _ _ [] = (reverse cols, mterm)
+  go :: Int -> [[Int]] -> Maybe Int -> [Int] -> Bool -> String -> Maybe ([[Int]], Maybe Int)
+  go _ cols mterm _ _ [] = Just (reverse cols, mterm)
   go row cols mterm cur hasDigit (c : rest) =
     case c of
       '(' -> go 0 cols mterm (replicate nr 0) False rest
@@ -102,16 +99,18 @@ secondPass nr s0 = go 0 [] Nothing (replicate nr 0) False s0
          in go 0 (col : cols) mterm (replicate nr 0) False rest
       '[' ->
         let ds = takeWhile isDigit rest
-         in (reverse cols, Just (if null ds then 0 else digitsToInt ds))
+         in do
+           term <- if null ds then Just 0 else decimalUpTo 2147483647 ds
+           pure (reverse cols, Just (fromIntegral term))
       _ | isDigit c ->
             -- C++ keeps a fixed 128-row column buffer: past the limit characters are still eaten, values are not
             if row >= 128
               then go row cols mterm cur hasDigit rest
-              else
+              else do
                 let prev = if not hasDigit || row >= nr then 0 else cur !! row
-                    v = 10 * prev + (fromEnum c - fromEnum '0')
-                    cur' = if row < nr then replaceAt row v cur else cur
-                 in go row cols mterm cur' True rest
+                v <- addDigit 2147483647 (fromIntegral prev) c
+                let cur' = if row < nr then replaceAt row (fromIntegral v) cur else cur
+                go row cols mterm cur' True rest
         | c == '-' -> go row cols mterm cur True rest
         | c `elem` " \t\n\r" -> go row cols mterm cur hasDigit rest
         | otherwise -> go row cols mterm cur False rest
@@ -135,9 +134,7 @@ matrixToString m term =
 parseBMCols :: String -> [[Int]]
 parseBMCols s =
   let body = takeWhile (/= '[') s
-   in [ [ digitsToInt ds | ds <- numberGroups col ]
-      | col <- parens body
-      ]
+   in maybe [] id (traverse (traverse (fmap fromIntegral . decimalUpTo 2147483647) . numberGroups) (parens body))
  where
   parens :: String -> [String]
   parens [] = []
