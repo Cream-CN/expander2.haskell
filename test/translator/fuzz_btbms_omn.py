@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""BTBMS / ωMN / ω-Y 三向互译器随机差分 + 往返校验。
-
-对照口径：
-
-  * 参考实现（Python ``134258a.py``）为唯一裁判；Haskell CLI 逐字节比对。
-  * 错误映射：参考 ``OutOfRange`` -> kRangeError；``ValueError`` / 解析失败 ->
-    kParseError；参考实现自身崩溃（IndexError 等）或超时 -> 按 kRangeError 口径。
-  * 任何 Haskell 侧非零退出、超时、stderr 输出都记为不一致。
-
+"""BTBMS / ωMN / ω-Y 三向互译器的校验
 用法：
     python3 test/translator/fuzz_btbms_omn.py [--bin .build-linux-b/expander2-hs] \
         [--trials 2000] [--seed 7]
