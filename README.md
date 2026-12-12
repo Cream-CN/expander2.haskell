@@ -71,7 +71,8 @@ BMS v1–v4 展开引擎（`Fam/Bms/BmsCore.hs`）修改自[kyodaisuu/basmat](ht
 
 转换器修改自zball的脚本
 
-TMS2.1(120822) 编写自 Alice（`TMS2.1-ne-rewritten.js`）
+TMS2.1，FDS由Alice定义
 
 ΩMN ver 1.1 试作 由 忆汐Re1i 与 GPT-6 Astra 定义
-Ω-Y 展开器 1.1.01 核心展开（`wSelfY 1.1.01`）真实作者不可考证
+Ω-Y 展开器 1.1.01 核心展开真实作者不可考证
+

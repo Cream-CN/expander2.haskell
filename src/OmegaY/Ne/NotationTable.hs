@@ -82,6 +82,9 @@ groupsMeta =
   , ( "FOS"
     , "FOS"
     , "FOS: ordinal sequence kernel + bFOS first-order fragment" )
+  , ( "FDS"
+    , "FDS"
+    , "FDS fan-descendant sequence: address sequence expansion" )
   ]
 
 groupById :: [(String, String)]
@@ -173,6 +176,8 @@ groupById =
   , ("pv812-remdump-map0", "FOS"), ("pv812-remdump-map1", "FOS")
   , ("pv812-remdump-drop-del", "FOS"), ("pv812-remdump-drop-zero", "FOS")
   , ("pv812-remdump-ret1", "FOS"), ("pv812-remdump-retmax", "FOS")
+  -- FDS
+  , ("fds-fan-descendant-20261212", "FDS")
   ]
 
 neGroupMeta :: String -> Maybe (String, String)
