@@ -3,7 +3,7 @@ module OmegaY.Fam.Dbms.S2Dbms (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common
 
-data H = H !Int !Int deriving (Show) -- h0, h1
+data H = H !Int !Int deriving (Show)  -- h0, h1
 data E = E !Int !H deriving (Show)
 type Col = [E]
 type Expr = [Col]

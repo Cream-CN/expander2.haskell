@@ -1,8 +1,4 @@
--- | 交互提示符（REPL）。
---
---   expander2-hs            # 无参数且 stdin 为终端 → 进入本提示符（也可 --repl 强制）
---
--- 其他命令见 'printHelp'。以 @--@ 开头的行原样交给 CLI 参数解析（'OmegaY.Cli.cliRun'）。
+-- Interactive prompt; lines starting with -- go to the CLI parser.
 module OmegaY.Repl
   ( runRepl
   , replPrompt
@@ -15,7 +11,7 @@ import Data.Maybe (listToMaybe)
 import System.IO
 import System.Timeout (timeout)
 
-import OmegaY.Cli (cliRun)
+import OmegaY.Cli (cliRun, intArg)
 import OmegaY.ErrorText (isErrorOutput)
 import OmegaY.Ne.NotationTable
 import OmegaY.Translator
@@ -39,7 +35,6 @@ runRepl = do
           cont <- dispatchLine line
           if cont then loop else pure ()
 
--- | 简单分词：支持双引号包裹含空格的参数。
 tokenize :: String -> [String]
 tokenize = go
   where
@@ -52,11 +47,6 @@ tokenize = go
       | otherwise =
           let (tok, rest) = break (\x -> x == ' ' || x == '\t') (c : cs)
            in tok : go rest
-
-readInt :: String -> Maybe Int
-readInt s = case reads s :: [(Int, String)] of
-  [(n, "")] -> Just n
-  _ -> Nothing
 
 dispatchLine :: String -> IO Bool
 dispatchLine raw = case tokenize raw of
@@ -84,11 +74,9 @@ dispatchLine raw = case tokenize raw of
           pure True
     _ -> putStrLn ("unknown command: " ++ cmd ++ " (type help for the command list)") >> pure True
 
--- | REPL 不能像管道那样从 stdin 读表达式，否则会卡住提示符，所以要求内联给出。
 hasInlineInput :: [String] -> Bool
 hasInlineInput = any (`elem` ["--expr", "--file"])
 
--- | 自检：为每个记号生成默认表达式并试展开一次，报告不能解析的条目。
 checkDefaults :: IO ()
 checkDefaults = do
   putStrLn (" total " ++ show (length neAll) ++ " notations; checking default expressions one by one (with timeout)")
@@ -117,8 +105,6 @@ checkDefaults = do
           Left err -> putStrLn ("BADT\t" ++ neId n ++ "\tterm=" ++ show t ++ "\t" ++ take 30 err)
           Right out | isErrOut out -> putStrLn ("BADT\t" ++ neId n ++ "\tterm=" ++ show t ++ "\t" ++ take 30 out)
           Right _ -> pure ()
-    -- 只有明确的错误文案才算失败；正常输出里的诊断文本不参与判定。
-    -- 错误文案判定统一走 OmegaY.ErrorText（前端过滤器共用同一张表）。
     isErrOut = isErrorOutput
 
     pick _ _ [] = pure Nothing
@@ -184,14 +170,20 @@ defaultParamOf n = case neParam n of
 doExpand :: String -> String -> [String] -> IO ()
 doExpand ident expr more = case neById ident of
   Nothing -> putStrLn "ERR_NO_NOTATION"
-  Just n -> do
-    let term = maybe 1 id (listToMaybe more >>= readInt)
-        param = case drop 1 more of
-          (p : _) -> maybe (defaultParamOf n) id (readInt p)
-          _ -> defaultParamOf n
-    case neExpand n expr term param of
+  Just n ->
+    case terms (defaultParamOf n) more of
       Left err -> putStrLn ("ERR:" ++ err)
-      Right out -> putStrLn out
+      Right (term, param) ->
+        case neExpand n expr term param of
+          Left err -> putStrLn ("ERR:" ++ err)
+          Right out -> putStrLn out
+  where
+    terms p [] = Right (1, p)
+    terms p [t] = do
+      term <- intArg "term" t
+      Right (term, p)
+    terms _ [t, p] = (,) <$> intArg "term" t <*> intArg "param" p
+    terms _ _ = Left "too many arguments; expected [term] [param]"
 
 doTranslate :: String -> String -> IO ()
 doTranslate ident expr = case byTranslatorId ident of

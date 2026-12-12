@@ -4,7 +4,7 @@ module OmegaY.Fam.Dbms.SOmega2 (expandText, expandAlter) where
 import OmegaY.Fam.Dbms.Common
 import OmegaY.Safe (headDef)
 
-data HP = HP !Bool !Int deriving (Show) -- higher, num
+data HP = HP !Bool !Int deriving (Show)  -- higher, num
 data HE = HE !Int !HP deriving (Show)
 type Height = [HE]
 data E = E !Int !Height deriving (Show)
@@ -149,7 +149,6 @@ computeNewH h expr r =
     hv (HE x _) = x
     hp (HE _ x) = x
 
--- parse
 parseHPos :: String -> Maybe (HP, String)
 parseHPos t =
   let s1 = skipSp t

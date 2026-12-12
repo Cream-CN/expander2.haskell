@@ -1,4 +1,3 @@
--- 对应 C++ aw2mn_share.hpp
 module OmegaY.Fam.Aw2mn.Aw2mnShare
   ( Entry(..)
   , Column
@@ -20,7 +19,6 @@ module OmegaY.Fam.Aw2mn.Aw2mnShare
 import Data.List (foldl')
 import OmegaY.Safe (headDef)
 
--- 数据类型
 
 data Entry = Entry
   { eValue :: Int
@@ -44,7 +42,6 @@ data SubtractKind = V2 | V3
 kParseFail :: String
 kParseFail = "parse failed; check for full-width parentheses, commas or semicolons"
 
--- 比较
 
 numCompare :: Int -> Int -> Int
 numCompare a b = case compare a b of { LT -> -1; EQ -> 0; GT -> 1 }
@@ -73,7 +70,6 @@ mountainCompare a b = lexCompare a b columnCompare
 verticalCompare :: Vertical -> Vertical -> Int
 verticalCompare a b = lexCompare a b mountainCompare
 
--- 谓词
 
 mountainIsLimit :: Expr -> Bool
 mountainIsLimit m = not (null m) && not (null (last m))
@@ -81,7 +77,6 @@ mountainIsLimit m = not (null m) && not (null (last m))
 mountainIsOne :: Expr -> Bool
 mountainIsOne m = length m == 1 && null (headDef [] m)
 
--- 显示
 
 isOmegaSep :: Sep -> Bool
 isOmegaSep sep =
@@ -109,7 +104,6 @@ columnDisplay c = "(" ++ concatMap entryDisplay c ++ ")"
 mountainDisplay :: Expr -> String
 mountainDisplay m = concatMap columnDisplay m
 
--- 解析
 
 omegaSep :: Sep
 omegaSep = [[], [Entry 1 [[]] False]]
@@ -228,7 +222,6 @@ parse s0 = case go s0 0 of
               (rest, i3) <- parseUnparenEntries s i2
               Just (e : rest, i3)
 
--- 山结构辅助
 
 verticalIncrease :: Vertical -> Sep -> Vertical
 verticalIncrease v m =
@@ -264,7 +257,6 @@ parent a v (i, j) =
       targetJ = findIndexBelowRow (v !! targetColumn) ((v !! i) !! j)
    in (targetColumn, targetJ)
 
--- S 函数
 
 sFunc :: Expr -> Int -> Int -> Sep
 sFunc a i j
@@ -273,14 +265,11 @@ sFunc a i j
       let e = (a !! i) !! j
        in if eMark e then eSep e else sFunc a i (j - 1)
 
--- 工具：更新 Expr 的指定列
 
 updateColumn :: Expr -> Int -> Column -> Expr
 updateColumn a i newCol = take i a ++ [newCol] ++ drop (i + 1) a
 
--- subtract1
 
--- 返回 (新 Expr, 追加到 rightmost 的 entries 列表)
 subtract1 :: Expr -> VV -> SubtractKind -> (Expr, [Entry])
 subtract1 a0 v0 kind =
   let rightmost = length a0 - 1
@@ -357,15 +346,13 @@ subtract1 a0 v0 kind =
                            then (aPopped, entries ++ [Entry topRightValue truncated False])
                            else (aPopped, [])
 
--- get_references
 
 getReferences :: Expr -> [Vertical] -> (Int, [Maybe Int])
 getReferences a rtops =
   let verticals = columnVerticals (last a)
-      verticals' = [] : verticals  -- insert empty at beginning
+      verticals' = [] : verticals
       n = length rtops
-      -- 对齐 C++：命中时覆盖当前 rtops[j] 槽位（j 不前进），未命中时封存并 j++。
-      -- doneRev 头部 = rtops[j-1]；pending 为当前 rtops[j] 累积值。
+-- A hit overwrites rtops[j] without advancing j; a miss seals it and advances.
       loop i j doneRev pending len
         | i >= length verticals' || j >= n =
             let rest = replicate (n - j - 1) Nothing
@@ -377,14 +364,13 @@ getReferences a rtops =
             loop i (j + 1) (pending : doneRev) Nothing len
    in loop 0 0 [] Nothing 0
 
--- extend
 
 extend :: Expr -> Bool -> Bool -> SubtractKind -> Expr
 extend a0 isSmall weak kind =
   let rightmost = length a0 - 1
       topmost = length (a0 !! rightmost) - 1
    in if topmost < 0
-        then a0  -- empty rightmost column, nothing to extend
+        then a0
         else extend' a0 isSmall weak kind rightmost topmost
 
 extend' :: Expr -> Bool -> Bool -> SubtractKind -> Int -> Int -> Expr
@@ -429,11 +415,9 @@ extend' a0 isSmall weak kind rightmost topmost =
             rows = [ if i == brI then brRow else computeRow i | i <- [0 .. rightmost] ]
          in rows
 
-      -- subtract1
       (aAfterSub, addedEntries) = subtract1 a0 v0 kind
       a = updateColumn aAfterSub rightmost ((aAfterSub !! rightmost) ++ addedEntries)
 
-      -- get_references
       (refsLength, refs) = getReferences a topVerticals
 
       refValue idx
@@ -543,7 +527,6 @@ extend' a0 isSmall weak kind rightmost topmost =
          in updatedCol
    in finalA
 
--- expand
 
 expand :: Expr -> Int -> Bool -> Bool -> SubtractKind -> Expr
 expand a0 index shorter weak kind =
@@ -555,7 +538,6 @@ expand a0 index shorter weak kind =
         then take (length a1 - 1) a1
         else extend a1 True weak kind
 
--- 值域校验
 
 validValueRange :: Expr -> Bool
 validValueRange e =

@@ -1,4 +1,3 @@
--- 对应 C++ notation/tm1ynss.hpp
 module OmegaY.Fam.M1ynss.Tm1
   ( Node(..)
   , Column(..)
@@ -265,7 +264,6 @@ parseNode topLevel n = do
         Just e -> return e
         Nothing -> parseCols
   where
-    -- 裸数字 / ω / w：命中则直接返回（C++ 提前 return，不再解析后续列）。
     bareNumber = do
       sp
       mb <- peek

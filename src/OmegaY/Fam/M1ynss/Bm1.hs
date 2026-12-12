@@ -1,4 +1,3 @@
--- 对应 C++ notation/bm1ynss.hpp
 module OmegaY.Fam.M1ynss.Bm1
   ( expandAbs
   , expandRel
@@ -13,7 +12,6 @@ data ACol = ACol { aA :: Maybe Int, aSub :: [ACol] }
 
 data RKeyCol = RKeyCol { kLow :: [(Bool, Int)], kSub :: [RKeyCol] }
 
--- 基础谓词
 
 brIsLimit :: Node -> Bool
 brIsLimit e =
@@ -39,7 +37,6 @@ lastNonneg v = go (length v - 1)
       | v !! i >= 0 = i
       | otherwise = go (i - 1)
 
--- 下层父（j=0..n-1），abs/rel 共用。stack/pstack 在同节点内随列增长（不 resize）。
 
 brLower :: Node -> Int -> [Column] -> [[Int]] -> [BPCol]
 brLower e n outerCols outerParrs =
@@ -76,7 +73,6 @@ brLower e n outerCols outerParrs =
                           else (parrStack !! p) !! (jj - 1)
                in walk arr pNext jj vv
 
--- abs：同趟求顶层父（绝对 step 比较 + 排除祖先链）
 
 brAbs :: Node -> Int -> [Column] -> [[Int]] -> [Int] -> [BPCol]
 brAbs e n outerCols outerParrs forbidden =
@@ -120,7 +116,6 @@ brAbs e n outerCols outerParrs forbidden =
           let pNext = if n == 0 then p - 1 else (extParrs !! p) !! (n - 1)
            in topWalk extCols extParrs forbidden pNext stepV
 
--- rel：阈值树 / 相对 key / fill_top
 
 brBoolCmp :: Bool -> Bool -> Int
 brBoolCmp a b = (if a then 1 else 0) - (if b then 1 else 0)
@@ -238,7 +233,6 @@ brFillTop e pt n outerParrs keys outer =
           pc = BPCol parr' subP
        in extParrs `seq` allKeys `seq` (extParrs, allKeys, pc : builtAcc)
 
--- 层 / 根 / 提升向量
 
 brTailLayer :: Node -> Int
 brTailLayer e
@@ -288,7 +282,6 @@ brAscensionVector e r b tailLayer =
       back = Prelude.last st
    in [cArr back !! j - cArr (st !! r) !! j | j <- [0 .. b - 1]]
 
--- 复制 / 提升
 
 cloneSlice :: Node -> Int -> Node
 cloneSlice e from =
@@ -327,7 +320,6 @@ brAscendReplace e tail tl aTree vVec w =
             _ -> Nothing
        in Column newArr (brAscendReplace (cStep col) tail ntl subA vVec w)
 
--- FS
 
 brComputeParents :: Node -> Int -> Bool -> [BPCol]
 brComputeParents e n rel =
@@ -377,7 +369,6 @@ brFs e index n rel
           result = foldl addWave makeNode [index, index - 1 .. 1]
        in brAscendReplace e result (Just tLayer) (Just aTree) vVec 0
 
--- 显示（严格版）
 
 brIsOneColumn :: Column -> Bool
 brIsOneColumn c =
@@ -413,7 +404,6 @@ brRender e topLevel
                 else concatMap brColumnDisplay cols
   | otherwise = concatMap brColumnDisplay (nCols e)
 
--- 入口
 
 expandBm :: Bool -> String -> Int -> Int -> String
 expandBm rel text term n0 =

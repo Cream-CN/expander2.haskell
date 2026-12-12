@@ -1,5 +1,4 @@
--- 互译器唯一登记处：顺序即 CLI 与 UI 下拉框的顺序。新增一条要同时补 golden 用例，
--- 流程见 docs/互译器规范.md。
+-- Translator registry; order is CLI and UI order.
 module OmegaY.Translator
   ( Translator (..)
   , translators

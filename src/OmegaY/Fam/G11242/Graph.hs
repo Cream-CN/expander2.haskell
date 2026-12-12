@@ -1,4 +1,3 @@
--- 对应 C++ notation/graph11242.hpp
 module OmegaY.Fam.G11242.Graph
   ( rpdNotation
   , ardNotation
@@ -25,7 +24,7 @@ data Kind = RPD | ARD | ARD2
   deriving (Eq)
 
 type Graph = [[Edge]]
-type Budget = (Int, Int) -- (work, copied)
+type Budget = (Int, Int)  -- (work, copied)
 
 kWidth, kCells :: Int
 kWidth = 8192

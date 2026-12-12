@@ -1,4 +1,3 @@
--- 对应 C++ notation/blm.hpp
 module OmegaY.Fam.Bmlike.Blm
   ( expandText
   ) where
@@ -53,8 +52,7 @@ blmExpand input a = runST $ do
         | otherwise = (b !! cc) !! rr
 
   sharedArr <- newArray (0, d2) 0 :: ST s (STUArray s Int Int)
-  -- b2 各列共享同一个 STUArray：b2Write 写的是同一块存储，读取结果取决于
-  -- C++ 原实现的覆盖顺序。不要改成每列独立数组，否则与参考实现不一致。
+-- All b2 columns share one STUArray; read order follows the C++ overwrite order. Do not split per column.
   b2Ref <- newSTRef (replicate (d3 + 1) sharedArr)
   cRef <- newSTRef (replicate (d2 + 2) 0)
   c2Ref <- newSTRef (replicate (d3 + 2) 0)
@@ -124,7 +122,6 @@ blmExpand input a = runST $ do
                       else writeSTRef d19Ref 0
                 loopD6 d4 d5 (d6 + 1)
               else
-                -- C++ else: d6 = d4; 随后 for 递增退出 d6 循环
                 pure ()
 
       loopD11 d4 d5 d11

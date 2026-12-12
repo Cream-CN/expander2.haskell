@@ -1,4 +1,3 @@
--- 对应 C++ notation/bhm.hpp
 module OmegaY.Fam.Bmlike.Bhm
   ( expandFs
   , expandAlter
@@ -47,8 +46,6 @@ ascensionThresholds :: [[Int]] -> Int -> [Int] -> Int -> [Int]
 ascensionThresholds pTab r roots b = result
  where
   nc = length pTab
-  -- 按列号递增前向填充：父列 pp < i，其阈值已在 result 中算出
-  -- （对齐 C++ result[pp]）；不再每次整表递归重算。
   result = [ res i | i <- [0 .. nc - 1] ]
   res i
     | i == r = b

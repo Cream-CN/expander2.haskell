@@ -1,4 +1,3 @@
--- 对应 C++ notation/ipd11242.hpp
 module OmegaY.Fam.G11242.Ipd
   ( ipdNotation
   , expandIpd
@@ -450,7 +449,6 @@ appendAt :: Int -> [a] -> [[a]] -> [[a]]
 appendAt i xs cols =
   take i cols ++ [cols !! i ++ xs] ++ drop (i + 1) cols
 
--- 解析
 
 parseIpd :: String -> M Core Graph
 parseIpd raw = do

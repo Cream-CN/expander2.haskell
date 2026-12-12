@@ -1,8 +1,9 @@
 module OmegaY.Fam.Tree.Family (familyNotations) where
-import OmegaY.Notation.Types (Notation, textNotation)
+import OmegaY.Notation.Types (Notation, textNotation, textAlterNotation)
 import qualified OmegaY.Fam.Tree.Tbm as Tbm
 import qualified OmegaY.Fam.Tree.Tupms as Tupms
 import qualified OmegaY.Fam.Tree.Btbm as Btbm
+import qualified OmegaY.Fam.Tree.Tms21 as Tms21
 
 familyNotations :: [Notation]
 familyNotations =
@@ -11,4 +12,5 @@ familyNotations =
   , textNotation "btbm" "BTBM Bubby3 transfinite Bashicu matrix" [] Btbm.btbmExpandText ""
   , textNotation "btbm-weak" "BTBM-weak weak Bubby3 transfinite Bashicu matrix" [] Btbm.btbwExpandText ""
   , textNotation "bbm" "BBM branch Bashicu matrix" [] Btbm.bbmExpandText ""
+  , textAlterNotation "tms2.1.120822" "TMS2.1 Tree Matrix System 2.1.120822" [] Tms21.expandText Tms21.expandText ""
   ]

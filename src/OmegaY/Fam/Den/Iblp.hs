@@ -1,4 +1,3 @@
--- 对应 C++ notation/iblp.hpp
 module OmegaY.Fam.Den.Iblp
   ( expandText
   , expandTextAlter
@@ -7,7 +6,6 @@ module OmegaY.Fam.Den.Iblp
 import OmegaY.Fam.Den.Share
 import OmegaY.Safe (headDef, tailDef)
 
--- 类型与显示
 
 type Den3Row = [DenEntry]
 
@@ -27,7 +25,6 @@ toString e = concatMap rowStr (d3Rows e)
   joinComma [x] = x
   joinComma (x : xs) = x ++ "," ++ joinComma xs
 
--- 解析
 
 parse :: String -> Maybe Den3Expr
 parse s0 = do
@@ -50,7 +47,6 @@ parse s0 = do
                     let s4 = skipSpaces (drop 1 s3)
                     (step, s5) <- parseDigits s4
                     loop s5 (acc ++ [DenEntry step False : entries])
-  -- 括号内允许为空。
   parseEntries s acc
     | null s || peek s == ')' = Just (acc, s)
     | otherwise = do
@@ -62,7 +58,6 @@ parse s0 = do
           then parseEntries (skipSpaces (drop 1 s3)) (acc ++ [DenEntry v marked])
           else Just (acc ++ [DenEntry v marked], s3)
 
--- 展开核心
 
 cut :: Den3Expr -> Den3Expr
 cut raw
@@ -148,7 +143,6 @@ copy raw flag =
   setAt idx v xs = [ if k == idx then v else x | (k, x) <- zip [0 ..] xs ]
   setMarked row j =
     [ if k == j then e { deMarked = True } else e | (k, e) <- zip [0 ..] row ]
-  -- 在新表达式 rows 上处理目标行 target（目标行下标 = i+offset）
   migrate rows active row target i offset begin a1 =
     let iTarget = i + offset
      in foldl (go iTarget) target (zip [0 ..] row)
@@ -310,7 +304,6 @@ expand raw fsTerm longer
                          in if longer
                               then (copy e0 1, length (d3Rows e0))
                               else (cut e0, -1)
-                  -- while 循环（C++ 手动 r += |T|）
                   loop (expr, rec) r
                     | r >= length (d3Rows expr) = (expr, rec)
                     | otherwise =
@@ -359,9 +352,7 @@ expand raw fsTerm longer
      in if headDef 0 t' > pr then buildT e row t' pr else t'
   setAt idx v xs = [ if k == idx then v else x | (k, x) <- zip [0 ..] xs ]
 
--- 极限
 
--- 公共入口
 
 expandTextImpl :: String -> Int -> Bool -> String
 expandTextImpl text term longer =

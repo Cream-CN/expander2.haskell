@@ -1,7 +1,4 @@
--- BTBMS / ωMN / ω-Y 三向互译，取自 Python 参考实现 134258a.py，覆盖 [0, V(ω²))。
--- 文本约定：BTBMS / ωMN 是括号列写法，ω-Y 是裸逗号分隔的正整数。
--- 错误：超出覆盖范围 -> kRangeError，其余解析失败 -> kParseError；空串也算解析失败，
--- 这点与 Python 参考有意不同。全程 Integer，不依赖定宽溢出。
+-- BTBMS/omegaMN/omega-Y translator, ported from the Python reference 134258a.py; covers [0, V(omega^2)).
 module OmegaY.Translator.BtbmsOmn
   ( btbmsToOmn
   , omnToBtbms
@@ -18,7 +15,6 @@ import Data.Maybe (fromMaybe, listToMaybe)
 import OmegaY.Translator.Types (kParseError, kRangeError)
 import OmegaY.Safe (headDef, tailDef, headMaybe)
 
--- 内部错误通道：ErrParse 对应 Python ValueError / 解析失败；ErrRange 对应 OutOfRange。
 
 data Err = ErrParse | ErrRange
   deriving (Eq)
@@ -27,8 +23,6 @@ errText :: Err -> String
 errText ErrParse = kParseError
 errText ErrRange = kRangeError
 
--- Block = (v, t)：omega 块的有限行值序列 v + 尾系数 t；MultiCol = [Block] 是一列的分层
--- 表示。BtExpr / MnExpr 都是 (父列, 高度或 sep) 的列列表。
 
 type Block = ([Integer], Integer)
 type MultiCol = [Block]
@@ -63,9 +57,9 @@ boundMn = case parseMn boundOmn of
   Right v -> v
   Left _ -> []
 
--- 安全小工具
 
 at :: [a] -> Int -> Maybe a
+at _ i | i < 0 = Nothing
 at xs i = listToMaybe (drop i xs)
 
 blkAt :: MultiCol -> Int -> Block
@@ -96,7 +90,6 @@ cmpPair :: Ordering -> Ordering -> Ordering
 cmpPair EQ o = o
 cmpPair o _ = o
 
--- 解析器
 
 parseBt :: String -> Either Err BtExpr
 parseBt s =
@@ -183,7 +176,6 @@ parseMn s = go 0 []
                         then Left ErrParse
                         else entries p2 cols ((parent, sep) : acc)
 
--- 序列化
 
 showBt :: BtExpr -> String
 showBt = concatMap showCol
@@ -199,7 +191,6 @@ showMn = concatMap showCol
     showCol c = "(" ++ concatMap showEntry c ++ ")"
     showEntry (p, d) = replicate (fromIntegral d + 1) ',' ++ show (p + 1)
 
--- MultiCol 代数
 
 norm :: [Block] -> MultiCol
 norm blocks =
@@ -226,9 +217,9 @@ cmpMc a b = cmpBlocks 0
           let (va, ta) = blkAt a blk
               (vb, tb) = blkAt b blk
               n = max (length va) (length vb)
-           in cmpRows 0 n va ta vb tb
+           in cmpPair (cmpRows 0 n va ta vb tb) (cmpBlocks (blk + 1))
     cmpRows i n va ta vb tb
-      | i >= n = cmpPair (compare ta tb) EQ
+      | i >= n = compare ta tb
       | otherwise =
           let xa = case at va i of
                 Just v -> v
@@ -313,7 +304,6 @@ truncAndUnpack c k1 =
        in norm (([val c 0 i | i <- [0 .. k1 - 1]] ++ v1, t1) : drop 2 c)
     else norm [([val c 0 i | i <- [0 .. k1 - 1]], 0)]
 
--- 父项表
 
 toParents :: [MultiCol] -> Either Err Parents
 toParents layers = go [] 0
@@ -334,7 +324,6 @@ toParents layers = go [] 0
                 buildWp parents j pBlks b vb tb fp >>= \wp ->
                   buildBlocks parents j blks (pBlks ++ [(fp, wp)]) (b + 1)
 
-    -- 有限行父项链
     buildFp parents j pBlks b vb tb k fp
       | k >= length vb = Right fp
       | otherwise =
@@ -348,7 +337,9 @@ toParents layers = go [] 0
            in walkFp parents j b k v p0 >>= \p ->
                 buildFp parents j pBlks b vb tb (k + 1) (fp ++ [p])
 
-    walkFp parents j b k v mp = walk 256 mp
+    -- Each parent is strictly left of its child. Column j allows j visits
+    -- (including column 0); an arbitrary 256-step limit rejects wide inputs.
+    walkFp parents j b k v mp = walk j mp
       where
         walk _ Nothing = Left ErrParse
         walk n (Just p)
@@ -368,7 +359,6 @@ toParents layers = go [] 0
            in if k - 1 < length pfp then Just (pfp !! (k - 1)) else pwp
       | otherwise = Nothing
 
-    -- 弱父（omega 父）链
     buildWp parents j pBlks b vb tb fp =
       if tb <= 0
         then Right Nothing
@@ -382,7 +372,7 @@ toParents layers = go [] 0
                     Nothing -> Nothing
            in walkWp parents j b k tb p0 >>= \p -> Right (Just p)
 
-    walkWp parents j b k tb mp = walk 256 mp
+    walkWp parents j b k tb mp = walk j mp
       where
         walk _ Nothing = Left ErrParse
         walk n (Just p)
@@ -425,7 +415,7 @@ ancMasks0 parents start stop k = go (start + 1) []
            in go (j + 1) (masks ++ [bits1])
 
 rowKAncIs0 :: Parents -> Int -> Int -> Int -> Bool
-rowKAncIs0 parents idx k target = walk 256 (Just idx)
+rowKAncIs0 parents idx k target = walk (idx + 1) (Just idx)
   where
     walk _ Nothing = False
     walk n (Just p)
@@ -436,7 +426,6 @@ rowKAncIs0 parents idx k target = walk 256 (Just idx)
               np = if k < length fp0 then Just (fp0 !! k) else wp0
            in walk (n - 1) np
 
--- 块级展开与逆
 
 eqMc :: MultiCol -> MultiCol -> Bool
 eqMc a b = cmpMc a b == EQ
@@ -610,7 +599,6 @@ firstJust f (x : xs) = case f x of
   Just y -> Just y
   Nothing -> firstJust f xs
 
--- 关联表：t_sh 键 (列, 块)，f_sh 键 (列, 块, 行)。
 type TMap = [((Int, Int), Bool)]
 type FMap = [((Int, Int, Int), Bool)]
 
@@ -942,7 +930,6 @@ undoExpandWBlock matrix b = go matrix (length matrix - 1)
                                              else take yIdx cols ++ repl ++ drop stop cols
                                      go cols' (j - 1)
 
--- 普通列 <-> 三角列
 
 expandAt :: [MultiCol] -> Int -> Int -> MultiCol -> Int -> Either Err ([MultiCol], Bool)
 expandAt cols j k1 y end = do
@@ -1071,8 +1058,9 @@ ordToTriStage3 matrix = go matrix 0
                           threshold = norm [(fst (y !! 0) ++ [1], 0)]
                       stageNormal cols j k k1 y headC xW threshold
 
-    -- 非 tail==1 的普通列主流程。
     stageNormal cols j k k1 y headC xW threshold
+      -- Recheck the local bound after each insertion, not just on input.
+      | j + 1 < length cols && cmpMc (cols !! (j + 1)) xW == GT = Left ErrRange
       | j + 1 >= length cols || not (eqMc (cols !! (j + 1)) xW) = do
           let s = j + 1
           cols' <-
@@ -1349,49 +1337,46 @@ triToOrdStage3 matrix = go matrix (length matrix - 1)
             else branchKPos cols j k k1 y headC xW yW z
 
     branchK0 cols j k k1 y headC xW yW z = do
-      (yIdx, s) <-
+      -- A tall continuation has a synthetic headC at j+2 (inserted by
+      -- stageNormal). Its prefix ends before headC. If shiftedHead follows
+      -- yW instead, headC was already present and must be preserved.
+      match <-
         if j + 2 < length cols && eqMc (cols !! (j + 2)) headC
           then do
             let yIdx = j + 3
             if yIdx >= length cols || not (eqMc (cols !! yIdx) y)
-              then Right (-1, -1)
+              then Right Nothing
               else
                 if yIdx + 2 >= length cols || not (eqMc (cols !! (yIdx + 1)) yW)
-                  then Right (-1, -1)
+                  then Right Nothing
                   else do
                     shiftedHead <- inc0 headC 1
                     let cAfter = cols !! (yIdx + 2)
                     if (snd (cAfter !! 0) > 0 || length (fst (cAfter !! 0)) > 1)
                       && val cAfter 0 0 == 3
-                      then Right (yIdx, yIdx + 2)
+                      then Right (Just (j + 2, yIdx, yIdx + 2))
                       else
                         if not (eqMc cAfter shiftedHead)
-                          then Right (-1, -1)
-                          else Right (yIdx, yIdx + 3)
+                          then Right Nothing
+                          else Right (Just (yIdx, yIdx, yIdx + 3))
           else
             let m = countXW cols (j + 1) xW
                 yIdx = j + 1 + m
              in if yIdx >= length cols || not (eqMc (cols !! yIdx) y)
-                  then Right (-1, -1)
+                  then Right Nothing
                   else
                     let m2 = countEq cols (yIdx + 1) yW
                     in if m2 /= m
-                         then Right (-1, -1)
-                         else Right (yIdx, yIdx + 1 + m)
-      if yIdx < 0
-        then go cols (j - 1)
-        else
-          let s = s
-           in if s >= length cols || cmpMc (cols !! s) z == LT
-                then go cols (j - 1)
-                else do
-                  let stop = extendThresh cols s z
-                  (repl, end, keep) <- undoTail cols j k yIdx s stop
-                  let cols' =
-                        if keep
-                          then take yIdx cols ++ repl ++ drop yIdx cols
-                          else take yIdx cols ++ repl ++ drop end cols
-                  go cols' (j - 1)
+                         then Right Nothing
+                         else Right (Just (yIdx, yIdx, yIdx + 1 + m))
+      case match of
+        Just (prefix, yIdx, s)
+          | s < length cols && cmpMc (cols !! s) z >= EQ -> do
+              let stop = extendThresh cols s z
+              (repl, end, keep) <- undoTail cols j k yIdx s stop
+              let cols' = take prefix cols ++ repl ++ drop (if keep then yIdx else end) cols
+              go cols' (j - 1)
+        _ -> go cols (j - 1)
 
     branchKPos cols j k k1 y headC xW yW z = do
       let endW = extendThresh cols (j + 1) xW
@@ -1595,7 +1580,6 @@ unfoldWRuns cols j k k1 xW xwBound subStart subStop allowFinal mCtxStop pSub _pW
           advance pSub' (i + 1)
       | otherwise = i
 
--- 桥接：BTBMS <-> MultiCol <-> ωMN
 
 cmpBtExpr :: BtExpr -> BtExpr -> Ordering
 cmpBtExpr a b = cmpList cmpCol a b
@@ -1671,7 +1655,8 @@ mnToLayers mn = go [] 0
           else
             if sep == 1
               then
-                if idx /= length col - 1
+                -- col is the remaining suffix, not the original column.
+                if not (null rest)
                   then Left ErrRange
                   else
                     if tail_ (layers !! fromIntegral p) 0 > 0
@@ -1805,10 +1790,28 @@ mnCompToBt comp = do
             then Left ErrRange
             else Right bt
 
+-- The first row for which the previous column is not the parent must
+-- have depth <= that previous depth. Until then its depth is exactly one
+-- greater. Compare the whole column to this upper envelope, including
+-- implicit zero blocks. A jump over the bound would otherwise move in
+-- lockstep with each inserted head, so expansion need never advance.
+validateSteps :: [MultiCol] -> Either Err ()
+validateSteps (x : rest@(c : _))
+  | cmpMc c upper /= GT = validateSteps rest
+  | or (zipWith (<) run (drop 1 run)) = Left ErrParse
+  | otherwise = Left ErrRange
+  where
+    upper = [(map (+ 1) vs, t + 1) | (vs, t) <- take (length c) (x ++ repeat ([], 0))]
+    -- Distinguish a rising chain inside a skipped first-row interval
+    -- (malformed parents) from an unsupported, non-standard column.
+    run = takeWhile (> val x 0 0 + 1) [val col 0 0 | col <- rest]
+validateSteps _ = Right ()
+
 ordinaryToTriangular :: [MultiCol] -> Either Err [MultiCol]
 ordinaryToTriangular matrix
   | null matrix = Right []
   | otherwise = do
+      validateSteps matrix
       let bMax = maximum (map length matrix)
       cur <- foldM step matrix [bMax - 1, bMax - 2 .. 1]
       ordToTriStage3 cur
@@ -1832,7 +1835,6 @@ triangularToOrdinary matrix
           c2 <- undoExpandFinBlock c1 (b + 1)
           loop c2 (b + 1) bMax
 
--- ω-Y <-> ωMN 山脉互译
 
 vcmp :: [Integer] -> [Integer] -> Ordering
 vcmp a b
@@ -1861,7 +1863,6 @@ dimDiff c1 c2 = go (max (length c1) (length c2) - 1)
               v2 = if d < length c2 then c2 !! d else 0
            in if v1 /= v2 then d else go (d - 1)
 
--- 前向山图节点：ld=左父，ru=右上，rd=右下。
 data YNode = YNode
   { ynVal :: Maybe Integer
   , ynX :: Int
@@ -1966,7 +1967,6 @@ updateNode :: Ref -> [(Int, YNode)] -> (YNode -> YNode) -> [(Int, YNode)]
 updateNode (col, key) nodes f =
   map (\(k, n) -> if k == key then (k, f n) else (k, n)) nodes
 
--- 反向山图节点：pnode 为指向左列父节点的引用。
 data RNode = RNode
   { rnVal :: Maybe Integer
   , rnX :: Int
@@ -2068,7 +2068,6 @@ setVal nodes k v = Right (map (\(kk, n) -> if kk == k then (kk, n {rnVal = v}) e
 sortByKey :: [(Int, a)] -> [(Int, a)]
 sortByKey = sortOn fst
 
--- 公开 API：六向互译
 
 splitComma :: String -> [String]
 splitComma s =

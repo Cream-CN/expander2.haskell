@@ -1,4 +1,3 @@
--- 对应 C++ notation/xy-v2.hpp
 module OmegaY.Fam.Xy.XyV2
   ( xyV2Notation
   , expandXyV2
@@ -30,7 +29,6 @@ parentRow w eid = do
     Nothing -> pure Nothing
     Just p -> Just . e_row <$> getE w p
 
--- drawMountain（v2：void，就地修改 mref）
 
 drawMountain :: World s -> STRef s [[Int]] -> ST s ()
 drawMountain w mref = do
@@ -85,7 +83,6 @@ drawMountain w mref = do
         pe <- getE w p
         if e_value pe >= fv then climbUp (e_parent pe) fv else pure (Just p)
 
--- setElementNo
 
 setElementNo :: World s -> STRef s [[Int]] -> Int -> ST s ()
 setElementNo w mref bId = do
@@ -125,7 +122,6 @@ setElementNo w mref bId = do
                   Just hp -> e_no <$> getE w hp
     modE w eid (\ee -> ee { e_no = no })
 
--- getReferenceChain
 
 getReferenceChain :: World s -> Int -> ST s [Int]
 getReferenceChain w itId = go itId []
@@ -144,7 +140,7 @@ getReferenceChain w itId = go itId []
                 Just p -> do
                   pe <- getE w p
                   if compareRow (e_row cur) (e_row pe) == 0
-                    then pure False  -- 继续沿 parent
+                    then pure False
                     else headBranch cur acc'
               else headBranch cur acc'
         if stop
@@ -155,9 +151,7 @@ getReferenceChain w itId = go itId []
               Nothing -> pure acc'
               Just nxt -> go nxt acc'
    where
-    -- C++ 的停链条件只有两种：head 为空，或 head->parent 为空。
-    -- head->parent->foot 是否存在、row 与它的大小关系都只影响“下一步选谁”，
-    -- 不构成终止条件（否则会把参考链截短）。
+    -- the chain stops at an empty head or a head without a parent; foot and row only pick the next node
     headBranch cur _acc' = do
       case e_head cur of
         Nothing -> pure True
@@ -189,7 +183,6 @@ getReferenceChain w itId = go itId []
                           else pure (Just hp)
         Nothing -> pure Nothing
 
--- getMainDimensionSequence
 
 getMainDimensionSequence :: World s -> [Int] -> Int -> ST s [Int]
 getMainDimensionSequence w chain tId = do
@@ -202,7 +195,6 @@ getMainDimensionSequence w chain tId = do
   last <- allocE w (E (length (e_row t) + 1) [0] (e_cloumn t) 0 Nothing Nothing Nothing [] [])
   modifySTRef' sRef (++ [last])
   s <- readSTRef sRef
-  -- parent 链接
   mapM_ (\(i, eid) -> do
     e <- getE w eid
     if e_value e <= 1
@@ -220,7 +212,6 @@ getMainDimensionSequence w chain tId = do
             modE w eid (\ee -> ee { e_parent = Just root })) (zip [0 ..] s)
   pure s
 
--- getBootCloumn
 
 getBootCloumn :: World s -> [Int] -> ST s Int
 getBootCloumn w s = do
@@ -244,7 +235,6 @@ getBootCloumn w s = do
               mds <- getMainDimensionSequence w chain t
               getBootCloumn w mds
 
--- isEqualSequnce
 
 isEqualSequnce :: World s -> [Int] -> [Int] -> ST s Bool
 isEqualSequnce w s1 s2 = do
@@ -263,7 +253,6 @@ isEqualSequnce w s1 s2 = do
       Just p -> e_cloumn <$> getE w p
     pure (e_value ae == e_value be && ca == cb)
 
--- copyElement（v2）
 
 copyElement :: World s -> STRef s [[Int]] -> Int -> [Int] -> ST s ()
 copyElement w mref headId maxRow = do
@@ -324,7 +313,6 @@ copyElement w mref headId maxRow = do
                 modifySTRef' mref (\mm -> take (length mm - 1) mm ++ [last mm ++ [foot]])
                 go foot
 
--- copyCloumn（v2）
 
 copyCloumn :: World s -> STRef s [[Int]] -> Int -> Int -> Int -> Int -> Int -> [Int] -> ST s ()
 copyCloumn w mref bId tId j i len ex = do
@@ -424,7 +412,6 @@ calcMaxRow w m bE srcE i len =
             goBase baseCol diff
       else pure (e_row srcE)
  where
-  -- C++ 从 base_col 末尾向前找第一个 no <= src.no 的元素；找不到时保留 src.row
   goBase baseCol diff = goIdx (length baseCol - 1)
    where
     goIdx cc
@@ -453,7 +440,6 @@ fixParentV2 w headId = go headId
                 go hid
               else pure ()
 
--- expandElementDimensionSequence（v2，含 memo）
 
 type Memo s = STRef s ([([Int], [Int], Int, [Int])])
 
@@ -552,7 +538,6 @@ findMemo w entries c n d = go entries
         if eq then pure (Just ex) else go rest
       else go rest
 
--- expandImpl（v2）
 
 expandImpl :: World s -> [Int] -> Int -> [Int] -> Memo s -> ST s [Int]
 expandImpl w s0 n d memo = do
@@ -594,11 +579,9 @@ expandImpl w s0 n d memo = do
                     if c < e_cloumn bE0 && c >= 0 && c < length m
                       then pure (last (m !! c))
                       else pure bId0
-                  -- C++ 在 b 可能被上移到 c 列之后才计算 len
                   bENow <- getE w bId
                   let len = e_cloumn tE - e_cloumn bENow
                   setElementNo w mref bId
-                  -- chain / dim seq
                   if length d > 2
                     then do
                       cb <- getReferenceChain w bId
@@ -608,7 +591,6 @@ expandImpl w s0 n d memo = do
                       modE w tp (\e -> e { e_chain = ctp })
                       expandElementDimensionSequence w mref bId t n memo
                     else pure ()
-                  -- ex 分支：以 t.foot 为条件
                   tE2 <- getE w t
                   (ex, bId', t') <-
                     case e_foot tE2 of
@@ -616,7 +598,6 @@ expandImpl w s0 n d memo = do
                         footE <- getE w footId
                         if e_value footE > 1
                           then do
-                            -- outer 递归：先建 o（用减一前的值），再减一
                             m3 <- readSTRef mref
                             oRef <- newSTRef []
                             mapM_ (\col -> do
@@ -640,7 +621,6 @@ expandImpl w s0 n d memo = do
                             ex <- expandImpl w outer n d memo
                             pure (ex, bId, t)
                           else do
-                            -- else：弹出末列顶（t.foot），末列减一，父上移
                             m3 <- readSTRef mref
                             writeSTRef mref (take (length m3 - 1) m3 ++ [init (last m3)])
                             modE w t (\e -> e { e_foot = Nothing })
@@ -672,7 +652,6 @@ expandImpl w s0 n d memo = do
                               Just tpp -> do
                                 modE w t (\e -> e { e_parent = Just tpp })
                                 pure ([], bId, t)
-                  -- 把 b 列 no>=b.no 的元素复制到末列
                   bE <- getE w bId'
                   tE4 <- getE w t'
                   m5 <- readSTRef mref
@@ -704,7 +683,6 @@ expandImpl w s0 n d memo = do
     pure (length mm)
   when c act = if c then act else pure ()
 
--- 公开入口
 
 expandXyV2 :: [Int] -> Int -> [Int]
 expandXyV2 seq term

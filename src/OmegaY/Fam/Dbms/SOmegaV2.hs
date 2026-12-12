@@ -4,7 +4,7 @@ module OmegaY.Fam.Dbms.SOmegaV2 (expandText, expandAlter) where
 import OmegaY.Fam.Dbms.Common
 import OmegaY.Safe (headDef)
 
-data HEntry = HEntry !Bool !Int !Bool !Int deriving (Show) -- pDef, p, vDef, v
+data HEntry = HEntry !Bool !Int !Bool !Int deriving (Show)  -- pDef, p, vDef, v
 type Height = [HEntry]
 data E = E !Int !Height deriving (Show)
 type Col = [E]
@@ -102,7 +102,6 @@ computeNewH h expr r =
     v (HEntry _ _ _ x) = x
     heightE (E _ h) = h
 
--- parse
 parseHVal :: String -> Maybe (Bool, Int, String)
 parseHVal t =
   let s1 = skipSp t

@@ -127,12 +127,10 @@ expandOmega m0 index shorter =
               m2 = expandLoop m1 v1 brij width topVerticals magmaChecks index rightmost
            in if shorter then init m2 else m2
 
--- Step: adjust rightmost column after removing/replacing top entry.
 adjustRightmost :: Mountain -> Int -> [[Vertical]] -> Position -> Int -> Int -> Mountain
 adjustRightmost m0 trSep v0 brij topmost rightmost =
   let brI = pI brij; brJ = pJ brij
-      -- C++ 先改 m[rightmost]，再取 br_col = m[BRij.i] 做切片拼接；
-      -- 当 BRij.i == rightmost 时读到的是改过的末列，不是原始列。
+-- br_col = m[BRij.i] is read after m[rightmost] was updated, so it sees the new column.
       newRight = if trSep == 0
                    then take topmost (m0 !! rightmost)
                    else
@@ -183,8 +181,7 @@ getReferences m rTops =
   let verticals = columnVerticals (last m)
       verticals' = [] : verticals
       ref = map (const (-1)) rTops
-      -- C++ 顺序执行 ref[j]=i; ++i，同一 j 后写的值覆盖先写的；
-      -- 必须前向累积，不能在递归返回途中回填（那样先写的会覆盖后写的）。
+-- ref is filled forward: a later write to the same j overwrites an earlier one.
       go i j rs
         | i >= length verticals' || j >= length rTops = rs
         | otherwise =

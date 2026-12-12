@@ -16,7 +16,6 @@ type Pos = (Int, Int)
 kUndefSep :: Sep
 kUndefSep = 2147483647
 
--- vertical_increase: v = takeWhile (>= s) v, then snoc s
 verticalIncrease :: Vertical -> Sep -> Vertical
 verticalIncrease v s =
   let n = length v
@@ -27,7 +26,6 @@ verticalIncrease v s =
 columnVerticals :: Col -> [Vertical]
 columnVerticals c = scanl verticalIncrease [] (map snd c)
 
--- find_index_below: 二分查找第一个 Vi[j-1] < v 的位置
 findIndexBelow :: [Vertical] -> Vertical -> Int
 findIndexBelow vi v = go 0 (length vi)
   where
@@ -61,7 +59,6 @@ sepCompare a b
       if a == b then 0 else if a == kUndefSep then 1 else -1
   | otherwise = ord2Int (compare a b)
 
--- parent: pi = value (0-based, since our Expr is already 0-based)
 parent :: Mountain -> [[Vertical]] -> Pos -> Pos
 parent m vv (i, j) =
   let value = fst (m !! i !! j)
@@ -86,13 +83,13 @@ magmaIndices m vv (ri, rj) initial = go (length m) initial
           | otherwise =
               let (pi, pj) = parent m vv (i, j)
                in if pi < ri
-                    then acc  -- break
+                    then acc
                     else if pi == ri
                       then go (j + 1) (acc ++ [if pj < rj then pj else rj])
                       else
                         let pj' = if pj == length (m !! pi) then pj - 1 else pj
                          in if pj' >= length (accOf pi)
-                              then acc  -- break
+                              then acc
                               else go (j + 1) (acc ++ [accOf pi !! pj'])
         accOf pi = magmaRows !! pi
     magmaRows = go (length m) initial

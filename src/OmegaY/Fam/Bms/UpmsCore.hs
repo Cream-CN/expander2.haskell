@@ -1,4 +1,4 @@
--- 对应 C++ notation/upms.hpp（UPMS 展开引擎；不是 basmat 派生，见 BmsCore.hs）
+-- Port of notation/upms.hpp; not derived from basmat (see BmsCore.hs).
 module OmegaY.Fam.Bms.UpmsCore
   ( upmsExpand
   ) where
@@ -8,7 +8,6 @@ import qualified Data.Set as S
 import OmegaY.Matrix
 import OmegaY.Safe (headDef)
 
--- Cols 基础
 
 type Cols = [[Int]]
 
@@ -20,7 +19,6 @@ rowCount c
   | null c = 0
   | otherwise = length (headDef [] c)
 
--- Ancestor cache: (col, a) -> set of ancestor columns
 
 type AncestorCache = M.Map (Int, Int) (S.Set Int)
 
@@ -66,7 +64,6 @@ getAAncestors m colIdx a cache0 =
            then (finalSet, cache2)
            else worklist finalSet cache2
 
--- find_bad_root
 
 data BadRoot = BadRoot
   { brRoot :: !Int
@@ -91,7 +88,6 @@ findBadRoot m cache0 =
               then (Nothing, cache1)
               else (Just (BadRoot root t), cache1)
 
--- compute_delta
 
 computeDelta :: Cols -> Int -> Int -> [Int]
 computeDelta m rootCol t =
@@ -102,7 +98,6 @@ computeDelta m rootCol t =
      | r <- [0 .. nr - 1]
      ]
 
--- VrCache: (col, row) -> 0 | 1
 
 type VrCache = M.Map (Int, Int) Int
 
@@ -112,7 +107,6 @@ vrGet vr col row = M.findWithDefault (-1) (col, row) vr
 vrSet :: VrCache -> Int -> Int -> Int -> VrCache
 vrSet vr col row v = M.insert (col, row) v vr
 
--- compute_upms_verification_roots
 
 computeVr :: Cols -> Int -> Int -> AncestorCache -> VrCache
 computeVr m rootCol t cache0 =
@@ -268,7 +262,6 @@ computeVr m rootCol t cache0 =
               in goCI 0
             updateAt i v xs = take i xs ++ [v] ++ drop (i + 1) xs
 
--- generate_bh_upms
 
 generateBh :: Cols -> [Int] -> Int -> Int -> Int -> VrCache -> Cols
 generateBh bCols delta t h rootCol vr =
@@ -282,7 +275,6 @@ generateBh bCols delta t h rootCol vr =
   where
     nr = rowCount bCols
 
--- expand
 
 upmsExpand :: Matrix -> Int -> Matrix
 upmsExpand m term
@@ -292,7 +284,6 @@ upmsExpand m term
       let nr = matRows m
           nc = matCols m
           cols0 = [ [ matAt m r c | r <- [0 .. nr - 1] ] | c <- [0 .. nc - 1] ]
-          -- 后继型：末列全零
           lastAllZero = all (== 0) (last cols0)
       in if lastAllZero
            then

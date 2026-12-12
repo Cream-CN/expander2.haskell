@@ -83,7 +83,9 @@ expander2-hs --id <id> [--term N] [--param N] [--file <path>]   # 无 --file 时
 expander2-hs --list                                            # 输出 "<id>\t<display_name>"
 ```
 
-4.2.3 工具链为 GHC 9.14.1；仅可使用随 GHC 分发的包（`base/containers/text/array/process/time`），不应引入 `vector`、cabal 依赖或联网安装。
+4.2.3 工具链为 GHC 9.14.1；仅可使用随 GHC 分发的包（`base/bytestring/containers/text/array/process/time`），不应引入 `vector`、cabal 依赖或联网安装。
+
+4.2.4 `--term` 与 `--param`（含 REPL 中对应位置参数）必须是有符号 32 位整数；越界或格式错误不回绕，也不替换成默认值。CLI 对不存在的记号/互译器先报相应 ID 错误，不尝试读取表达式文件。已登记的命令无法读取输入文件时报告输入错误，退出码 1，不产生崩溃转储。
 
 ### 4.3 差分预言机与语料口径
 

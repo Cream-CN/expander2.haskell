@@ -1,4 +1,3 @@
--- 对应 C++ notation/omega_y.hpp
 module OmegaY.Fam.Mrss.OmegaYSeq
   ( omegaYSeqNotation
   , omegaYMediumNotation
@@ -16,7 +15,7 @@ import OmegaY.EntryGraph hiding (verticalIncrease)
 import OmegaY.Notation.Types (Notation, seqNotation)
 import OmegaY.Safe (headDef)
 
--- C++ INT_MAX（32 位）；phantom 节点的值。
+-- Phantom node value is INT_MAX (32-bit), as in omega_y.hpp.
 kInfinity :: Int
 kInfinity = 2147483647
 
@@ -79,7 +78,6 @@ sameRow a b = verticalCompare (egY a) (egY b) == 0
 sameRowStrict :: EntryG -> EntryG -> Bool
 sameRowStrict a b = dimensionDifference (egY a) (egY b) == 0
 
--- from_sequence / to_sequence（phantom 值为 INT_MAX，对齐 omega_y.hpp）
 
 fromSequence :: Int -> Graph s -> Mtn s -> [Int] -> ST s ()
 fromSequence phantomVal g m seq = go 0
@@ -163,7 +161,6 @@ drawMountain g m = do
               if verticalCompare (yOf ure) py <= 0 then climb ur py else pure up
             else pure up
 
--- 列内二分
 
 findLower :: Graph s -> [Int] -> [Int] -> ST s Int
 findLower g col y
@@ -204,7 +201,6 @@ yslice g col loweq high
         e <- node g (col !! i)
         if verticalCompare (yOf e) y < 0 then binaryLow y i1 i else binaryLow y (i + 1) i2
 
--- collect_usual / collect1D / collect（对齐 omega_y.hpp）
 
 contains :: [Int] -> Int -> Bool
 contains = flip elem
@@ -301,7 +297,6 @@ collect kind g sameR wid
         then collect1D g sameR wid []
         else collectUsual g sameR wid []
 
--- fill_magma_edge / copy_single_edge（omega_y.hpp 版，含 lx<0 提前返回）
 
 fillMagmaEdge :: Graph s -> Mtn s -> Int -> Int -> ST s ()
 fillMagmaEdge g m source ll
@@ -370,7 +365,6 @@ copySingleEdge g m source off brx mty
                       pushUpL g leftlegEntry nid
                       pushCol m tx nid
 
--- omega_Y_limit 主体
 
 omegaYLimitKind :: Kind -> Graph s -> Mtn s -> [Int] -> Int -> ST s [Int]
 omegaYLimitKind kind g m0 seq fsTerm = omegaYLimit kind g m0 seq fsTerm
@@ -446,7 +440,6 @@ collectMagma kind g m brx br width = do
         be <- node g br1
         if kind == KindStrong && null (yOf be)
           then do
-            -- phantom branch: push col.back() for each column to the right
             n <- mLen m
             let backFill acc dx1
                   | brx + 1 + dx1 >= n = pure acc
@@ -582,7 +575,6 @@ rewire g col = do
             dleE <- node g dle
             gMod g ci (\e -> e { egValue = vOf ue + vOf dleE })
 
--- 公开 expand
 
 data Kind = KindSeq | KindMedium | KindStrong deriving Eq
 

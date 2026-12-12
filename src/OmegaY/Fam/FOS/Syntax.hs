@@ -38,7 +38,6 @@ parseExpr s0
         [] -> Right t
         _ -> Left errParse
 
--- 预算：嵌套深度 128、数字 10 位、int32 上限，超出按 errBudget 报错。
 parseTerm :: Int -> String -> Either String (Term, String)
 parseTerm d s
   | d > 128 = Left errBudget
@@ -94,7 +93,6 @@ lastNatural (S xs) = do
   (v, d) <- lastNatural (last xs)
   pure (v, d + 1)
 
--- 阶数按末数规则：末数为 1 时节数 = 深度 - 1，否则 = 末数深度。
 termLevel :: Term -> Int
 termLevel (N _) = 0
 termLevel (S []) = 0
@@ -122,7 +120,6 @@ asSeq :: Term -> Maybe [Term]
 asSeq (S xs) = Just xs
 asSeq _ = Nothing
 
--- 自然数与序列比较时先把自然数展开成 (0,1,...,n-1) 再逐项字典序比较。
 cmpTerm :: Term -> Term -> Ordering
 cmpTerm = go
  where
@@ -142,8 +139,6 @@ cmpTerm = go
   fromN (N v) = v
   fromN _ = 0
 
--- 只按形状：自然数一律 < 序列，两个方向都不展开。给需要稳定全序的容器用，
--- 语义比较用 cmpTerm。
 cmpTermStrict :: Term -> Term -> Ordering
 cmpTermStrict (N a) (N b) = compare a b
 cmpTermStrict (N _) (S _) = LT

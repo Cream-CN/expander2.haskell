@@ -1,4 +1,3 @@
--- 对应 C++ notation/tupms.hpp
 module OmegaY.Fam.Tree.Tupms
   ( expandText
   ) where
@@ -33,7 +32,6 @@ import OmegaY.Safe (headMaybe)
 constColumn :: Int -> [Expr] -> Column
 constColumn value vertical = map (\seg -> Entry value seg) vertical
 
--- 最小堆：按 (delayed_pos 竖直序, 列号) 排序。列数很少，线性取最小即可。
 heapPop :: [[Expr]] -> [Int] -> (Int, [Int])
 heapPop delayedPos heap =
   let k = foldl1
@@ -50,8 +48,8 @@ heapPop delayedPos heap =
 data St = St
   { stA :: [[Expr]]
   , stSet :: [Bool]
-  , stDP :: [[Expr]]       -- delayed_pos
-  , stVr :: [Bool]         -- delayed_vr
+  , stDP :: [[Expr]]  -- delayed_pos
+  , stVr :: [Bool]    -- delayed_vr
   , stPresent :: [Bool]
   , stRootCache :: [[[Expr]]]
   , stRootSet :: [Bool]
@@ -134,7 +132,6 @@ tupmsAscensionThreshold m@(Expr mcols) v p r b = stA (loop heap0 st0)
                                             , stSet = update i True (stSet st) }
                              else scanJ (j + 1) st
   process i prevPos True st heap =
-    -- vr == True：UPMS 提升判定
     let upgrading = decideUpgrade i prevPos st
         newA = if upgrading then b else prevPos
         st1 = st { stA = update i newA (stA st)
@@ -218,7 +215,6 @@ tupmsAscensionThreshold m@(Expr mcols) v p r b = stA (loop heap0 st0)
 update :: Int -> a -> [a] -> [a]
 update k x xs = take k xs ++ [x] ++ drop (k + 1) xs
 
--- 展开
 
 tuExpandSuccessor :: Expr -> Int -> Expr
 tuExpandSuccessor m@(Expr mcols) index = Expr resultCols

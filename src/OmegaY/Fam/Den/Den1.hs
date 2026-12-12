@@ -1,4 +1,3 @@
--- 对应 C++ notation/den1.hpp
 module OmegaY.Fam.Den.Den1
   ( expandText
   , expandTextAlter
@@ -9,7 +8,6 @@ import Data.Ord (Down (..))
 import OmegaY.Fam.Den.Share
 import OmegaY.Safe (headDef, tailDef)
 
--- 类型与显示
 
 data Den1Expr = Den1Expr
   { d1Rows :: [[Int]]
@@ -37,11 +35,10 @@ toString e
   joinComma [x] = show x
   joinComma (x : xs) = show x ++ "," ++ joinComma xs
 
--- 解析
 
 parseRow :: String -> Maybe ([Int], String)
 parseRow s0 = do
-  let s1 = drop 1 s0 -- '('
+  let s1 = drop 1 s0
       s2 = skipSpaces s1
   (vals, s3) <- parseValues s2
   if peek s3 /= ')'
@@ -299,9 +296,7 @@ expand raw fsTerm longer
                       [length (d1Rows raw) - 1 .. length (d1Rows expr1) - 1]
                in expr2
 
--- 极限
 
--- 公共入口
 
 expandTextImpl :: String -> Int -> Bool -> String
 expandTextImpl text term longer =

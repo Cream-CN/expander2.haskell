@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
-"""为 BTBMS / ωMN / ω-Y 三向六个互译器批量生成 golden 用例。
-
-设计约束（对齐任务契约）：
-
-  * ``expected`` 一律由 Python 参考实现 ``134258a.py`` 直接产生，本脚本不手写
-    期望值；错误路径按统一口径映射到 Types.hs 里的两条常量文本。
-  * 用例格式：``input<TAB>expected``；``#`` 开头与空行为注释；expected 为空串时
-    行尾就是一个制表符。
-  * 参考实现路径优先取环境变量 ``PY_REF``，缺省回落到仓库外的 ``work/ref``；
-    加载前校验 sha256。
-  * 参考实现只在受保护的子进程里被调用（带超时）：参考实现在个别深层非规范
-    输入上可能自身挂起，这类样本不计入语料，不会阻塞本脚本。
-
+"""为 BTBMS / ωMN / ω-Y 三向六个互译器的用例生成
 用法：
     python3 test/translator/gen_btbms_omn.py [--seed 20261129] [--count 600]
 """

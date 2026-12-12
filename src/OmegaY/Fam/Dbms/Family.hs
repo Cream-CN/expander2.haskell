@@ -46,10 +46,9 @@ familyNotations =
       SΩSq.expandText SΩSq.expandAlter ""
   , textAlterNotation "ts-2-dbms" "TS2DBMS" ["MN","DBMS","text"]
       Ts2.expandText Ts2.expandAlter ""
-  -- 已知差异（ts-omega-dbms）：Height=[HeightEntry{anchor,position}] 的 CNF 互转与 C++
-  -- 对不上，(1^(1@w)) 这类输入解析失败。位置在 TsOmegaDbms.convertMatrixOne 的
-  -- to_relative=False 分支：suspend 结果 [[],[(1,HE 0 [])]] 的 pureLow 被判成 anchor=1，
-  -- 需要对照 C++ clean_matrix_padding 的 anchor 重置逻辑修。
+  -- ts-omega-dbms: the CNF form of Height=[HeightEntry{anchor,position}] disagrees with C++;
+  -- (1^(1@w)) does not parse. See TsOmegaDbms.convertMatrixOne, to_relative=False.
+  -- TODO: the anchor reset in C++ clean_matrix_padding is still missing here.
   , textAlterNotation "ts-omega-dbms" "TSwDBMS" ["MN","DBMS","text"]
       TsΩ.expandText TsΩ.expandAlter ""
   ]

@@ -1,9 +1,4 @@
--- FOS 7xx-9xx 共用的行引擎（[Preview] 假设版）。
--- 把 812 / 729 / 729rev / 910 / 911 的差异收进 'Variant'，逐条对应 SPEC_FOS2.md 的步骤号；
--- 歧义读法也收在同一记录里（字段名带 rd 前缀），便于成对翻转。
--- 这不是规范实现：余项（2.2/2.3/3.1）只在 rdUseRem 打开时启用（Remainder.hs），
--- 2.4.3 的“(v-1) 阶后继”用值 +1 近似，
--- 3.2 用一阶推广，3.3 返回按读法在两种重合加之间选。全部近似见 docs/FOS/OPEN.md 1.7 / 1.8。
+-- Shared row engine for FOS 7xx-9xx; variants and ambiguity switches live in Variant.
 module OmegaY.Fam.FOS.RowEngine
   ( Variant (..)
   , variant812
@@ -27,29 +22,26 @@ import OmegaY.Fam.FOS.Remainder
 import OmegaY.Fam.FOS.Syntax
 import OmegaY.Notation.Types (Notation, textNotation)
 
--- | 记号变体 + 歧义读法。
 data Variant = Variant
-  { vTag :: String -- 记号短名，用于错误信息
-  , vLevelItem :: Int -- 1.1 判阶数看第几项：812/910/911=2，729=3
-  , vFindable :: Bool -- 729 §5.5 的可找元素分支（729rev/812/910/911 无）
-  , vLastSelected :: Bool -- 729 §5.4：末 k 阶项被选中则该阶不可取
-  , vPsCoord :: Bool -- 910/911 §2.1：PS_k ≠ A_d(L&v-k+2,0&k-2) 的坐标式判定
-  , vSkipOnNoRoot :: Bool -- 911 §2.4.1：找不到 p 值跳 2.5；910/812 判不合法
-  , vNsLeftLeg :: Bool -- 911 §3.3①：nₛ=2 时展开后左腿改指展开前左腿的父项
-  , -- 歧义读法（成对翻转）
-    rdPsStrict :: Bool -- 1.5.3① True=按 2.1①“PS 是末内项则不可做”
-  , rdOneValue :: Bool -- 1.5.3③ True=“末内项是 1”指值 1；False=结构自然数 1
-  , rdRootProj :: Bool -- 1.5.3② True=父项按映射项投影进根集；False=同层直接判
-  , rdPadNats :: Bool -- 1.5.3④ True=按 1.2 把自然数补齐到 v 阶
-  , rdMinBasis :: Bool -- Z-3b True=“最小内项”按 cmpTermStrict（形状）；False=按 cmpF（值）
-  , rdFindFirst :: Bool -- Z-6 True=首位的 2 次内项也算可找元素；False=算不可找
-  , rdRetSub :: Bool -- Z-8/B-4 True=返回用带次序列比较的重合加；False=用纯最大重合
-  , -- 余项模块开关（Z-4 / Z-7 / Z-8，见 Remainder.hs）
-    rdUseRem :: Bool -- True=启用 2.2/2.3/3.1 余项链路与 3.3③ 舍弃
-  , rdRemDump :: Bool -- True=输出余项诊断（s/余项集/3.1 分支/提前后的行）
-  , rdMapIdx :: Bool -- Z-4 映射项序号 1 起算
-  , rdDropZero :: Bool -- Z-7 “去掉末内项”置 0
-  , rdDropOne :: Bool -- Z-8 “去掉部分末项”只删 1 项
+  { vTag :: String          -- short name, used in error text
+  , vLevelItem :: Int       -- item that decides the order: 812/910/911 = 2, 729 = 3
+  , vFindable :: Bool       -- 729 5.5 findable-element branch
+  , vLastSelected :: Bool   -- 729 5.4: a selected k-th order term blocks that order
+  , vPsCoord :: Bool        -- 910/911 2.1 coordinate test for PS_k
+  , vSkipOnNoRoot :: Bool   -- 911 2.4.1: skip to 2.5 when p is missing; 910/812 call it illegal
+  , vNsLeftLeg :: Bool      -- 911 3.3(1): n_s = 2 moves the left leg to the pre-expansion parent
+  , rdPsStrict :: Bool      -- OPEN 1.5.3(1): PS_k as last inner item makes s impossible
+  , rdOneValue :: Bool      -- OPEN 1.5.3(3): "last inner item is 1" means the value 1
+  , rdRootProj :: Bool      -- OPEN 1.5.3(2): parent enters the root set by projection
+  , rdPadNats :: Bool       -- OPEN 1.5.3(4): pad naturals to order v per 1.2
+  , rdMinBasis :: Bool      -- Z-3b: min inner item by shape, else by value
+  , rdFindFirst :: Bool     -- Z-6: a leading 2nd order inner item is findable
+  , rdRetSub :: Bool        -- Z-8/B-4: return compares by subsequence, else plain overlap
+  , rdUseRem :: Bool        -- run the 2.2/2.3/3.1 remainder chain and 3.3(3)
+  , rdRemDump :: Bool       -- print remainder diagnostics
+  , rdMapIdx :: Bool        -- Z-4: 1-based mapped index
+  , rdDropZero :: Bool      -- Z-7: dropping the last inner item leaves 0
+  , rdDropOne :: Bool       -- Z-8: dropping part of the last term removes one item
   }
   deriving (Eq, Show)
 
@@ -70,8 +62,6 @@ atRow e d = e ++ " (line " ++ show d ++ ")"
 
 type Cmp = Term -> Term -> Ordering
 
--- | 1.1 判阶数：看第 k 项（729 看第三项，其余看第二项）。
--- 0、1 为 0 阶；首项是 0 的序列按 1 阶处理；否则取 1 + 第 k 项的阶。
 seqLevelAt :: Int -> Term -> Int
 seqLevelAt k t =
   case t of
@@ -83,9 +73,6 @@ seqLevelAt k t =
       | otherwise -> 1 + order (last xs)
     _ -> 0
 
--- | 共享展开链。Nothing = 不启用余项模块（原 expandRow 行为）；
--- Just p = 按 812 §2.2/§2.3/§2.4.2 检余项、§3.1 提前、§3.3③ 舍弃（[Preview] 假设版）。
--- 近似：见 'expandRow' 与 Remainder.hs 的 A1–A5；提前后不再复检 2.4.3（明示近似 A5）。
 expandRowWith :: Maybe RemPolicy -> Variant -> Term -> Int -> Either String Term
 expandRowWith mrp vr t n0 =
   case t of
@@ -116,7 +103,6 @@ expandRowWith mrp vr t n0 =
     | otherwise =
         let s = firstS row
             pr = preRootOf vr v row
-            -- §2.2 + §2.3 + §2.4.2：只有 v>s 才可能有前两类余项
             early =
               case (mrp, s) of
                 (Just _, Just k)
@@ -140,7 +126,6 @@ expandRowWith mrp vr t n0 =
                     | vSkipOnNoRoot vr -> Left (atRow (errStuck ++ tag) d)
                     | otherwise -> Left (atRow (errIllegal ++ tag) d)
 
-  -- 只有启用余项策略时才需要真实映射；否则给恒等映射，行为与原实现一致。
   mpOf row k nr = case mrp of
     Nothing -> [0 .. length nr - 1]
     Just _ -> maybe [0 .. length nr - 1] snd (subseqKMapOf vr row k)
@@ -187,15 +172,12 @@ step vr t n
   | rdUseRem vr = expandRowRem vr t n
   | otherwise = expandRow vr t n
 
--- | 只做一次 §3.1 余项提前（不展开、不返回），用来暴露 Z-4/Z-7/Z-8 三种读法的差异。
 expandRowRem :: Variant -> Term -> Int -> Either String Term
 expandRowRem vr = expandRowWith (Just (remPolicyOf vr)) vr
 
 remPolicyOf :: Variant -> RemPolicy
 remPolicyOf vr = RemPolicy (rdMapIdx vr) (rdDropZero vr) (rdDropOne vr)
 
--- | 单步余项提前：按 §2.1 求 s，按 §2.2/§2.3/§2.4.2 求余项，按 §3.1 得到提前后的行。
--- 输出仍是项（行的序列），便于与整链结果对照。
 remainderStep :: Variant -> Term -> Either String Term
 remainderStep vr t =
   case t of
@@ -223,7 +205,6 @@ remainderStep vr t =
   v = max 2 (seqLevelAt (vLevelItem vr) t)
   rp = remPolicyOf vr
 
--- | 余项诊断：v、s、余项集、3.1 分支、提前后的行。供 Z-4/Z-7/Z-8 的两种读法对照。
 remainderReport :: Variant -> Term -> String
 remainderReport vr t =
   case t of
@@ -263,13 +244,10 @@ remainderReport vr t =
     show (rk r) ++ "@" ++ show (rItem r) ++ "." ++ show (rInner r)
       ++ "=" ++ renderTop (rTerm r)
 
--- 下列函数原为 expandRow 的 where 局部定义，提取出来供整链与单步共用。
 
 basisOf :: Variant -> Cmp
 basisOf vr = if rdMinBasis vr then cmpTermStrict else cmpF
 
--- 2.1② k 阶预次项：所有 k 阶项的内项里去掉首内项后取最小者，
--- 再在末 k 阶项的内项里取最右的等于它的内项。
 preSubOf :: Variant -> [Term] -> Int -> Maybe (Term, Int, Int)
 preSubOf vr row k =
   case kOrderItems row k of
@@ -286,21 +264,18 @@ preSubOf vr row k =
                     [] -> Nothing
                     js -> Just (m, last js, length lastIn)
 
--- 2.1：k 是否可做（含 910/911 的 PS_k 坐标限制）。
 canDo :: Variant -> [Term] -> Int -> Bool
 canDo vr row k
   | vPsCoord vr = psCoordOkOf vr row k
   | rdPsStrict vr = maybe False (\(_, j, cnt) -> j < cnt - 1) (preSubOf vr row k)
   | otherwise = maybe False (const True) (preSubOf vr row k)
 
--- 910/911 §2.1：PS_k ≠ A_d(L&v-k+2,0&k-2)。
 psCoordOkOf :: Variant -> [Term] -> Int -> Bool
 psCoordOkOf vr row k =
   case preSubOf vr row k of
     Nothing -> False
     Just (ps, j, cnt) -> j < cnt - 1 && not (order ps == k && null (innerList ps))
 
--- 2.4.1 预根：末项的父项“属于”末根集，两种读法。
 preRootOf :: Variant -> Int -> [Term] -> Maybe Int
 preRootOf vr v row = do
   let li = length row - 1
@@ -314,7 +289,6 @@ preRootOf vr v row = do
           else any (\e -> basisOf vr (row !! p) e == EQ) rs
   if ok then Just p else Nothing
 
--- 2.4.3 / 729 §5.5 的近似。
 expandableAt :: Variant -> [Term] -> Int -> Bool
 expandableAt vr row r =
   let pre = innerList (row !! r)
@@ -327,7 +301,6 @@ expandableAt vr row r =
             && (not (vFindable vr) || findableOkAt vr row r)
         _ -> False
 
--- 729 §5.5 可找元素（Z-6 近似）。
 findableOkAt :: Variant -> [Term] -> Int -> Bool
 findableOkAt vr row r =
   let pre = innerList (row !! r)
@@ -338,7 +311,6 @@ findableOkAt vr row r =
         Nothing -> False
         Just ep -> ep `elem` findable
 
--- 2.5① k 阶次序列。
 subseqKOf :: Variant -> [Term] -> Int -> Maybe [Term]
 subseqKOf vr row k = do
   (ps, _, _) <- preSubOf vr row k
@@ -355,7 +327,6 @@ subseqKOf vr row k = do
             Nothing -> ys
   keep _ x = [x]
 
--- 2.5① 带映射：返回新行与“新行元素 -> 原行下标”。
 subseqKMapOf :: Variant -> [Term] -> Int -> Maybe ([Term], [Int])
 subseqKMapOf vr row k = do
   (ps, _, _) <- preSubOf vr row k
@@ -383,7 +354,6 @@ kItemsWithPos xs k = concatMap (uncurry go) (zip [0 ..] xs)
         _ -> []
     | otherwise = []
 
--- 3.3 左腿：该次序列各 k 阶项丢掉的前缀。
 leftLegOf :: Variant -> [Term] -> Int -> [Term]
 leftLegOf vr row k =
   case preSubOf vr row k of
@@ -415,7 +385,6 @@ innerList t = [t]
 minimumBy :: Cmp -> [Term] -> Term
 minimumBy f = foldr1 (\a b -> if f a b == GT then b else a)
 
--- | 用 Variant 造一个 [Preview] 记号。
 previewNotation :: Variant -> String -> String -> [String] -> Notation
 previewNotation vr ident name tags =
   textNotation
@@ -429,7 +398,6 @@ previewNotation vr ident name tags =
     )
     ""
 
--- | 记号的输出正文（与 'previewNotation' 同一实现，供单元测试直接比较）。
 previewBody :: Variant -> Term -> String
 previewBody vr t = previewBodyN vr t 1
 

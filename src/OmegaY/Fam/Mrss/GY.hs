@@ -1,4 +1,3 @@
--- 对应 C++ notation/gy.hpp
 module OmegaY.Fam.Mrss.GY
   ( gYNotation
   ) where

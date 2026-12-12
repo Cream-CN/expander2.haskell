@@ -1,4 +1,3 @@
-{-# LANGUAGE OverloadedStrings #-}
 module OmegaY.Fam.Dbms.Common
   ( Err
   , errParse
