@@ -87,6 +87,13 @@ jobs:
           # Windows CI 的默认代码页不一定是中文，别断言中文字面量
           if ($text -notmatch 'prss\s+PrSS') { throw '提示符 list 输出不对' }
 
+      - name: CLI and translator regressions
+        run: |
+          python test/check_cli_regressions.py ./.build/expander2-hs.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python test/translator/run.py --bin ./.build/expander2-hs.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Default expressions self-check
         shell: pwsh
         run: |
