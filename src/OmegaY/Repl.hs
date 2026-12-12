@@ -11,7 +11,7 @@ import Data.Maybe (listToMaybe)
 import System.IO
 import System.Timeout (timeout)
 
-import OmegaY.Cli (cliRun)
+import OmegaY.Cli (cliRun, intArg)
 import OmegaY.ErrorText (isErrorOutput)
 import OmegaY.Ne.NotationTable
 import OmegaY.Translator
@@ -47,11 +47,6 @@ tokenize = go
       | otherwise =
           let (tok, rest) = break (\x -> x == ' ' || x == '\t') (c : cs)
            in tok : go rest
-
-readInt :: String -> Maybe Int
-readInt s = case reads s :: [(Int, String)] of
-  [(n, "")] -> Just n
-  _ -> Nothing
 
 dispatchLine :: String -> IO Bool
 dispatchLine raw = case tokenize raw of
@@ -175,14 +170,20 @@ defaultParamOf n = case neParam n of
 doExpand :: String -> String -> [String] -> IO ()
 doExpand ident expr more = case neById ident of
   Nothing -> putStrLn "ERR_NO_NOTATION"
-  Just n -> do
-    let term = maybe 1 id (listToMaybe more >>= readInt)
-        param = case drop 1 more of
-          (p : _) -> maybe (defaultParamOf n) id (readInt p)
-          _ -> defaultParamOf n
-    case neExpand n expr term param of
+  Just n ->
+    case terms (defaultParamOf n) more of
       Left err -> putStrLn ("ERR:" ++ err)
-      Right out -> putStrLn out
+      Right (term, param) ->
+        case neExpand n expr term param of
+          Left err -> putStrLn ("ERR:" ++ err)
+          Right out -> putStrLn out
+  where
+    terms p [] = Right (1, p)
+    terms p [t] = do
+      term <- intArg "term" t
+      Right (term, p)
+    terms _ [t, p] = (,) <$> intArg "term" t <*> intArg "param" p
+    terms _ _ = Left "too many arguments; expected [term] [param]"
 
 doTranslate :: String -> String -> IO ()
 doTranslate ident expr = case byTranslatorId ident of

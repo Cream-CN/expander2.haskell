@@ -103,6 +103,11 @@ jobs:
           printf '%s' "$out" | grep -q '0,0,1,0,1'
           printf '%s' "$out" | grep -q 'total 1 notations'
 
+      - name: CLI and translator regressions
+        run: |
+          python3 test/check_cli_regressions.py ./.build/expander2-hs
+          python3 test/translator/run.py --bin ./.build/expander2-hs
+
       - name: Default expressions self-check
         run: |
           runghc -isrc test/check_defaults.hs | tee /tmp/defaults.txt
