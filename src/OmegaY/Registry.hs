@@ -1,5 +1,4 @@
--- 记号总表。idOrder 逐字照抄 C++ kMetaArray 的顺序，缺哪个 id 由 missingIds 报出来；
--- 枚举顺序另按显示名排，不影响按 id 取记号。
+-- Master notation table; idOrder mirrors the C++ kMetaArray order.
 module OmegaY.Registry
   ( allNotations
   , byId
@@ -224,6 +223,8 @@ idOrder =
   -- Local additions that are not part of the C++ kMetaArray order yet.
   , "omega-marked-row-ms"
   , "tms2.1.120822"
+  , "omega-mn-ver-1-1-prototype"
+  , "omega-self-y-1101"
   ]
 
 poolMap :: M.Map String Notation
@@ -232,7 +233,6 @@ poolMap = M.fromList [(nId n, n) | n <- notationPool]
 rawNotations :: [Notation]
 rawNotations = [n | i <- idOrder, Just n <- [M.lookup i poolMap]]
 
--- 仅用于展示/枚举；使用哪个记号仍由 id 决定，不受此排序影响。
 allNotations :: [Notation]
 allNotations = sortOn (firstCodepoint . nName) rawNotations
 

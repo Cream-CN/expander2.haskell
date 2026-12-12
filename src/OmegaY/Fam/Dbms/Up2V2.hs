@@ -4,7 +4,7 @@ module OmegaY.Fam.Dbms.Up2V2 (expandText, expandAlter) where
 import OmegaY.Fam.Dbms.Common
 import OmegaY.Safe (headMaybe)
 
-data H = H !Int !Int deriving (Show) -- h0, h1
+data H = H !Int !Int deriving (Show)  -- h0, h1
 data E = E !Int !H deriving (Show)
 type Col = [E]
 type Expr = [Col]
@@ -31,7 +31,6 @@ colCmp a b =
         (c : _) -> c
         [] -> cmpI (length a) (length b)
 
--- display
 display :: Expr -> String
 display = concatMap colD
   where
@@ -40,7 +39,6 @@ display = concatMap colD
     joinE = foldr (\e acc -> entryD e ++ (if null acc then "" else "," ++ acc)) ""
     entryD (E v (H h0 h1)) = show (v + 1) ++ "^(" ++ show h1 ++ "," ++ show (h0 + 1) ++ ")"
 
--- parse
 parseH :: String -> Maybe (H, String)
 parseH t = do
   s1 <- expect '(' (skipSp t)
@@ -97,7 +95,6 @@ mergeCol c1 c2 = case colHeight c1 of
   Just h -> c1 ++ filterGt c2 h
   Nothing -> c2
 
--- copy_value / copy_height
 copyVal :: Int -> Int -> Int -> Bool -> Int
 copyVal v r off up = if v > r || (v == r && up) then v + off else v
 
@@ -110,7 +107,6 @@ copyE (E v h) r off up = E (copyVal v r off up) (copyH h r off up)
 hh1 :: H -> Int
 hh1 (H _ x) = x
 
--- TS copy_column with BMS upgrade branch
 copyCol :: Col -> Int -> Int -> Bool -> Col
 copyCol col r off up = go 0 col
   where
@@ -126,7 +122,6 @@ copyCol col r off up = go 0 col
                    in E (r + off) finite : copyE e r off False : go (j + 1) rest
             else copyE e r off up : go (j + 1) rest
 
--- compute_new_height
 computeNewHeight :: H -> Expr -> Int -> Maybe H
 computeNewHeight h@(H v h1) expr r =
   let colRh = expr !! v
@@ -160,7 +155,6 @@ parentAt col mh = case mh of
 discardAfter :: Col -> Int -> Col
 discardAfter col r = [e | e@(E v _) <- col, v <= r]
 
--- RelEntry
 data RelE = RelE !Bool !Int !Bool !Int !Int deriving (Show)
 
 toRelCol :: Col -> Int -> [RelE]
@@ -193,7 +187,6 @@ relColCmp a b =
 setAt :: Int -> a -> [a] -> [a]
 setAt i v xs = take i xs ++ [v] ++ drop (i + 1) xs
 
--- compute_up
 computeUp :: Expr -> Int -> H -> [Bool]
 computeUp expr r hh@(H _ h1) = build
   where

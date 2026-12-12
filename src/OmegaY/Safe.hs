@@ -1,5 +1,4 @@
--- 取代 head / tail / !!（-Wx-partial 会对它们报警告）。越界一律退化成调用方给的
--- 默认值，与本项目「越界读 0 / 越界读空行」的约定一致，不抛异常、不 undefined。
+-- Total replacements for head/tail/!!; out-of-range yields the caller's default.
 module OmegaY.Safe
   ( headDef
   , headMaybe

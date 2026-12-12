@@ -21,8 +21,7 @@ parseSequence s =
   , Just v <- [stoi tok]
   ]
 
--- 对齐 std::stoi：前导可带正负号；溢出 int32 视为失败（C++ 的 out_of_range 同样
--- 被 catch 掉）。平台 Int 是 64 位，所以这里必须显式夹到 32 位边界。
+-- std::stoi semantics: optional sign, int32 overflow fails.
 parseIntStrict :: String -> Maybe Int
 parseIntStrict s0 =
   let hs = dropWhile isSpace s0
@@ -68,7 +67,6 @@ seqToString xs = intercalate' "," (map show xs)
   intercalate' _ [x] = x
   intercalate' sep (x : xs) = x ++ sep ++ intercalate' sep xs
 
--- 两遍扫描：先由 '[' 之前括号内的最大逗号数定行数，再逐字符累积落列。
 parseMatrix :: String -> (Matrix, Maybe Int)
 parseMatrix s =
   let nr = maxRowCount s
@@ -78,7 +76,6 @@ parseMatrix s =
           let (cols, mterm) = secondPass nr s
            in (fromColumns cols, mterm)
 
--- 第一遍：统计行数。
 maxRowCount :: String -> Int
 maxRowCount = go 0 0 False
  where
@@ -91,8 +88,6 @@ maxRowCount = go 0 0 False
     | c == ')' = go (if inParen && rowCnt > nr then rowCnt else nr) rowCnt False cs
     | otherwise = go nr rowCnt inParen cs
 
--- 第二遍：逐字符累积数字，遇 ')' 落列。负号照抄 C++ 的处理：只置 sign，从不参与
--- 计算，所以 '-' 只当成「已见到数字」，结果按非负解析。
 secondPass :: Int -> String -> ([[Int]], Maybe Int)
 secondPass nr s0 = go 0 [] Nothing (replicate nr 0) False s0
  where
@@ -109,7 +104,7 @@ secondPass nr s0 = go 0 [] Nothing (replicate nr 0) False s0
         let ds = takeWhile isDigit rest
          in (reverse cols, Just (if null ds then 0 else digitsToInt ds))
       _ | isDigit c ->
-            -- C++ 列缓冲固定 128 行：越界后继续吃字符，但不再写值。
+            -- C++ keeps a fixed 128-row column buffer: past the limit characters are still eaten, values are not
             if row >= 128
               then go row cols mterm cur hasDigit rest
               else

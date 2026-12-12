@@ -1,13 +1,7 @@
 {-# LANGUAGE BangPatterns #-}
 {-# LANGUAGE LambdaCase #-}
 
--- | Omega Marked-row Matrix System (OMS), candidate v0.5.
---
--- Rows are count codes of matrices of this same system; local grids are
--- rebuilt from the actual left environment instead of an external engine.
--- This is a port of the reference JavaScript definition: grids, insertion
--- paths, count inverse, down, transport and FS all run on the same
--- recursive core. CNF is display-only and never participates in expansion.
+-- Omega Marked-row Matrix System (OMS), candidate v0.5; port of the reference JavaScript.
 module OmegaY.Fam.Mn.MarkedRowMS (markedRowMSNotation) where
 
 import Control.Monad (foldM, forM, unless, when)
@@ -18,12 +12,11 @@ import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import OmegaY.Notation.Types (Notation, textAlterNotation)
 
--- ---------------------------------------------------------------- basic types
 
 -- | Count code: positive counts, the first one always 1.
 type Code = [Integer]
 
--- | Marked row: parent column (1-based) plus a row code.
+-- | Marked row: 1-based parent column plus a row code.
 type Cell = (Int, Code)
 
 type Col = [Cell]
@@ -57,7 +50,7 @@ splitOn c s = case break (== c) s of
 digitsOnly :: String -> Bool
 digitsOnly s = not (null s) && all isDigit s
 
--- | @digits (',' digits)*@
+-- | digits separated by commas.
 commaListBody :: String -> Bool
 commaListBody s = case break (== ',') s of
   (a, []) -> digitsOnly a
@@ -68,7 +61,6 @@ stripPrefixCI lit s
   | map toLower lit `isPrefixOf` map toLower (take (length lit) s) = Just (drop (length lit) s)
   | otherwise = Nothing
 
--- ---------------------------------------------------------------- CNF ordinals
 
 data CNF = CNF [(CNF, Integer)] deriving (Show)
 
@@ -112,7 +104,7 @@ ordinalText (CNF ts) = intercalate "+" (map term ts)
 
 data FNode = FNode [FNode]
 
--- | Forest reading of a count code; 'Nothing' when the code is not a forest.
+-- | Forest reading of a count code; Nothing when the code is not legal.
 cnfOfCode :: Code -> Maybe CNF
 cnfOfCode code = do
   (kids, roots) <- buildForest code
@@ -149,8 +141,7 @@ cnfOfCode code = do
                 GT -> go ((p, 1) : acc) rest
             [] -> go [(p, 1)] rest
 
--- | Flatten a CNF back to a count code. Coefficients and exponent order are
--- checked here, exactly like the reference implementation.
+-- | Flatten a CNF back to a count code; coefficient and exponent order is checked.
 codeOfCNF :: CNF -> Code
 codeOfCNF (CNF ts0) = go 1 Nothing ts0
   where
@@ -163,7 +154,6 @@ codeOfCNF (CNF ts0) = go 1 Nothing ts0
             ++ go d (Just e) rest
     terms (CNF xs) = xs
 
--- ---------------------------------------------------------------- engine monad
 
 omsErr :: String -> a
 omsErr = error . ("omega-marked-row-ms: " ++)
@@ -198,7 +188,7 @@ die = omsErr
 runEngine :: M a -> a
 runEngine m = case unM m emptySt of (a, _) -> a
 
--- | Parser monad: 'Nothing' means the text is not a legal surface form.
+-- | Parser monad; Nothing means the text is not a legal surface form.
 newtype PM a = PM {unPM :: St -> (Maybe a, St)}
 
 instance Functor PM where
@@ -226,7 +216,6 @@ liftPM m = PM $ \s -> case unM m s of (a, s') -> (Just a, s')
 runPM :: PM a -> Maybe a
 runPM p = case unPM p emptySt of (r, _) -> r
 
--- ---------------------------------------------------------------- engine state
 
 data Grid = Grid
   { grId :: !Int
@@ -234,7 +223,7 @@ data Grid = Grid
   , grDeps :: [Int]
   }
 
--- | Expanded cell: parent, row code, inherited value (layer).
+-- | Expanded cell: parent, row code, inherited value.
 data EC = EC !Int !Code !Integer
 
 data DS = DS
@@ -313,7 +302,6 @@ getGrid gid =
     Just g -> pure g
     Nothing -> die ("missing grid " ++ show gid)
 
--- ---------------------------------------------------------------- code checks
 
 checkCode :: Bool -> Code -> M ()
 checkCode allowZero r = do
@@ -323,7 +311,6 @@ checkCode allowZero r = do
     _ -> pure ()
   when (any (< 1) r) (die "BAD_COUNT: positive bigint required")
 
--- ---------------------------------------------------------------- grid shapes
 
 spine :: Code -> Bool
 spine h =
@@ -350,7 +337,6 @@ spineBelow h =
       | otherwise -> [1, y - 1]
     _ -> [1, h !! 1]
 
--- ---------------------------------------------------------------- grid queries
 
 gridSeeds :: Int -> M Seeds
 gridSeeds gid = do
@@ -581,7 +567,6 @@ makeGrid col deps = do
           }
       pure i
 
--- ---------------------------------------------------------------- bounds/paths
 
 admissible :: Code -> Integer -> M Bool
 admissible p k = do
@@ -701,7 +686,6 @@ path p k = do
               }
           pure (Just result)
 
--- ---------------------------------------------------------------- matrix data
 
 dataM :: Mat -> M DS
 dataM m = do
@@ -787,7 +771,6 @@ idxLastLE xs x = lowerBoundIncl xs x - 1
                     GT -> go l m
                     _ -> go (m + 1) r
 
--- ---------------------------------------------------------------- count inverse
 
 decode :: Code -> M Mat
 decode s = do
@@ -868,7 +851,6 @@ validateSoft m = do
   m2 <- decode (dsCounts d)
   pure (if m2 == m then Just d else Nothing)
 
--- ---------------------------------------------------------------- down / transport
 
 mergeCol :: Col -> Col -> Col
 mergeCol col other =
@@ -946,7 +928,6 @@ transport h a source dest root offset
       mem <- gridMember gid r
       unless mem (die ("COPY_PATH: transported row " ++ codeKey r ++ " missing in target grid"))
 
--- ---------------------------------------------------------------- expansion
 
 infinityFs :: Int -> Mat
 infinityFs idx = [[], [(1, if idx == 0 then [1] else [1, toInteger idx + 1])]]
@@ -992,7 +973,6 @@ expandInternal m n shorter = do
     when (compare c2 c1 /= LT) (die "NONDECREASING_FS: reflection did not decrease")
   pure r
 
--- ---------------------------------------------------------------- display
 
 displayMat :: Mat -> String
 displayMat m = runEngine $ do
@@ -1009,7 +989,6 @@ rowText h =
     Just o -> ordinalText o
     Nothing -> codeKey h
 
--- ---------------------------------------------------------------- surface parser
 
 data Expr = ELimit | EMat Mat
 
@@ -1363,7 +1342,6 @@ exprP d = do
                         else loop (CNF (acc ++ [(qe, qk)]))
             CNF _ -> failP "BAD_CNF: term must be a single monomial"
 
--- ---------------------------------------------------------------- notation
 
 expandImpl :: String -> Int -> String
 expandImpl text term0 =

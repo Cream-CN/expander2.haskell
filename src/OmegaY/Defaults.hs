@@ -1,4 +1,4 @@
--- | 默认表达式表：给每个记号挑一条能正常解析的示例，供 REPL 自检使用。
+-- Default expression per notation, used by the REPL self-check.
 module OmegaY.Defaults
   ( defaultExprFor
   , defaultMayDiverge
@@ -13,12 +13,10 @@ defaultExprFor n = fromMaybe groupDef (overrideExpr n)
   where
     groupDef = fromMaybe "(0,0)(1,1)" (listToMaybe (groupCandidates (neGroup n)))
 
--- | 默认表达式按设计就会发散的记号。它们保留为终止性/求值行为的测试样例，
---   但自动自检不能真的去求值，否则纯计算无法被 timeout 打断。
+-- Divergent by design; never auto-evaluated.
 defaultMayDiverge :: NeNotation -> Bool
 defaultMayDiverge n = neId n `elem` ["pcf-omega-mn"]
 
--- | 各分组惯用的表达式形状（按展开成功率排序）。
 groupCandidates :: String -> [String]
 groupCandidates g = case g of
   "Basic" -> ["0,1,2", "1,2,3", "0"]
@@ -49,14 +47,12 @@ overrideExpr n
   | otherwise = Nothing
   where
     i = neId n
-    -- 实测校正过的具体 id（优先于按前缀的猜测）
     exactIds :: [(String, String)]
     exactIds =
       [ ("blp", "(1,0)1")
       , ("iblp", "(1,0)1")
       , ("up2dbms-v2", "(1)(2)")
-      -- FOS：这些读法的“冲突样例”本身按设计就不合法（docs/FOS/OPEN.md 1.5.3），
-      -- 默认表达式改用同语料里合法、且能正常展开的样例，避免 UI 一进去就报错。
+      -- FOS: the documented conflict samples are illegal; legal ones from the same corpus are used.
       , ("pv812-one-struct", "(1,(1,2))")
       , ("pv812-root-direct", "(1,(1,2))")
       , ("pv812-pad-off", "(0,1,2,2)")
@@ -64,13 +60,13 @@ overrideExpr n
       , ("pv-ppmpn-0312", "(((1,0,1,1),(1,0,2,1)),((2,0,1,5),(1,0,1,1)))")
       , ("pv-ppmpn-col0", "(((1,0,1,1),(1,0,2,1)),((2,0,1,5),(1,0,1,1)))")
       , ("pv-ppmpn-leg-max", "(((1,0,1,1),(1,0,2,1)),((2,0,1,5),(1,0,1,1)))")
-      -- Mn 的列条目必须写成 序号:序数；(,1) 是旧的分组猜测，解析器不接受。
+      -- Mn columns are written index:ordinal; (,1) is rejected by the parser.
       , ("e0mn", "(1:1)")
       , ("strong-e0mn", "(1:1)")
       , ("omega-marked-row-ms", "()(1^1)")
+      , ("omega-mn-ver-1-1-prototype", "()")
       , ("tms2.1.120822", "()")
-      -- MnUp2 系（up2dbms / s*dbms / ts*dbms）用 (1)(2) 这种列文本，
-      -- 不能直接喂 BMS 的 (1^1)(2^1)。
+      -- MnUp2 family uses (1)(2) column text; BMS (1^1)(2^1) does not apply.
       , ("up2dbms-v1", "(1)(2)")
       , ("up2dbms-v1b-plus", "(1)(2)")
       , ("up2dbms-v1c", "(1)(2)")
@@ -83,7 +79,6 @@ overrideExpr n
       , ("s-omega-square-dbms", "(1^(1@w))")
       , ("ts-2-dbms", "(0)(0)")
       , ("ts-omega-dbms", "(1^(1@w))")
-      -- 11242 的文本型列列表
       , ("srd", "[0][][0]")
       , ("rpd", "A2[2][0]")
       , ("ard", "[][(0,0,0),(0,0,0)][(0,1,1)][]")

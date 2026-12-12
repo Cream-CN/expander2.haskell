@@ -1,7 +1,4 @@
--- BTBMS / ωMN / ω-Y 三向互译，取自 Python 参考实现 134258a.py，覆盖 [0, V(ω²))。
--- 文本约定：BTBMS / ωMN 是括号列写法，ω-Y 是裸逗号分隔的正整数。
--- 错误：超出覆盖范围 -> kRangeError，其余解析失败 -> kParseError；空串也算解析失败，
--- 这点与 Python 参考有意不同。全程 Integer，不依赖定宽溢出。
+-- BTBMS/omegaMN/omega-Y translator, ported from the Python reference 134258a.py; covers [0, V(omega^2)).
 module OmegaY.Translator.BtbmsOmn
   ( btbmsToOmn
   , omnToBtbms
@@ -18,7 +15,6 @@ import Data.Maybe (fromMaybe, listToMaybe)
 import OmegaY.Translator.Types (kParseError, kRangeError)
 import OmegaY.Safe (headDef, tailDef, headMaybe)
 
--- 内部错误通道：ErrParse 对应 Python ValueError / 解析失败；ErrRange 对应 OutOfRange。
 
 data Err = ErrParse | ErrRange
   deriving (Eq)
@@ -27,8 +23,6 @@ errText :: Err -> String
 errText ErrParse = kParseError
 errText ErrRange = kRangeError
 
--- Block = (v, t)：omega 块的有限行值序列 v + 尾系数 t；MultiCol = [Block] 是一列的分层
--- 表示。BtExpr / MnExpr 都是 (父列, 高度或 sep) 的列列表。
 
 type Block = ([Integer], Integer)
 type MultiCol = [Block]
@@ -63,7 +57,6 @@ boundMn = case parseMn boundOmn of
   Right v -> v
   Left _ -> []
 
--- 安全小工具
 
 at :: [a] -> Int -> Maybe a
 at xs i = listToMaybe (drop i xs)
@@ -96,7 +89,6 @@ cmpPair :: Ordering -> Ordering -> Ordering
 cmpPair EQ o = o
 cmpPair o _ = o
 
--- 解析器
 
 parseBt :: String -> Either Err BtExpr
 parseBt s =
@@ -183,7 +175,6 @@ parseMn s = go 0 []
                         then Left ErrParse
                         else entries p2 cols ((parent, sep) : acc)
 
--- 序列化
 
 showBt :: BtExpr -> String
 showBt = concatMap showCol
@@ -199,7 +190,6 @@ showMn = concatMap showCol
     showCol c = "(" ++ concatMap showEntry c ++ ")"
     showEntry (p, d) = replicate (fromIntegral d + 1) ',' ++ show (p + 1)
 
--- MultiCol 代数
 
 norm :: [Block] -> MultiCol
 norm blocks =
@@ -313,7 +303,6 @@ truncAndUnpack c k1 =
        in norm (([val c 0 i | i <- [0 .. k1 - 1]] ++ v1, t1) : drop 2 c)
     else norm [([val c 0 i | i <- [0 .. k1 - 1]], 0)]
 
--- 父项表
 
 toParents :: [MultiCol] -> Either Err Parents
 toParents layers = go [] 0
@@ -334,7 +323,6 @@ toParents layers = go [] 0
                 buildWp parents j pBlks b vb tb fp >>= \wp ->
                   buildBlocks parents j blks (pBlks ++ [(fp, wp)]) (b + 1)
 
-    -- 有限行父项链
     buildFp parents j pBlks b vb tb k fp
       | k >= length vb = Right fp
       | otherwise =
@@ -368,7 +356,6 @@ toParents layers = go [] 0
            in if k - 1 < length pfp then Just (pfp !! (k - 1)) else pwp
       | otherwise = Nothing
 
-    -- 弱父（omega 父）链
     buildWp parents j pBlks b vb tb fp =
       if tb <= 0
         then Right Nothing
@@ -436,7 +423,6 @@ rowKAncIs0 parents idx k target = walk 256 (Just idx)
               np = if k < length fp0 then Just (fp0 !! k) else wp0
            in walk (n - 1) np
 
--- 块级展开与逆
 
 eqMc :: MultiCol -> MultiCol -> Bool
 eqMc a b = cmpMc a b == EQ
@@ -610,7 +596,6 @@ firstJust f (x : xs) = case f x of
   Just y -> Just y
   Nothing -> firstJust f xs
 
--- 关联表：t_sh 键 (列, 块)，f_sh 键 (列, 块, 行)。
 type TMap = [((Int, Int), Bool)]
 type FMap = [((Int, Int, Int), Bool)]
 
@@ -942,7 +927,6 @@ undoExpandWBlock matrix b = go matrix (length matrix - 1)
                                              else take yIdx cols ++ repl ++ drop stop cols
                                      go cols' (j - 1)
 
--- 普通列 <-> 三角列
 
 expandAt :: [MultiCol] -> Int -> Int -> MultiCol -> Int -> Either Err ([MultiCol], Bool)
 expandAt cols j k1 y end = do
@@ -1071,7 +1055,6 @@ ordToTriStage3 matrix = go matrix 0
                           threshold = norm [(fst (y !! 0) ++ [1], 0)]
                       stageNormal cols j k k1 y headC xW threshold
 
-    -- 非 tail==1 的普通列主流程。
     stageNormal cols j k k1 y headC xW threshold
       | j + 1 >= length cols || not (eqMc (cols !! (j + 1)) xW) = do
           let s = j + 1
@@ -1595,7 +1578,6 @@ unfoldWRuns cols j k k1 xW xwBound subStart subStop allowFinal mCtxStop pSub _pW
           advance pSub' (i + 1)
       | otherwise = i
 
--- 桥接：BTBMS <-> MultiCol <-> ωMN
 
 cmpBtExpr :: BtExpr -> BtExpr -> Ordering
 cmpBtExpr a b = cmpList cmpCol a b
@@ -1832,7 +1814,6 @@ triangularToOrdinary matrix
           c2 <- undoExpandFinBlock c1 (b + 1)
           loop c2 (b + 1) bMax
 
--- ω-Y <-> ωMN 山脉互译
 
 vcmp :: [Integer] -> [Integer] -> Ordering
 vcmp a b
@@ -1861,7 +1842,6 @@ dimDiff c1 c2 = go (max (length c1) (length c2) - 1)
               v2 = if d < length c2 then c2 !! d else 0
            in if v1 /= v2 then d else go (d - 1)
 
--- 前向山图节点：ld=左父，ru=右上，rd=右下。
 data YNode = YNode
   { ynVal :: Maybe Integer
   , ynX :: Int
@@ -1966,7 +1946,6 @@ updateNode :: Ref -> [(Int, YNode)] -> (YNode -> YNode) -> [(Int, YNode)]
 updateNode (col, key) nodes f =
   map (\(k, n) -> if k == key then (k, f n) else (k, n)) nodes
 
--- 反向山图节点：pnode 为指向左列父节点的引用。
 data RNode = RNode
   { rnVal :: Maybe Integer
   , rnX :: Int
@@ -2068,7 +2047,6 @@ setVal nodes k v = Right (map (\(kk, n) -> if kk == k then (kk, n {rnVal = v}) e
 sortByKey :: [(Int, a)] -> [(Int, a)]
 sortByKey = sortOn fst
 
--- 公开 API：六向互译
 
 splitComma :: String -> [String]
 splitComma s =

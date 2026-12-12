@@ -4,7 +4,7 @@ module OmegaY.Fam.Dbms.SOmegaV3 (expandText, expandAlter) where
 import OmegaY.Fam.Dbms.Common
 import OmegaY.Safe (headDef)
 
-data HE = HE !Int !Int deriving (Show) -- v (0-based), p
+data HE = HE !Int !Int deriving (Show)  -- v (0-based), p
 type Height = [HE]
 data E = E !Int !Height deriving (Show)
 type Col = [E]
@@ -19,7 +19,6 @@ cmpHE (HE v1 p1) (HE v2 p2) =
     0 -> cmpI p1 p2
     c -> c
 
--- shorter is greater (longer_last=false)
 cmpH :: Height -> Height -> Int
 cmpH a b =
   let n = min (length a) (length b)
@@ -92,7 +91,6 @@ computeNewH h expr r =
     hv (HE x _) = x
     hhE (E _ h) = h
 
--- parse
 parseItem :: String -> Maybe (HE, String)
 parseItem t = do
   (n, t1) <- parseNum t

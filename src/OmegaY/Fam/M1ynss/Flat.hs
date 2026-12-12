@@ -1,4 +1,3 @@
--- 对应 C++ notation/m1ynss.hpp
 module OmegaY.Fam.M1ynss.Flat
   ( expand
   ) where
@@ -26,7 +25,6 @@ parents e n = reverse built
   where
     cols = eCols e
     built = foldl addCol [] (zip [0 ..] cols)
-    -- prev 为“已建好的第 0..i-1 列”的逆序：prev!!0 = 第 i-1 列。
     prevCol prev p = prev !! (length prev - 1 - p)
     addCol prev (i, col) = buildCol : prev
       where

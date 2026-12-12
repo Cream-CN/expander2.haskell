@@ -1,4 +1,3 @@
-{-# LANGUAGE OverloadedStrings #-}
 module OmegaY.Fam.Upmn.Up1Mn (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common

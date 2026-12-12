@@ -1,4 +1,3 @@
--- 对应 C++ bmlike_share.hpp
 module OmegaY.Fam.M1ynss.PP
   ( kParseError
   , P(..)

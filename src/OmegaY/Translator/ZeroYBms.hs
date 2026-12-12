@@ -1,7 +1,4 @@
--- 对应 C++ notation/translator_0y_bms.hpp
---
--- 前向：0-Y 序列当山脉图第 0 层，逐层求阶差到全 1 顶层，按森林深度重编号后上下
--- 颠倒成 BMS；反向照原路还原。推导见 docs/互译器规范.md。
+-- Port of translator_0y_bms.hpp.
 module OmegaY.Translator.ZeroYBms
   ( zeroYToBms
   , bmsToZeroY
@@ -14,7 +11,6 @@ import qualified Data.Map.Strict as Map
 
 import OmegaY.Translator.Types (kNotSupported, kParseError, kRangeError)
 
--- 安全索引（不使用 !! / head / fromJust）
 
 (!!?) :: [a] -> Int -> Maybe a
 xs !!? i
@@ -28,7 +24,6 @@ xs !!? i
 atDef :: a -> [a] -> Int -> a
 atDef d xs i = maybe d id (xs !!? i)
 
--- 序列解析（对齐 common/sequence.hpp: parse_sequence）
 
 asciiSpace :: Char -> Bool
 asciiSpace c =
@@ -82,7 +77,6 @@ extractSequence inp =
       | rp > lp -> parseSequence (take (rp - lp - 1) (drop (lp + 1) inp))
     _ -> parseSequence inp
 
--- 前向：0-Y 序列 -> BMS 矩阵
 
 data Level = Level
   { lvVal :: [Int]
@@ -174,7 +168,6 @@ zeroYToBms input =
         then Left kParseError
         else forward seq
 
--- 反向：BMS 矩阵文本 -> 0-Y 序列
 
 firstScan :: String -> Int
 firstScan = go False 0 0
@@ -188,8 +181,7 @@ firstScan = go False 0 0
           go False 0 (if inPar && rowCnt > nr then rowCnt else nr) rest
       | otherwise = go inPar rowCnt nr rest
 
--- 128 / 64 两个边界照抄 C++ 的定长列缓冲：数字只累加到第 128 行之前，'-' 只在第
--- 64 行之前生效。原实现在边界处越界写（UB），这里用 Map 接住，不越界也不再落列。
+-- 128/64 row caps follow the C++ fixed buffers; writes past them land in a Map.
 secondScan :: String -> Int -> [[Int]]
 secondScan s nr = reverse colsRev
   where
@@ -274,8 +266,8 @@ reverseBms rows cols mat = do
 bmsToZeroY :: String -> Either String String
 bmsToZeroY input =
   let (rows, cols, mat) = parseBmsMatrix input
-   in -- 先看空矩阵再进明细：C++ 的 wrapper 在 m.empty() 时返回解析错误，
-      -- 因此可观测的 kRangeError 只剩「深度 d>0 但左侧找不到深度 d-1 的列」。
+   in  -- empty matrix first, then the detail: C++ returns a parse error when m.empty()
+-- kRangeError survives only when depth d>0 and no depth d-1 column exists.
       if rows == 0 || cols == 0
         then Left kParseError
         else reverseBms rows cols mat

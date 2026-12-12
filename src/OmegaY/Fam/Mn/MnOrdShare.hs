@@ -1,4 +1,3 @@
--- 对应 C++ notation/mnordshare.hpp
 module OmegaY.Fam.Mn.MnOrdShare
   ( Term(..)
   , Ordinal
@@ -37,7 +36,6 @@ module OmegaY.Fam.Mn.MnOrdShare
 import Data.Char (isDigit, toLower)
 import Data.List (foldl')
 
--- 数据类型
 
 data Term = Term { tExp :: Ordinal, tCoeff :: Int }
   deriving (Eq, Show)
@@ -50,7 +48,6 @@ data Entry = Entry { eA :: Int, eX :: Ordinal }
 type Column = [Entry]
 type Expr = [Column]
 
--- 基础构造与判定
 
 ordNat :: Int -> Ordinal
 ordNat n | n <= 0 = []
@@ -93,7 +90,6 @@ towerIndex a
                 | otherwise -> k + 1
       _ -> -1
 
--- 序数比较
 
 numCompare :: Int -> Int -> Int
 numCompare a b = case compare a b of { LT -> -1; EQ -> 0; GT -> 1 }
@@ -118,7 +114,6 @@ ordEq a b = ordCompare a b == 0
 ordIsSuccessor :: Ordinal -> Bool
 ordIsSuccessor a = isPositive a && isZero (tExp (last a))
 
--- 序数运算
 
 ordFS :: Ordinal -> Int -> Ordinal
 ordFS src0 m
@@ -154,7 +149,6 @@ shiftOrdNumbers a cutoff d strong = map go a
             , tCoeff = if tCoeff t /= 1 && tCoeff t > cutoff then tCoeff t + d else tCoeff t
             }
 
--- 解析与显示
 
 kW :: Char
 kW = '\x7F'
@@ -163,7 +157,6 @@ normalizeOmega :: String -> String
 normalizeOmega = go
   where
     go [] = []
-    -- Haskell getContents 已把 UTF-8 解码为 Unicode Char；ω (U+03C9) 直接替换。
     go (c:rest)
       | c == '\x3C9' = kW : go rest
       | c == 'w' = kW : go rest
@@ -173,7 +166,6 @@ normalizeOmega = go
         map toLower [c,c2,c3,c4,c5] == "omega" = kW : go (drop 4 rest)
       | otherwise = c : go rest
 
--- ω^^n 捷径：仅全串匹配。
 towerShortcut :: String -> Maybe Ordinal
 towerShortcut s =
   case s of
@@ -309,7 +301,6 @@ ordToPlain a
           let e = "w" <> (if isOne (tExp t) then "" else "^{" <> ordToPlain (tExp t) <> "}")
            in e <> (if tCoeff t /= 1 then show (tCoeff t) else "")
 
--- e0MN 表达式比较
 
 entryCompare :: Entry -> Entry -> Int
 entryCompare a b =
@@ -333,7 +324,6 @@ lexCompare a b cmp =
 exprCompare :: Expr -> Expr -> Int
 exprCompare a b = lexCompare a b colCompare
 
--- 表达式解析与显示
 
 colToPlain :: Column -> String
 colToPlain c
@@ -445,7 +435,6 @@ parseExpr text =
                     '}' -> goF p (b - 1) (j + 1)
                     _ -> goF p b (j + 1)
 
--- 基本列机制
 
 down :: Expr -> Bool -> Expr
 down src0 strong

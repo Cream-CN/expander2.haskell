@@ -8,7 +8,6 @@ import Data.List (foldl')
 import OmegaY.Fam.Gms.Common
 import OmegaY.Matrix (matCols)
 
--- 基础列工具
 
 maxRows :: FMat -> Int
 maxRows m = foldr max 0 (map length m)
@@ -62,7 +61,6 @@ lastAllZero m
   | null m = True
   | otherwise = all (== 0) (last m)
 
--- 祖先链 / 父列（纯函数）
 
 aAncestors :: FMat -> Int -> Int -> Int -> Int -> (Col, Set Int)
 aAncestors m rows cols col a
@@ -120,7 +118,6 @@ headOr d xs = case xs of
   (x : _) -> x
   [] -> d
 
--- Prep
 
 data Prep = Prep
   { pM :: FMat
@@ -235,7 +232,7 @@ buildVr prep = foldl applyRow (pVr prep) [0 .. pT prep - 2]
               | r <- [0 .. rows - 1] ]
         | c <- [0 .. cols - 1] ]
    where
-    -- C++ 按列从左到右写 vr[col][row]；has0/build_xy 需读到本行已写好的列。
+-- vr is filled column by column left to right; has0/build_xy read columns already written in this row.
     buildCol curVr row newSoFar c =
       let tempVr =
             [ if cc < root || cc >= alpha
@@ -290,7 +287,6 @@ bhs prep h =
          | r <- [0 .. rows - 1] ]
       | local <- [0 .. length b - 1] ]
 
--- upms_single / bms_fs
 
 upmsSingle :: FMat -> Int -> Int -> Bool -> FMat
 upmsSingle matrix l rows lFinite =
@@ -337,7 +333,6 @@ bmsFs matrix n rows =
                       ]
                  in standardize result rows
 
--- 阶段列辅助
 
 phaseColumn :: FMat -> Int -> Int -> Col
 phaseColumn m index rows
@@ -436,7 +431,6 @@ atOrLast mp idx fallback
   | not (null mp) = last mp
   | otherwise = fallback
 
--- lpms_single（状态机）
 
 data LpState = LpState
   { stMp :: FMat
@@ -656,7 +650,6 @@ stepState prep cPrime last2Root n rows r alpha state t =
                                                in state { stMp = appendS (stMp state) prep t desc
                                                         , stSkip = skip2 }
 
--- lpms_fs / 入口
 
 lpmsFs :: FMat -> Int -> FMat
 lpmsFs expr n0 =

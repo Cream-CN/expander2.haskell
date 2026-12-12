@@ -1,4 +1,3 @@
--- 对应 C++ pcf_omega_mn.hpp
 module OmegaY.Fam.Mn.PcfOmegaMn
   ( pcfOmegaMnNotation
   ) where
@@ -17,7 +16,6 @@ type PExpr = [PColumn]
 numCompare :: Int -> Int -> Int
 numCompare a b = if a == b then 0 else if a < b then -1 else 1
 
--- TS anti_lex_compare：先比长度，再从末元素向前逐项比。
 antiLexCompare :: [a] -> [a] -> (a -> a -> Int) -> Int
 antiLexCompare a b cmp
   | length a /= length b = if length a > length b then 1 else -1
@@ -84,7 +82,6 @@ verticalSub v base
 maxVertical :: Vertical -> Vertical -> Vertical
 maxVertical a b = if verticalCompare a b < 0 then b else a
 
--- TS find_index_below_row：col 中最大的 m 使 col[m-1].v < v。
 findIndexBelowRow :: PColumn -> Vertical -> Int
 findIndexBelowRow col v = go 0 (length col)
   where
@@ -134,8 +131,8 @@ copyColumn col r threshold target magma offset w = normalizeCol (map one col)
 magmaVerticals :: PExpr -> Int -> [Vertical]
 magmaVerticals expr r = go (r + 1) (replicate (length expr) [])
   where
-    -- 与 C++ 一致：result 初始全空，按列下标递增填充；读 result[e.p] 时
-    -- 若该列还没处理到，读到的就是空 vertical。
+-- result starts empty and is filled by increasing column index; reading an
+-- unprocessed column yields an empty vertical.
     go i acc
       | i >= length expr = acc
       | otherwise = go (i + 1) (setAt i (colMagma acc (expr !! i) []) acc)
@@ -150,7 +147,6 @@ magmaVerticals expr r = go (r + 1) (replicate (length expr) [])
                 then (if verticalCompare cur mvP < 0 then mvP else cur)
                 else colMagma acc es (peV e)
 
--- TS expand(expr, index, shorter)
 expandPcf :: PExpr -> Int -> Bool -> PExpr
 expandPcf expr0 index shorter
   | null expr0 = expr0
@@ -178,7 +174,6 @@ expandPcf expr0 index shorter
           result = result0 ++ copies
        in if shorter then init result else result
 
--- 显示
 verticalDisplay :: Vertical -> String
 verticalDisplay v =
   let parts =
@@ -197,7 +192,6 @@ colDisplay col = "(" ++ intercalate "," (map entryDisplay col) ++ ")"
 displayExpr :: PExpr -> String
 displayExpr = concatMap colDisplay
 
--- 解析
 normalizeW :: String -> String
 normalizeW = map (\c -> if c == '\x3C9' || c == 'w' || c == 'W' then '\DEL' else c)
 
@@ -217,7 +211,6 @@ parseNumber s i =
   where
     walk k = if k < length s && isDigitC (s !! k) then walk (k + 1) else k
 
--- TS parse_omega_term：返回 (m, n)。
 parseOmegaTerm :: String -> Int -> Maybe ((Int, Int), Int)
 parseOmegaTerm s i0 =
   let i1 = skipSpaces s (i0 + 1)

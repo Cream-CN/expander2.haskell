@@ -1,8 +1,4 @@
--- 对应 C++ notation/translator.hpp
---
--- 互译器是纯函数：只把一种记号的写法换成另一种，序数不变，不负责展开。
--- 内部用 Either String String 承载错误，到 CLI 边缘由 renderResult 压平成 C++ 那条
--- 单字符串通道，错误文本逐字对齐 C++。
+-- Translators are pure notation rewrites; Either String String until the CLI flattens it.
 module OmegaY.Translator.Types
   ( TranslateFn
   , Translator (..)
@@ -14,7 +10,6 @@ module OmegaY.Translator.Types
 
 type TranslateFn = String -> String
 
--- 一条登记项 = 一个有方向的互译（A→B 与 B→A 是两条）。source == target 表示恒等。
 data Translator = Translator
   { trDisplayName :: String
   , trId :: String

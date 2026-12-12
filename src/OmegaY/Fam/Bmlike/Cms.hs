@@ -40,7 +40,6 @@ colsToString = concatMap fmt
     joinComma [x] = x
     joinComma (x : xs) = x ++ "," ++ joinComma xs
 
--- ParentCache（对齐 cms.hpp 内部的 ParentCache）
 
 data PCache = PCache
   { pcCols :: !Cols
@@ -78,7 +77,6 @@ colAt cols x y
   | y < 0 || y >= length (cols !! x) = 0
   | otherwise = (cols !! x) !! y
 
--- L 函数：L(pc, ymax, x1, x2, m)
 
 lFunc :: PCache -> Int -> Int -> Int -> Cols -> Int
 lFunc pc ymax x1 x2 m = goY ymax
@@ -94,7 +92,6 @@ lFunc pc ymax x1 x2 m = goY ymax
       let (c1, p) = parentOf c cc yy
        in if x1 < p then goX c1 p yy else (c1, p)
 
--- expand 主体（对齐 cms_detail::expand）
 
 expand :: Matrix -> Int -> Cols
 expand input fsTerm =
@@ -112,7 +109,7 @@ expand input fsTerm =
           let m1pc0 = PCache m1 Map.empty
               (m1pc1, br) = parentOf m1pc0 endcol lnz
            in if br < 0
-                then []  -- C++ UB quirk：BR<0 时 offset_asc[-1] 越界，预言机观测为空
+                then []  -- C++ UB: offset_asc[-1] reads out of bounds when BR<0; the oracle observes empty
                 else mainBody m1pc1 br lnz m2Prefix
  where
   rows = matRows input
@@ -136,9 +133,7 @@ expand input fsTerm =
                       (pc2, memo1, v) = asc pc1 memo r p y
                    in (pc2, Map.insert (x, y) v memo1, v)
 
-        -- added 列：n=1..fsTerm, col=br..endcol-1。
-        -- 父项缓存（PCache）与上升判定 memo 在整轮构造中持久复用，
-        -- 对齐 C++ 的 asc_pc / asc_cache；memo 只是纯缓存，不改变判定结果。
+-- Parent cache and ascend memo live for one round; the memo is a pure cache, not semantics.
         pairs = [ (n, col) | n <- [1 .. fsTerm], col <- [br .. endcol - 1] ]
         ((_ascPc, _ascMemo), added) =
           foldl step ((m1pc, Map.empty), []) pairs
@@ -178,7 +173,7 @@ expand input fsTerm =
      in if colFinal == br
           then trimAtYmax m2
           else
-            let -- 追加提升后的末列
+            let
                 boosted =
                   [ child !! y
                       + (if y <= lnz0

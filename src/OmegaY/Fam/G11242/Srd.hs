@@ -1,4 +1,3 @@
--- 对应 C++ notation/srd11242.hpp
 module OmegaY.Fam.G11242.Srd
   ( srdNotation
   , expandSrd
@@ -54,7 +53,7 @@ fs graph n
     if cells' > kMaxCells
       then failM " cell budget exceeded"
       else do
-        -- C++ 逐列做预算 tick 与单元计数，超限即中止；这里在累计后统一判定。
+-- The C++ version ticks the budget per column; here it is checked after accumulation.
         mapM_ (\_ -> budget) [parent .. length result - 1]
         go (blocks - 1) span_ cells' (init result ++ [seam] ++ copies)
 

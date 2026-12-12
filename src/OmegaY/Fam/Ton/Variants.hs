@@ -46,7 +46,6 @@ structOkN stdQ sys a = do
               || compareRaise (rightChild a) (rightChild (leftChild a)) /= GT
   return (rOk && lOk && cond)
 
--- ton-m (main)
 
 builtqMain :: TonV -> TonNode -> TonNode -> TonNode -> Bool
 builtqMain n b a x
@@ -54,7 +53,7 @@ builtqMain n b a x
       builtqMain (n-1) b x x
       || (compareRaise x a /= GT &&
           (if isLeaf x
-             then x >= zeroLeaf  -- x->v >= 0
+             then x >= zeroLeaf
              else builtqMain n b a (rightChild x) && builtqMain n b a (leftChild x)))
   | otherwise = compareRaise a b == LT
   where
@@ -74,7 +73,6 @@ tonMConfig = TonConfig
   , tcStdFn = \a sys -> standardQMain sys a
   }
 
--- ton-i
 
 builtqI :: TonNode -> TonNode -> TonV -> TonNode -> Bool
 builtqI a b n x
@@ -119,7 +117,6 @@ tonIConfig = TonConfig
   , tcStdFn = \a _ -> standardQI a
   }
 
--- ton-dor
 
 builtqDor :: TonNode -> TonNode -> TonNode -> Bool
 builtqDor a b x
@@ -152,7 +149,6 @@ tonDrConfig = TonConfig
   , tcStdFn = \a _ -> standardQDor a
   }
 
--- ton-drc
 
 builtqDrc :: TonNode -> TonNode -> TonNode -> TonNode -> TonNode -> Bool
 builtqDrc a ap b x xp
@@ -189,7 +185,6 @@ tonDrcConfig = TonConfig
   , tcStdFn = \a _ -> standardQDrc a
   }
 
--- ton-drp
 
 builtqDrp :: TonNode -> TonNode -> TonNode -> TonNode -> TonNode -> Bool
 builtqDrp a ai b a0 d
@@ -222,7 +217,6 @@ tonDrpConfig = TonConfig
   , tcStdFn = \a _ -> standardQDrp a
   }
 
--- ton-drpc
 
 builtqDrpc :: TonNode -> TonNode -> TonNode -> TonNode -> TonNode -> TonNode -> Bool
 builtqDrpc a ap ai b a0 d
@@ -271,7 +265,6 @@ tonDrpcConfig = TonConfig
   , tcStdFn = \a _ -> standardQDrpc a
   }
 
--- ton-ibp
 
 builtqIbp :: TonNode -> TonNode -> [TonV] -> TonV -> Bool
 builtqIbp a b c n
@@ -321,7 +314,6 @@ tonIbpConfig = TonConfig
   , tcStdFn = \a _ -> standardQIbp a
   }
 
--- ton-mc / ton-mpc
 
 extractparent :: TonNode -> TonNode -> [Int] -> TonNode
 extractparent a b x =

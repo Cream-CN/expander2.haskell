@@ -20,7 +20,6 @@ data BColumn = BColumn
 makeNode :: BNode
 makeNode = BNode []
 
--- 显示
 
 topDisplay :: BNode -> Int -> String
 topDisplay e u
@@ -46,7 +45,6 @@ columnDisplay c
 display :: BNode -> String
 display e = concatMap columnDisplay (bCols e)
 
--- 比较
 
 numCmp :: Int -> Int -> Int
 numCmp a b = if a == b then 0 else if a < b then (-1) else 1
@@ -105,7 +103,6 @@ isOneLineColumn c value =
     && all (== 0) (drop 1 (cLower c))
     && null (cHigher c)
 
--- 类型与父树
 
 data BType = Undef | Lower | Higher | Star | Mark | MarkStar
   deriving (Eq, Show)
@@ -121,8 +118,6 @@ newtype PNode = PNode [PCol]
 computeParents :: BNode -> Int -> PNode
 computeParents e n = goNode e [] [] []
   where
-    -- cs：列栈（含祖先列与本节点已处理的列）；ps：entry_parents 栈；
-    -- os：outer_stack，用于 Mark / Higher 判定。
     goNode :: BNode -> [BColumn] -> [[Int]] -> [Int] -> PNode
     goNode cur cs0 ps0 os = PNode (reverse built)
       where
@@ -139,8 +134,7 @@ computeParents e n = goNode e [] [] []
               subs = map (\h -> goNode h cs' ps' (os ++ [iS])) (cHigher col)
            in (PCol arrN typ tailFlag subs : acc, cs', ps')
 
-        -- 第一段：逐行求父列（entry[0..n-1]）。p<0 时 C++ 直接 break，
-        -- 后续行保持 -1，不能继续填。
+        -- first pass: parent column per row (entry[0..n-1]); C++ breaks at p<0 and later rows stay -1
         lowerEntry cs' ps col = go 0 (replicate (n + 1) (-1))
           where
             iS = length cs' - 1
@@ -155,7 +149,6 @@ computeParents e n = goNode e [] [] []
               | otherwise =
                   walk cs ps j (if j == 0 then p - 1 else (ps !! p) !! (j - 1))
 
-        -- 第二段：定类型与 is_tail，并把 entry[n] 设为收尾的 p。
         typeInfo cs' ps' col iS = (typ, tailFlag, pLast)
           where
             pLast = walkType iS
@@ -181,7 +174,6 @@ computeParents e n = goNode e [] [] []
               | null (cHigher col) = error "illegal tail"
               | otherwise = null (bCols (last (cHigher col)))
 
--- 层 / 根
 
 isZeroCol :: BColumn -> Bool
 isZeroCol c = all (== 0) (cLower c) && null (cHigher c)
@@ -252,7 +244,6 @@ ascendVector :: [Int] -> Int -> [Int] -> Int -> [Int]
 ascendVector v a vv w =
   [ if j < a && j < length vv then v !! j + vv !! j * w else v !! j | j <- [0 .. length v - 1] ]
 
--- 阈值
 
 data ACol = ACol (Maybe Int) [ANode]
 newtype ANode = ANode [ACol]
@@ -292,7 +283,6 @@ thresholds e (PNode pcols) ropt b stk =
               else ai
        in go 0
 
--- 复制提升
 
 cloneSlice :: BNode -> Int -> BNode
 cloneSlice e from = BNode [bCols e !! i | i <- [from .. length (bCols e) - 1]]
@@ -341,7 +331,6 @@ ascendReplace e tail tl aTree vv w =
     aTh (ACol t _) = maybe 0 id t
     aThs (ACol _ h) = h
 
--- fs_star
 
 fsStar :: BNode -> Int -> Int -> BNode
 fsStar e tLayer index =
@@ -365,7 +354,6 @@ fsStar e tLayer index =
 isLimit :: BNode -> Bool
 isLimit e = not (null (bCols e)) && not (isZeroCol (last (bCols e)))
 
--- fs
 
 fs :: BNode -> Int -> Int -> BNode
 fs e index n
@@ -426,7 +414,6 @@ lnz e index n
   | not (isLimit e) = fs e 0 n
   | otherwise = fs e index n
 
--- 入口
 
 expandBtl :: String -> Int -> Int -> String
 expandBtl text term n0 =
@@ -443,7 +430,6 @@ safeRun action = unsafePerformIO $ do
     Left _ -> return kParseError
     Right s -> return s
 
--- 解析
 
 parseNode :: Int -> P BNode
 parseNode n = do

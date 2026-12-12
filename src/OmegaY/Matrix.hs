@@ -15,14 +15,9 @@ import Prelude
 import Data.IntMap.Strict (IntMap)
 import qualified Data.IntMap.Strict as IM
 
--- 列主序：matData 的键 c 就是第 c 列（对应 C++ 的 data[row + col * nr]）。
--- 不变量：键恰为 [0 .. matCols-1]。行数由 matRows 统一给出，短列在构造时已
--- 补 0，所以 matAt 还要防一手越界。
---
--- 为什么不是 [[Int]]：matSet 原先用 take c ++ [col'] ++ drop (c+1) 改写，
--- 每次写入都复制前缀；展开过程逐列向右推进、且总在最右列写入，于是单次
--- 展开里这条复制链呈二次增长（bms-v4 term=4000：30KB 输出耗 2s、分配 1.6GB）。
--- IntMap 的单点插入是 O(log cols)，把整条曲线拉回线性。
+-- Column-major: key c is column c, keys are [0..matCols-1]. IntMap keeps a single
+-- column write O(log n); the old list splice was quadratic (bms-v4 term=4000: 30KB
+-- output, 2s, 1.6GB allocated).
 data Matrix = Matrix
   { matRows :: !Int
   , matCols :: !Int

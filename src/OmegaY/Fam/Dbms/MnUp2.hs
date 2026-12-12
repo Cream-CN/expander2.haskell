@@ -20,15 +20,12 @@ module OmegaY.Fam.Dbms.MnUp2
 import OmegaY.Fam.Dbms.Common
 import OmegaY.Safe (headDef)
 
--- Entry = (value 0-based, sep)
 type Entry = (Int, Int)
 type Col = [Entry]
 type Expr = [Col]
 type Vertical = [Int]
 type Pos = (Int, Int)
 
--- smnshare 片段
--- from_display（非 simple）
 smnFromDisplay :: String -> Maybe Expr
 smnFromDisplay s = go (skipSp s)
   where
@@ -95,14 +92,12 @@ smnFromDisplay s = go (skipSp s)
           goUnparen ((v, sep) : acc) t2
         _ -> Nothing
 
--- mountain_display(m, false)
 displayExpr :: Expr -> String
 displayExpr = concatMap colD
   where
     colD c = "(" ++ concatMap entryD c ++ ")"
     entryD (v, sep) = replicate (sep + 1) ',' ++ show (v + 1)
 
--- mnup2::from_display: smn from_display then value-=1
 parseExpr :: String -> Maybe Expr
 parseExpr s = do
   m <- smnFromDisplay s
@@ -113,7 +108,6 @@ exprValid e =
   let n = length e
    in all (\col -> all (\(v, _) -> v >= 0 && v < n) col) e
 
--- 比较
 entryCmp :: Entry -> Entry -> Int
 entryCmp (v1, s1) (v2, s2) =
   case cmpI v1 v2 of
@@ -127,7 +121,6 @@ colCmp a b =
         (c : _) -> c
         [] -> cmpI (length a) (length b)
 
--- vertical_compare（anti-lex）：从尾部对齐比较
 vertCmp :: Vertical -> Vertical -> Int
 vertCmp a b =
   let n = min (length a) (length b)
@@ -141,7 +134,6 @@ vertCmp a b =
         (c : _) -> c
         [] -> cmpI (length a) (length b)
 
--- vertical_increase
 vertInc :: Vertical -> Int -> Vertical
 vertInc v sep
   | length v <= sep = replicate sep 0 ++ [1]
@@ -188,8 +180,7 @@ parents expr vv =
   | i <- [0 .. length expr - 1]
   ]
 
--- to_rel_column
-type RelEntry = (Bool, Int, Int) -- flag, value, sep
+type RelEntry = (Bool, Int, Int)  -- flag, value, sep
 
 relEntry :: Int -> Entry -> RelEntry
 relEntry r (v, sep) = (v >= r, (if v >= r then v - r else v), sep)
@@ -215,16 +206,13 @@ relColCmp a b =
 toRelCol :: Col -> Int -> [RelEntry]
 toRelCol c r = map (relEntry r) c
 
--- compute_up
 setAt :: Int -> a -> [a] -> [a]
 setAt i v xs = take i xs ++ [v] ++ drop (i + 1) xs
 
--- v1 的 finite：直接 fill(true, Ri)
 v1ComputeUp1 :: Expr -> Pos -> [Int]
 v1ComputeUp1 expr (ri, _) =
   [if k < ri then 0 else 1 | k <- [0 .. length expr - 1]]
 
--- up2mn_compute_up_1mn（v1b+ / v1c finite 分支）
 mnComputeUp1 :: Expr -> [[Pos]] -> Pos -> [Int]
 mnComputeUp1 expr p (ri, rj) = build
   where
@@ -297,7 +285,6 @@ mnComputeUp1 expr p (ri, rj) = build
                 then (True, setAt xStart (if c > 0 then 1 else 0) rs)
                 else loopUp xStart yStart (k + 1) rs
 
--- up2dbms_compute_up_2mn（!is_finite 分支）
 dbmsComputeUp2 :: Expr -> [[Pos]] -> Pos -> Bool -> [Int]
 dbmsComputeUp2 expr p (ri, rj) v1c = build
   where
@@ -348,7 +335,6 @@ dbmsComputeUp2 expr p (ri, rj) v1c = build
                 then (True, setAt xStart (if c > 0 then 1 else 0) rs)
                 else loopUp xStart yStart (k + 1) rs
 
--- copy_column
 copyCol :: Col -> Pos -> Int -> Int -> Bool -> Bool -> Col
 copyCol col (ri, rj) offset yOffset up v1flag =
   let result = zipWith entryAt [0 ..] col
@@ -371,7 +357,6 @@ copyCol col (ri, rj) offset yOffset up v1flag =
            in head' ++ tail
         else result
 
--- dbmsExpand
 dbmsExpand :: Expr -> Int -> Bool -> Bool -> Bool -> Expr
 dbmsExpand expr index shorter v1flag v1c
   | null expr = expr
@@ -408,7 +393,6 @@ dbmsExpand expr index shorter v1flag v1c
       | shorter = init result2
       | otherwise = result2
 
--- up2mn 专用（v1b / v1b-plus）
 
 up2mnCopyCol :: Col -> Pos -> Int -> Int -> Bool -> Col
 up2mnCopyCol col (ri, rj) offset yOffset up =

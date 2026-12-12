@@ -1,15 +1,5 @@
--- | CLI 核心：参数收集与各分支执行，供 app/Main.hs 与 OmegaY.Repl 共用。
---   REPL 中以 @--@ 开头的行会原样交给 'cliRun'，所以命令行与交互模式的语义完全一致。
---
---   expander2-hs --list
---   expander2-hs --translators
---   expander2-hs --version | --copyright | --license
---   expander2-hs --id <id> [--term N] [--param N] [--file <path>]
---   expander2-hs --translate <translator-id> [--file <path>]
---
--- 每个记号只有一种展开（对齐 C++ dev：FS / FS_alter 已移除，不做通用截断）。
--- 互译器是对齐 C++ @kTranslatorTable@ 的另一类功能：不展开，只在两种记号
--- 写法之间转换，保持序数意义；错误文本与结果共用同一条字符串通道。
+-- CLI argument handling, shared by app/Main.hs and OmegaY.Repl.
+-- Lines starting with `--` from the REPL are passed through unchanged.
 module OmegaY.Cli
   ( Opts (..)
   , opts0
@@ -59,7 +49,6 @@ data Opts = Opts
   , optExpr :: Maybe String
   }
 
--- | 只去掉用于对齐的 ASCII 前导空格（--list / --translators 展示用）。
 trim :: String -> String
 trim = dropWhile (== ' ')
 
@@ -80,7 +69,6 @@ opts0 =
     , optExpr = Nothing
     }
 
--- | 命令行入口：解析失败时直接以退出码 2 结束。
 cliMain :: [String] -> IO ()
 cliMain args = case collect opts0 args of
   Left err -> hPutStrLn stderr err >> usage >> exitWith (mkExit 1)
@@ -92,14 +80,12 @@ mkExit :: Int -> ExitCode
 mkExit 0 = ExitSuccess
 mkExit n = ExitFailure n
 
--- | 供 REPL 调用：解析一行 @--@ 开头的参数串并执行，返回退出码而不退出进程。
 cliRun :: [String] -> IO Int
 cliRun args = case collect opts0 args of
   Left err -> hPutStrLn stderr err >> usage >> pure 1
   Right o -> runOpts o
 
--- | 执行一条 CLI 分支，返回退出码。为与参考实现逐位一致，除成功（0）外一律 1；
---   展开失败的 @ERR:@ 分支同样按 0 处理（原 @main@ 就是这样）。
+-- Exit status: 0 on success, 1 on every other path; an ERR: expansion also exits 0.
 runOpts :: Opts -> IO Int
 runOpts o
   | optHelp o = usage >> pure 0
@@ -133,11 +119,10 @@ runOpts o
             Nothing -> putStrLn "ERR_NO_NOTATION" >> pure 1
             Just n ->
               case expandNotation n text (optTerm o) (optParam o) of
-                Left err -> putStrLn ("ERR:" ++ err) >> pure 0 -- 与原实现一致：展开失败仍算正常退出
+                Left err -> putStrLn ("ERR:" ++ err) >> pure 0
                 Right out -> putStrLn out >> pure 0
 
--- | 输入统一走 --file，缺省读 stdin。互译器需要逐字节保真（含行尾），
---   因此不做 trim。
+-- Input comes from --file or stdin, untrimmed: translators are byte-faithful.
 readInput :: Opts -> IO String
 readInput o = case optExpr o of
   Just e -> pure e
@@ -145,15 +130,12 @@ readInput o = case optExpr o of
     Just path -> readFile path
     Nothing -> getContents
 
--- | 只给 @--translate@ 用：去掉结尾的 CR/LF。参考实现（Python / C++）都把
---   行尾当非法字符，而从文件/管道读进来的输入必然带行尾，不剥掉会一律
---   "cannot parse the input"。只剥行尾，不动中间与行内空白。
+-- --translate strips trailing CR/LF only; both references treat line endings as illegal input.
 stripEol :: String -> String
 stripEol = reverse . dropWhile isEol . reverse
   where
     isEol c = c == '\n' || c == '\r'
 
--- | 只认 --flag value、--list、--help；任何不认识的参数都直接报错，不做猜测。
 collect :: Opts -> [String] -> Either String Opts
 collect o [] = Right o
 collect o ("--help" : xs) = collect o {optHelp = True} xs
@@ -196,8 +178,7 @@ usage =
     , "Without --expr/--file the expression is read from stdin."
     ]
 
--- | 分页显示长文本：终端里每 22 行一屏，空格/回车继续，@q@ 退出；
---   输出被重定向或输入不是终端时整篇直出。
+-- Pager: 22 lines per screen on a terminal, whole text when redirected.
 pageLines :: [String] -> IO ()
 pageLines ls = do
   tOut <- hIsTerminalDevice stdout

@@ -1,4 +1,3 @@
--- 对应 C++ notation/xy-v1.hpp
 module OmegaY.Fam.Mrss.XyV1
   ( xyV1Notation
   ) where

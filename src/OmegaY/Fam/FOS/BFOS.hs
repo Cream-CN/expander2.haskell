@@ -1,5 +1,4 @@
--- bFOS 一阶片段：坏根复制。只接受一阶自然数序列，嵌套项直接报错。
--- 二阶以上的次序列 / 重合加法未实现，边界见 docs/FOS/OPEN.md 第 5 节。
+-- bFOS first-order fragment: bad-root copy on natural-number sequences; higher orders unimplemented (docs/FOS/OPEN.md 5).
 module OmegaY.Fam.FOS.BFOS
   ( expandBFOSL1
   , subsequence1
@@ -21,7 +20,7 @@ expandBFOSL1 t n0 =
               vals = [v | N v <- xs]
            in case reverse vals of
                 [] -> Right (S [])
-                1 : _ -> Right (S (init xs)) -- 后继：去末尾 1
+                1 : _ -> Right (S (init xs))
                 lastV : _ ->
                   case lastIndexLtNat vals lastV of
                     Nothing -> Right (S xs)
@@ -37,8 +36,6 @@ lastIndexLtNat vals lastV =
     [] -> Nothing
     is -> Just (last is)
 
--- 一阶次序列：(m, A, m+1, B) 取成 (m+1, B)，要求 B 中没有 <= m+1 的数。
--- 取不到就整项丢弃；非自然数项原样保留。
 subsequence1 :: Term -> Term
 subsequence1 (S xs0) = S (concatMap subOne xs)
  where

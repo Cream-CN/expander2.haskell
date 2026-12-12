@@ -1,4 +1,3 @@
--- 对应 C++ notation/epsilon-y.hpp
 module OmegaY.Fam.Mrss.EpsilonY
   ( epsilonYNotation
   ) where

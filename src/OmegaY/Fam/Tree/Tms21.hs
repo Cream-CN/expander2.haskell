@@ -1,6 +1,4 @@
--- Port of TMS2.1.120822 by Alice (TMS2.1-ne-rewritten.js).
--- The engine is transcribed from the JavaScript source; only the
--- notation-facing part (parse, display, FS) is kept here.
+-- Port of TMS2.1.120822 by Alice (TMS2.1-ne-rewritten.js); parse, display and FS only.
 module OmegaY.Fam.Tree.Tms21
   ( expandText
   , parse
@@ -74,7 +72,6 @@ cmpExpr = go
       EQ -> cmpCol xs ys
       o -> o
 
--- ---------------------------------------------------------------- parsing
 
 parse :: String -> Either String TExpr
 parse text0 =
@@ -199,7 +196,6 @@ parse text0 =
         else Left ("parse failed; parent column has "
                    ++ show (length target) ++ " items but no #i: " ++ piece)
 
--- ---------------------------------------------------------------- display
 
 display :: TExpr -> String
 display TLimit = "Limit"
@@ -219,7 +215,6 @@ display (TMat e) = concatMap showCol (zip [1 ..] e)
   commaJoin [x] = x
   commaJoin (x : xs) = x ++ "," ++ commaJoin xs
 
--- ---------------------------------------------------------------- legality
 
 isLegal :: TExpr -> Bool
 isLegal TLimit = True
@@ -236,7 +231,6 @@ isLegal (TMat e) = and
   , it <- col
   ]
 
--- secondParent by coordinates (colNo, idx)
 secondParent :: Expr -> Int -> Int -> Maybe Pos
 secondParent e c i = itemAt e c i >>= secondParentByItem e
 
@@ -251,7 +245,6 @@ secondParentByItem e it = go (itPCol it) (itPIdx it)
           then Just (Pos col idx)
           else go (itPCol t) (itPIdx t)
 
--- ---------------------------------------------------------------- seqOf
 
 seqOf :: Expr -> Int -> Int -> M.Map Int (Item, Int, Int)
 seqOf e c i =
@@ -289,7 +282,6 @@ seqOf e c i =
           q : _ -> M.insert p (mm M.! q) mm
           [] -> mm
 
--- ---------------------------------------------------------------- chains
 
 chainHasPos :: Expr -> Pos -> Maybe Pos -> Bool
 chainHasPos e start target = go start
@@ -334,7 +326,6 @@ chainReachStep e start target = go start Nothing
               Nothing -> (False, Nothing)
               Just it -> go nx (Just it)
 
--- ---------------------------------------------------------------- floor
 
 floorFromSeq :: Expr -> Int -> Int -> Int -> Int
 floorFromSeq e c i cand =
@@ -346,7 +337,6 @@ floorFromSeq e c i cand =
     | itPIdx it == pendingIdx || itPIdx it == emptyIdx = acc
     | otherwise = max acc (itPIdx it)
 
--- ---------------------------------------------------------------- parent pick
 
 pickParentCopy :: Expr -> Int -> Int -> Maybe Pos -> [Pos] -> Int -> Maybe Int -> Maybe Int -> Bool -> Int -> (Int, Int)
 pickParentCopy e candNo srcH ref1 ref2 floor rightEnd forcedPending onlyFinal srcB =
@@ -402,7 +392,6 @@ pickParentCopy e candNo srcH ref1 ref2 floor rightEnd forcedPending onlyFinal sr
                  [] -> (p, p)
              Nothing -> (-1, -1)
 
--- ---------------------------------------------------------------- decrement
 
 data Meta = Meta
   { mDec :: Maybe Int
@@ -479,7 +468,6 @@ decrementWithMap src
             ]
           ws0 = rest0 ++ keepW ++ rItems ++ copyW
           view0 = viewOf src ws0
-          -- keepZ parent
           seqR1 = seqOf view0 r1 rIdx
           slotK = M.lookup (zh - 1) seqR1
           colR1 = colAt view0 r1
@@ -548,7 +536,6 @@ ref2ListDec src fromPos =
       in dedup candidates
     _ -> []
 
--- ---------------------------------------------------------------- normalize
 
 normalizeColumnNew :: Expr -> Int -> [Int]
 normalizeColumnNew e0 colNo = go e0 0 []
@@ -601,7 +588,6 @@ normalizeColumnNew e0 colNo = go e0 0 []
                          in bItem `seq` removedItem `seq` go e2 a (removed ++ [a])
                        [] -> go e (a + 1) removed
 
--- ---------------------------------------------------------------- extend
 
 data Pick = Pick
   { pkDstCol :: !Int
@@ -637,7 +623,6 @@ extendAfterDecrement src
           lastIds = let (_,l,_) = decInfo in l
           idMap = let (_,_,m) = decInfo in m
           out0 = decE
-          -- copy columns r1+1 .. l
           (out1a, copyPos) = copyCols out0
           out1 = out1a
           copyCols o = foldl' addCol (o, M.empty) [r1 + 1 .. l]
@@ -657,7 +642,6 @@ extendAfterDecrement src
                   oAcc'' = setCol oAcc' dst (colAt oAcc' dst ++ newItems)
                   cp' = M.insert j (M.fromList (zip [0 ..] [base .. base + length newItems - 1])) cp
               in (oAcc'', cp')
-          -- cover heights
           zSeq = seqOf src l (length (last src) - 1)
           hCovH = itH z - 1
           coverHeights = [h | h <- [1 .. l], h == hCovH && h >= 1]
@@ -678,7 +662,6 @@ extendAfterDecrement src
                          else case M.lookup pc copyPos >>= M.lookup pi' of
                            Just pos -> Pos newCol pos
                            Nothing -> p
-          -- step 1
           (out2a, picks1) = foldl' link (out1, []) [r1 + 1 .. l]
            where
             link (oAcc, ps) j =
@@ -698,7 +681,6 @@ extendAfterDecrement src
                              in (setItem oA dst pos it', pA)
               in foldl' step (oAcc, ps) (zip [0 ..] (colAt src j))
           out2 = out2a
-          -- step 2: cover source items
           coverSrc =
             [ (j, i)
             | j <- [r1 + 1 .. l]
@@ -744,7 +726,6 @@ extendAfterDecrement src
               ]
              where
               isSib other = itPCol other == itPCol srcIt && itPIdx other == itPIdx srcIt
-          -- group and rebuild columns descending
           dstCols = sortOn negate (dedup [crDst r | r <- coverRecs])
           dedup [] = []
           dedup (x : xs) | x `elem` xs = dedup xs | otherwise = x : dedup xs
@@ -785,7 +766,6 @@ extendAfterDecrement src
                         ++ [p | p <- ps, pkDstCol p /= dst]
                   cpj1 = M.map (\v -> M.findWithDefault v v oldToNew) cpj
                   copyPos1 = M.insert srcColNo cpj1 copyPos
-                  -- push cover picks
                   (oAcc3, ps2) = foldl' pushCover (oAcc2, ps1) recs
                    where
                     pushCover (oa, pa) r =
@@ -870,7 +850,6 @@ extendAfterDecrement src
           out8 = out7
       in out8
 
--- Pure normalization that actually returns the rewritten expression.
 normalizeExpr :: Expr -> Int -> Expr
 normalizeExpr e0 colNo = go e0 0
  where
@@ -923,7 +902,6 @@ normalizeExpr e0 colNo = go e0 0
 setCol :: Expr -> Int -> [Item] -> Expr
 setCol e c col = updateAt (c - 1) col e
 
--- ---------------------------------------------------------------- FS
 
 limitCols :: Int -> Expr
 limitCols n = [[]] ++
