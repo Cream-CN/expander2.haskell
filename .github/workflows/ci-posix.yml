@@ -99,29 +99,43 @@ jobs:
         run: |
           set -euo pipefail
           bin=./.build/expander2-hs
-          "$bin" --version
+
+          # 启动即验证 dyld 能解析依赖。失败时把 stderr 写进 annotation，避免只留下 "exit code 1"。
+          if ! "$bin" --version > /tmp/ver.out 2>/tmp/ver.err; then
+            echo "::error title=二进制无法启动::$(tr '\n' ' ' < /tmp/ver.err | cut -c1-300)"
+            cat /tmp/ver.err || true
+            exit 1
+          fi
+          cat /tmp/ver.out
 
           # 动态库：进程能起来就说明依赖解析通过；再把依赖列出来，绝对路径缺失 / ldd 报 not found 直接红。
           # macOS 注意：/usr/lib 与 /System/Library 下的库在 Big Sur 之后不再有实体文件（都在 dyld
           # shared cache 里），用 [ -e ] 判存在必然为假，必须按前缀跳过，否则每台 macOS runner 都红。
           case "$(uname -s)" in
             Darwin)
-              otool -L "$bin" | sed -n '1,14p'
-              missing=$(otool -L "$bin" | awk 'NR>1 && $1 ~ /^\// {print $1}' | while IFS= read -r d; do
+              # 先落盘再解析：otool 直接接管道时，下游提前退出会以 SIGPIPE 的形式把整步弄红。
+              if ! otool -L "$bin" > /tmp/dylibs.txt 2>/tmp/otool.err; then
+                echo "::error title=otool 失败::$(tr '\n' ' ' < /tmp/otool.err | cut -c1-300)"
+                cat /tmp/otool.err || true
+                exit 1
+              fi
+              sed -n '1,14p' /tmp/dylibs.txt
+              missing=$(awk 'NR>1 && $1 ~ /^\// {print $1}' /tmp/dylibs.txt | while IFS= read -r d; do
                 case "$d" in
-                  /usr/lib/*|/System/Library/*|/System/iOSSupport/*) continue ;;
+                  /usr/lib/*|/System/Library/*|/System/iOSSupport/*) : ;;
+                  *) [ -e "$d" ] || printf '%s\n' "$d" ;;
                 esac
-                [ -e "$d" ] || printf '%s\n' "$d"
               done || true)
-              portability=$(otool -L "$bin" | grep -E '/(\.ghcup|opt/homebrew|usr/local)/' | awk '{print $1}' || true)
+              portability=$(grep -E '/(\.ghcup|opt/homebrew|usr/local)/' /tmp/dylibs.txt | awk '{print $1}' || true)
               if [ -n "$portability" ]; then
                 echo "::warning title=动态库路径::$(printf '%s ' $portability)"
               fi
               ;;
             *)
               # 静态链接时 ldd 会拒绝分析，这种情况本身就无需检查。
-              ldd "$bin" 2>&1 | sed -n '1,14p' || true
-              missing=$(ldd "$bin" 2>/dev/null | awk '/not found/ {print $1}' || true)
+              ldd "$bin" > /tmp/ldd.txt 2>&1 || true
+              sed -n '1,14p' /tmp/ldd.txt
+              missing=$(awk '/not found/ {print $1}' /tmp/ldd.txt || true)
               ;;
           esac
           if [ -n "${missing:-}" ]; then
@@ -130,17 +144,22 @@ jobs:
           fi
 
           # 编码：--list 里有 ΩMS（U+03A9 = CE A9）。GHC 写不出 Ω 会直接报错，这里按 UTF-8 字节再核一遍。
-          "$bin" --list > /tmp/notations.txt
-          omega=$(printf '\316\251')
-          grep -q "${omega}MS" /tmp/notations.txt || {
-            echo "::error title=编码失败::--list 输出里没有 ΩMS"
+          if ! "$bin" --list > /tmp/notations.txt 2>/tmp/list.err; then
+            echo "::error title=--list 失败::$(tr '\n' ' ' < /tmp/list.err | cut -c1-300)"
+            cat /tmp/list.err || true
             exit 1
-          }
+          fi
+          omega=$(printf '\316\251')
+          if ! grep -q "${omega}MS" /tmp/notations.txt; then
+            echo "::error title=编码失败::--list 输出里没有 ΩMS"
+            head -3 /tmp/notations.txt || true
+            exit 1
+          fi
           if command -v iconv >/dev/null 2>&1; then
-            iconv -f UTF-8 -t UTF-8 /tmp/notations.txt > /dev/null || {
+            if ! iconv -f UTF-8 -t UTF-8 /tmp/notations.txt > /dev/null; then
               echo "::error title=编码失败::--list 输出不是合法的 UTF-8"
               exit 1
-            }
+            fi
           fi
 
       - name: Crash dump probe (Guard fatal path)
