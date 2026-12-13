@@ -29,7 +29,7 @@ hs_raw = subprocess.run([BIN, "--list"], stdout=subprocess.PIPE).stdout.decode("
 
 # 只比 id 列（第一字段）：显示名是界面文案，两侧允许各自语言（HS 侧已全英文化）。
 def idcol(x):
-    return x.split("\t")[0]
+    return x.split()[0]
 
 ref = [idcol(x) for x in ref_raw]
 hs = [idcol(x) for x in hs_raw]
@@ -52,8 +52,8 @@ for line in ref:
 if not missing:
     refset = set(ref)
     extra = [x for x in hs if x not in refset]
-    fos = [x for x in extra if x.split("\t")[0].startswith("fos")]
-    preview = [x for x in extra if x.split("\t")[0].startswith("pv")]
+    fos = [x for x in extra if x.startswith("fos")]
+    preview = [x for x in extra if x.startswith("pv")]
     other = [x for x in extra if x not in fos and x not in preview]
     print("LIST_MATCH ids=%d ref=%d extra=%d (fos=%d preview=%d other=%d) order_drift=%d"
           % (len(hs), len(ref), len(extra), len(fos), len(preview), len(other), drift))
