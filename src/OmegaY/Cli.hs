@@ -4,6 +4,7 @@ module OmegaY.Cli
   ( Opts (..)
   , opts0
   , collect
+  , intArg
   , runOpts
   , cliRun
   , cliMain
@@ -13,7 +14,11 @@ module OmegaY.Cli
   , pageLines
   ) where
 
+import Control.Exception (IOException, displayException, evaluate, try)
 import Control.Monad (unless)
+import qualified Data.ByteString as BS
+import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
 import OmegaY.Info (copyrightText, versionText)
 import OmegaY.LicenseText (licenseText)
 import OmegaY.Notation.Types (Notation (..), expandNotation)
@@ -105,30 +110,53 @@ runOpts o
         )
         translators
       pure 0
-  | Just ident <- optTranslate o = do
-      text <- fmap stripEol (readInput o)
+  | Just ident <- optTranslate o =
       case byTranslatorId ident of
         Nothing -> putStrLn "ERR_NO_TRANSLATOR" >> pure 1
-        Just t -> putStrLn (runTranslator t text) >> pure 0
+        Just t
+          | ident == "identity" ->
+              withInput (identityInput o) (\bytes -> BS.hPut stdout bytes >> pure 0)
+          | otherwise -> withInput (readInput o) (\text -> putStrLn (runTranslator t (stripEol text)) >> pure 0)
   | otherwise =
       case optId o of
         Nothing -> hPutStrLn stderr "missing --id or --translate" >> usage >> pure 1
-        Just ident -> do
-          text <- readInput o
+        Just ident ->
           case byId ident of
             Nothing -> putStrLn "ERR_NO_NOTATION" >> pure 1
-            Just n ->
+            Just n -> withInput (readInput o) $ \text ->
               case expandNotation n text (optTerm o) (optParam o) of
                 Left err -> putStrLn ("ERR:" ++ err) >> pure 0
                 Right out -> putStrLn out >> pure 0
+
+-- Catch read errors, not errors in the command using the input.
+withInput :: IO a -> (a -> IO Int) -> IO Int
+withInput readValue use = do
+  result <- try readValue
+  case result of
+    Left e -> hPutStrLn stderr ("cannot read input: " ++ displayException (e :: IOException)) >> pure 1
+    Right v -> use v
+
+-- Identity is the only translator whose stdout is the payload itself, with no added line ending.
+identityInput :: Opts -> IO BS.ByteString
+identityInput o = case optExpr o of
+  Just text -> pure (TE.encodeUtf8 (T.pack text))
+  Nothing -> case optFile o of
+    Just path -> BS.readFile path
+    Nothing -> BS.hGetContents stdin
 
 -- Input comes from --file or stdin, untrimmed: translators are byte-faithful.
 readInput :: Opts -> IO String
 readInput o = case optExpr o of
   Just e -> pure e
   Nothing -> case optFile o of
-    Just path -> readFile path
-    Nothing -> getContents
+    Just path -> do
+      text <- readFile path
+      _ <- evaluate (length text)
+      pure text
+    Nothing -> do
+      text <- getContents
+      _ <- evaluate (length text)
+      pure text
 
 -- --translate strips trailing CR/LF only; both references treat line endings as illegal input.
 stripEol :: String -> String
@@ -159,9 +187,11 @@ collect _ (a : _)
 collect _ (a : _) = Left ("unexpected positional arguments: " ++ a)
 
 intArg :: String -> String -> Either String Int
-intArg flag v = case reads v of
-  [(n, "")] -> Right n
-  _ -> Left (flag ++ "  expected an integer: " ++ v)
+intArg flag v = case reads v :: [(Integer, String)] of
+  [(n, "")]
+    | n >= -2147483648 && n <= 2147483647 -> Right (fromInteger n)
+    | otherwise -> Left (flag ++ ": integer out of range (32-bit): " ++ v)
+  _ -> Left (flag ++ ": expected an integer: " ++ v)
 
 usage :: IO ()
 usage =

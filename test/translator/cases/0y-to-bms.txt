@@ -14,23 +14,23 @@
 0-Y(1,2,3))	(0)(1)(2)
 0-Y(1,,2)	(0)(1)
 0-Y(1a,2)	(0)(1)
-	互译失败：无法解析输入
-abc	互译失败：无法解析输入
-0-Y(1,2,3	互译失败：无法解析输入
-0-Y()	互译失败：无法解析输入
-0-Y(,)	互译失败：无法解析输入
-0-Y(1,0)	互译失败：无法解析输入
-0-Y(-1,2)	互译失败：无法解析输入
-0-Y(1,0,2)	互译失败：无法解析输入
-0-Y(-5)	互译失败：无法解析输入
-0-Y(0x10,3)	互译失败：无法解析输入
-0-Y(0)	互译失败：无法解析输入
-0-Y(2)	互译失败：该表达式暂不支持互译
-0-Y(2,1,2)	互译失败：该表达式暂不支持互译
-0-Y(9999999999999,2)	互译失败：该表达式暂不支持互译
-0-Y(４,5)	互译失败：该表达式暂不支持互译
-)(1,2,3	互译失败：该表达式暂不支持互译
-0-Y((1,2),3)	互译失败：该表达式暂不支持互译
+	translation failed: cannot parse the input
+abc	translation failed: cannot parse the input
+0-Y(1,2,3	translation failed: cannot parse the input
+0-Y()	translation failed: cannot parse the input
+0-Y(,)	translation failed: cannot parse the input
+0-Y(1,0)	translation failed: cannot parse the input
+0-Y(-1,2)	translation failed: cannot parse the input
+0-Y(1,0,2)	translation failed: cannot parse the input
+0-Y(-5)	translation failed: cannot parse the input
+0-Y(0x10,3)	translation failed: cannot parse the input
+0-Y(0)	translation failed: cannot parse the input
+0-Y(2)	translation failed: this expression is not supported yet
+0-Y(2,1,2)	translation failed: this expression is not supported yet
+0-Y(9999999999999,2)	translation failed: this expression is not supported yet
+0-Y(４,5)	translation failed: this expression is not supported yet
+)(1,2,3	translation failed: this expression is not supported yet
+0-Y((1,2),3)	translation failed: this expression is not supported yet
 0-Y(1)	
 0-Y(1,6,3,4,4)	(0,0,0,0,0)(1,1,1,1,1)(0,0,0,1,1)(0,0,0,0,2)(0,0,0,0,2)
 0-Y(1)	

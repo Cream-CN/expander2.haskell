@@ -59,6 +59,7 @@ boundMn = case parseMn boundOmn of
 
 
 at :: [a] -> Int -> Maybe a
+at _ i | i < 0 = Nothing
 at xs i = listToMaybe (drop i xs)
 
 blkAt :: MultiCol -> Int -> Block
@@ -216,9 +217,9 @@ cmpMc a b = cmpBlocks 0
           let (va, ta) = blkAt a blk
               (vb, tb) = blkAt b blk
               n = max (length va) (length vb)
-           in cmpRows 0 n va ta vb tb
+           in cmpPair (cmpRows 0 n va ta vb tb) (cmpBlocks (blk + 1))
     cmpRows i n va ta vb tb
-      | i >= n = cmpPair (compare ta tb) EQ
+      | i >= n = compare ta tb
       | otherwise =
           let xa = case at va i of
                 Just v -> v
@@ -336,7 +337,9 @@ toParents layers = go [] 0
            in walkFp parents j b k v p0 >>= \p ->
                 buildFp parents j pBlks b vb tb (k + 1) (fp ++ [p])
 
-    walkFp parents j b k v mp = walk 256 mp
+    -- Each parent is strictly left of its child. Column j allows j visits
+    -- (including column 0); an arbitrary 256-step limit rejects wide inputs.
+    walkFp parents j b k v mp = walk j mp
       where
         walk _ Nothing = Left ErrParse
         walk n (Just p)
@@ -369,7 +372,7 @@ toParents layers = go [] 0
                     Nothing -> Nothing
            in walkWp parents j b k tb p0 >>= \p -> Right (Just p)
 
-    walkWp parents j b k tb mp = walk 256 mp
+    walkWp parents j b k tb mp = walk j mp
       where
         walk _ Nothing = Left ErrParse
         walk n (Just p)
@@ -412,7 +415,7 @@ ancMasks0 parents start stop k = go (start + 1) []
            in go (j + 1) (masks ++ [bits1])
 
 rowKAncIs0 :: Parents -> Int -> Int -> Int -> Bool
-rowKAncIs0 parents idx k target = walk 256 (Just idx)
+rowKAncIs0 parents idx k target = walk (idx + 1) (Just idx)
   where
     walk _ Nothing = False
     walk n (Just p)
@@ -1056,6 +1059,8 @@ ordToTriStage3 matrix = go matrix 0
                       stageNormal cols j k k1 y headC xW threshold
 
     stageNormal cols j k k1 y headC xW threshold
+      -- Recheck the local bound after each insertion, not just on input.
+      | j + 1 < length cols && cmpMc (cols !! (j + 1)) xW == GT = Left ErrRange
       | j + 1 >= length cols || not (eqMc (cols !! (j + 1)) xW) = do
           let s = j + 1
           cols' <-
@@ -1332,49 +1337,46 @@ triToOrdStage3 matrix = go matrix (length matrix - 1)
             else branchKPos cols j k k1 y headC xW yW z
 
     branchK0 cols j k k1 y headC xW yW z = do
-      (yIdx, s) <-
+      -- A tall continuation has a synthetic headC at j+2 (inserted by
+      -- stageNormal). Its prefix ends before headC. If shiftedHead follows
+      -- yW instead, headC was already present and must be preserved.
+      match <-
         if j + 2 < length cols && eqMc (cols !! (j + 2)) headC
           then do
             let yIdx = j + 3
             if yIdx >= length cols || not (eqMc (cols !! yIdx) y)
-              then Right (-1, -1)
+              then Right Nothing
               else
                 if yIdx + 2 >= length cols || not (eqMc (cols !! (yIdx + 1)) yW)
-                  then Right (-1, -1)
+                  then Right Nothing
                   else do
                     shiftedHead <- inc0 headC 1
                     let cAfter = cols !! (yIdx + 2)
                     if (snd (cAfter !! 0) > 0 || length (fst (cAfter !! 0)) > 1)
                       && val cAfter 0 0 == 3
-                      then Right (yIdx, yIdx + 2)
+                      then Right (Just (j + 2, yIdx, yIdx + 2))
                       else
                         if not (eqMc cAfter shiftedHead)
-                          then Right (-1, -1)
-                          else Right (yIdx, yIdx + 3)
+                          then Right Nothing
+                          else Right (Just (yIdx, yIdx, yIdx + 3))
           else
             let m = countXW cols (j + 1) xW
                 yIdx = j + 1 + m
              in if yIdx >= length cols || not (eqMc (cols !! yIdx) y)
-                  then Right (-1, -1)
+                  then Right Nothing
                   else
                     let m2 = countEq cols (yIdx + 1) yW
                     in if m2 /= m
-                         then Right (-1, -1)
-                         else Right (yIdx, yIdx + 1 + m)
-      if yIdx < 0
-        then go cols (j - 1)
-        else
-          let s = s
-           in if s >= length cols || cmpMc (cols !! s) z == LT
-                then go cols (j - 1)
-                else do
-                  let stop = extendThresh cols s z
-                  (repl, end, keep) <- undoTail cols j k yIdx s stop
-                  let cols' =
-                        if keep
-                          then take yIdx cols ++ repl ++ drop yIdx cols
-                          else take yIdx cols ++ repl ++ drop end cols
-                  go cols' (j - 1)
+                         then Right Nothing
+                         else Right (Just (yIdx, yIdx, yIdx + 1 + m))
+      case match of
+        Just (prefix, yIdx, s)
+          | s < length cols && cmpMc (cols !! s) z >= EQ -> do
+              let stop = extendThresh cols s z
+              (repl, end, keep) <- undoTail cols j k yIdx s stop
+              let cols' = take prefix cols ++ repl ++ drop (if keep then yIdx else end) cols
+              go cols' (j - 1)
+        _ -> go cols (j - 1)
 
     branchKPos cols j k k1 y headC xW yW z = do
       let endW = extendThresh cols (j + 1) xW
@@ -1653,7 +1655,8 @@ mnToLayers mn = go [] 0
           else
             if sep == 1
               then
-                if idx /= length col - 1
+                -- col is the remaining suffix, not the original column.
+                if not (null rest)
                   then Left ErrRange
                   else
                     if tail_ (layers !! fromIntegral p) 0 > 0
@@ -1787,10 +1790,28 @@ mnCompToBt comp = do
             then Left ErrRange
             else Right bt
 
+-- The first row for which the previous column is not the parent must
+-- have depth <= that previous depth. Until then its depth is exactly one
+-- greater. Compare the whole column to this upper envelope, including
+-- implicit zero blocks. A jump over the bound would otherwise move in
+-- lockstep with each inserted head, so expansion need never advance.
+validateSteps :: [MultiCol] -> Either Err ()
+validateSteps (x : rest@(c : _))
+  | cmpMc c upper /= GT = validateSteps rest
+  | or (zipWith (<) run (drop 1 run)) = Left ErrParse
+  | otherwise = Left ErrRange
+  where
+    upper = [(map (+ 1) vs, t + 1) | (vs, t) <- take (length c) (x ++ repeat ([], 0))]
+    -- Distinguish a rising chain inside a skipped first-row interval
+    -- (malformed parents) from an unsupported, non-standard column.
+    run = takeWhile (> val x 0 0 + 1) [val col 0 0 | col <- rest]
+validateSteps _ = Right ()
+
 ordinaryToTriangular :: [MultiCol] -> Either Err [MultiCol]
 ordinaryToTriangular matrix
   | null matrix = Right []
   | otherwise = do
+      validateSteps matrix
       let bMax = maximum (map length matrix)
       cur <- foldM step matrix [bMax - 1, bMax - 2 .. 1]
       ordToTriStage3 cur
