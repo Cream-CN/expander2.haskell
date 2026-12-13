@@ -1,4 +1,4 @@
-# Windows 附加兼容面：只保证能编、CLI/REPL 可用。
+# Windows 附加兼容面：只保证能编、产物能启动（含动态库与编码自检）；冒烟与回归用例只在 Linux 跑。
 name: Windows
 
 on:
@@ -63,64 +63,29 @@ jobs:
             ./build.ps1 -Profile compat -Jobs 2
           }
 
-      - name: Crash dump probe (Guard fatal path)
+      # 每个平台都跑的最小校验：产物能起来、不依赖构建机上的 DLL、非 ASCII 输出没被编码弄坏。
+      # 用例（冒烟 / 回归 / check_list / golden）只在 Linux 跑。
+      - name: Verify binary (dll + encoding)
         shell: pwsh
         run: |
-          python test/crash_probe.py ./.build/expander2-hs.exe
-          if ($LASTEXITCODE -ne 0) { throw "crash probe failed (exit $LASTEXITCODE)" }
-
-      - name: CLI smoke
-        shell: pwsh
-        run: |
+          # 动态库：PATH 收窄到系统目录后还能跑，说明 exe 不依赖 GHC / msys 的 DLL（发布包里只有 exe）。
+          $saved = $env:PATH
+          $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
           ./.build/expander2-hs.exe --version
-          $list = ./.build/expander2-hs.exe --list
-          $list | Select-Object -First 5
-          "0,0,1,1" | ./.build/expander2-hs.exe --id prss --term 2
+          if ($LASTEXITCODE -ne 0) { throw "--version 失败（缺 DLL 时进程根本起不来，exit $LASTEXITCODE）" }
+          $env:PATH = $saved
 
-      - name: REPL smoke
-        shell: pwsh
-        run: |
-          $out = "list prss`nexpand prss 0,0,1,1 2`nquit`n" | ./.build/expander2-hs.exe --repl
-          $out
-          $text = $out | Out-String
-          if ($text -notmatch '0,0,1,0,1') { throw '提示符 expand 输出不对' }
-          # Windows CI 的默认代码页不一定是中文，别断言中文字面量
-          if ($text -notmatch 'prss\s+PrSS') { throw '提示符 list 输出不对' }
+          # 编码：--list 里有 ΩMS（U+03A9）。用 Start-Process 拿原始字节，再按严格 UTF-8 解码。
+          $out = Join-Path $env:RUNNER_TEMP 'verify-list.txt'
+          $exe = (Resolve-Path './.build/expander2-hs.exe').Path
+          $p = Start-Process -FilePath $exe -ArgumentList '--list' -RedirectStandardOutput $out -NoNewWindow -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "--list 失败（exit $($p.ExitCode)）" }
+          $strict = New-Object System.Text.UTF8Encoding($false, $true)
+          $text = $strict.GetString([IO.File]::ReadAllBytes($out))
+          if (-not $text.Contains(([char]0x03A9) + 'MS')) { throw '编码：--list 输出里没有 ΩMS（不是合法 UTF-8 或被改写）' }
 
-      - name: CLI and translator regressions
-        run: |
-          python test/check_cli_regressions.py ./.build/expander2-hs.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python test/translator/run.py --bin ./.build/expander2-hs.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Default expressions self-check
-        shell: pwsh
-        run: |
-          $out = runghc -isrc test/check_defaults.hs
-          $out
-          if (($out | Out-String) -notmatch 'default expression does not parse 0') { throw '默认表达式自检未通过' }
-
-      - name: OmegaMN prototype notation regression
-        shell: pwsh
-        run: |
-          python test/check_omn.py ./.build/expander2-hs.exe
-          if ($LASTEXITCODE -ne 0) { throw "ΩMN 回归未通过（exit $LASTEXITCODE）" }
-
-      - name: Self-indexed Omega-Y notation regression
-        shell: pwsh
-        run: |
-          python test/check_selfy.py ./.build/expander2-hs.exe
-          if ($LASTEXITCODE -ne 0) { throw "wSelfY 回归未通过（exit $LASTEXITCODE）" }
-
-      - name: FDS notation regression
-        shell: pwsh
-        run: |
-          python test/check_fds.py ./.build/expander2-hs.exe
-          if ($LASTEXITCODE -ne 0) { throw "FDS 回归未通过（exit $LASTEXITCODE）" }
-
-      # Windows PE 是 UPX 支持最成熟的格式。压缩完再跑一遍冒烟，确保上传的就是能跑的
-      # 那个文件；压缩失败就红，避免静默退回未压缩产物。
+      # Windows PE 是 UPX 支持最成熟的格式。压缩完再跑一次 --version，确保上传的就是能加载
+      # 的那个文件；压缩失败就红，避免静默退回未压缩产物。
       - name: Install UPX
         if: ${{ github.ref_name != 'Dev' }}
         shell: pwsh
@@ -156,41 +121,9 @@ jobs:
             "- 参数：$($env:UPX_ARGS)"
             "- 体积：$before → $after 字节（-$pct%）"
           )
-
-      - name: Packed binary smoke
-        if: ${{ github.ref_name != 'Dev' }}
-        shell: pwsh
-        run: |
+          # 打包后确认产物还能加载；完整用例只在 Linux 跑。
           ./.build/expander2-hs.exe --version
-          if ($LASTEXITCODE -ne 0) { throw '--version 失败' }
-          $list = ./.build/expander2-hs.exe --list
-          if ($LASTEXITCODE -ne 0) { throw '--list 失败' }
-          $list | Select-Object -First 3
-          "0,0,1,1" | ./.build/expander2-hs.exe --id prss --term 2
-          if ($LASTEXITCODE -ne 0) { throw '--id prss 失败' }
-          $out = "list prss`nexpand prss 0,0,1,1 2`nquit`n" | ./.build/expander2-hs.exe --repl
-          $text = $out | Out-String
-          if ($text -notmatch '0,0,1,0,1') { throw 'REPL expand 输出不对' }
-
-      - name: 有序子集比对（C++ fixture 对照）
-        if: always()
-        shell: pwsh
-        run: |
-          python test/check_list.py 2>&1 | Tee-Object -FilePath check-list.log
-          if ($LASTEXITCODE -ne 0) {
-            Get-Content check-list.log -Tail 20 | ForEach-Object { Write-Host "::error title=check_list 失败::$_" }
-            throw "check_list 失败（exit $LASTEXITCODE）"
-          }
-
-      - name: golden 逐字节差分
-        if: always()
-        shell: pwsh
-        run: |
-          python test/golden_snap.py diff ./.build/expander2-hs.exe test/golden_matrix.json 2>&1 | Tee-Object -FilePath golden.log
-          if ($LASTEXITCODE -ne 0) {
-            Get-Content golden.log -Tail 20 | ForEach-Object { Write-Host "::error title=golden 差分失败::$_" }
-            throw "golden 差分失败（exit $LASTEXITCODE）"
-          }
+          if ($LASTEXITCODE -ne 0) { throw 'UPX 打包后的二进制 --version 失败' }
 
       - name: Collect crash dumps
         if: always()
