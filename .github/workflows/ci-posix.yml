@@ -102,10 +102,17 @@ jobs:
           "$bin" --version
 
           # 动态库：进程能起来就说明依赖解析通过；再把依赖列出来，绝对路径缺失 / ldd 报 not found 直接红。
+          # macOS 注意：/usr/lib 与 /System/Library 下的库在 Big Sur 之后不再有实体文件（都在 dyld
+          # shared cache 里），用 [ -e ] 判存在必然为假，必须按前缀跳过，否则每台 macOS runner 都红。
           case "$(uname -s)" in
             Darwin)
               otool -L "$bin" | sed -n '1,14p'
-              missing=$(otool -L "$bin" | awk 'NR>1 && $1 ~ /^\// {print $1}' | while IFS= read -r d; do [ -e "$d" ] || printf '%s\n' "$d"; done || true)
+              missing=$(otool -L "$bin" | awk 'NR>1 && $1 ~ /^\// {print $1}' | while IFS= read -r d; do
+                case "$d" in
+                  /usr/lib/*|/System/Library/*|/System/iOSSupport/*) continue ;;
+                esac
+                [ -e "$d" ] || printf '%s\n' "$d"
+              done || true)
               portability=$(otool -L "$bin" | grep -E '/(\.ghcup|opt/homebrew|usr/local)/' | awk '{print $1}' || true)
               if [ -n "$portability" ]; then
                 echo "::warning title=动态库路径::$(printf '%s ' $portability)"
@@ -157,6 +164,7 @@ jobs:
           printf '%s' "$out" | grep -q 'total 1 notations'
 
       - name: CLI and translator regressions
+        if: ${{ inputs.run-tests }}
         run: |
           python3 test/check_cli_regressions.py ./.build/expander2-hs
           python3 test/translator/run.py --bin ./.build/expander2-hs
