@@ -95,69 +95,96 @@ jobs:
 
       # 每个平台都跑的最小校验：产物能起来、动态库能解析、非 ASCII 输出没被编码弄坏。
       # 完整用例（冒烟 / 回归 / check_list / golden）仍然只在 Linux 跑。
-      - name: Verify binary (dylib + encoding)
+      #
+      # 拆成三段小步骤是有原因的：GitHub 对 run 默认用 `bash -e` 执行，`-e` 会让脚本里的
+      # “显式检查 rc”完全失效——任何返回 2 的命令（bash 语法错误、grep 出错等）都会立刻中断，
+      # annotation 里只剩一句 “exit code 2”，看不出坏在哪。每段开头显式 set +e +u，
+      # 拆开后失败步骤的名字本身就是故障阶段（version / dylib / encoding）。
+      - name: Verify binary (version)
         run: |
-          set -euo pipefail
+          set +e +u
           bin=./.build/expander2-hs
-
-          # 启动即验证 dyld 能解析依赖。失败时把 stderr 写进 annotation，避免只留下 "exit code 1"。
-          if ! "$bin" --version > /tmp/ver.out 2>/tmp/ver.err; then
-            echo "::error title=二进制无法启动::$(tr '\n' ' ' < /tmp/ver.err | cut -c1-300)"
-            cat /tmp/ver.err || true
-            exit 1
-          fi
+          "$bin" --version > /tmp/ver.out 2>/tmp/ver.err
+          rc=$?
           cat /tmp/ver.out
-
-          # 动态库：进程能起来就说明依赖解析通过；再把依赖列出来，绝对路径缺失 / ldd 报 not found 直接红。
-          # macOS 注意：/usr/lib 与 /System/Library 下的库在 Big Sur 之后不再有实体文件（都在 dyld
-          # shared cache 里），用 [ -e ] 判存在必然为假，必须按前缀跳过，否则每台 macOS runner 都红。
-          case "$(uname -s)" in
-            Darwin)
-              # 先落盘再解析：otool 直接接管道时，下游提前退出会以 SIGPIPE 的形式把整步弄红。
-              if ! otool -L "$bin" > /tmp/dylibs.txt 2>/tmp/otool.err; then
-                echo "::error title=otool 失败::$(tr '\n' ' ' < /tmp/otool.err | cut -c1-300)"
-                cat /tmp/otool.err || true
-                exit 1
-              fi
-              sed -n '1,14p' /tmp/dylibs.txt
-              missing=$(awk 'NR>1 && $1 ~ /^\// {print $1}' /tmp/dylibs.txt | while IFS= read -r d; do
-                case "$d" in
-                  /usr/lib/*|/System/Library/*|/System/iOSSupport/*) : ;;
-                  *) [ -e "$d" ] || printf '%s\n' "$d" ;;
-                esac
-              done || true)
-              portability=$(grep -E '/(\.ghcup|opt/homebrew|usr/local)/' /tmp/dylibs.txt | awk '{print $1}' || true)
-              if [ -n "$portability" ]; then
-                echo "::warning title=动态库路径::$(printf '%s ' $portability)"
-              fi
-              ;;
-            *)
-              # 静态链接时 ldd 会拒绝分析，这种情况本身就无需检查。
-              ldd "$bin" > /tmp/ldd.txt 2>&1 || true
-              sed -n '1,14p' /tmp/ldd.txt
-              missing=$(awk '/not found/ {print $1}' /tmp/ldd.txt || true)
-              ;;
-          esac
-          if [ -n "${missing:-}" ]; then
-            echo "::error title=动态库缺失::$(printf '%s ' ${missing})"
+          cat /tmp/ver.err
+          if [ "$rc" -ne 0 ]; then
+            echo "::error title=二进制无法启动::rc=$rc $(tr '\n' ' ' < /tmp/ver.err | cut -c1-400)"
             exit 1
           fi
 
-          # 编码：--list 里有 ΩMS（U+03A9 = CE A9）。GHC 写不出 Ω 会直接报错，这里按 UTF-8 字节再核一遍。
-          if ! "$bin" --list > /tmp/notations.txt 2>/tmp/list.err; then
-            echo "::error title=--list 失败::$(tr '\n' ' ' < /tmp/list.err | cut -c1-300)"
-            cat /tmp/list.err || true
+      - name: Verify binary (dylib)
+        run: |
+          set +e +u
+          bin=./.build/expander2-hs
+          os=$(uname -s)
+          arch=$(uname -m)
+          echo "os=$os arch=$arch"
+          : > /tmp/missing.txt
+          if [ "$os" = "Darwin" ]; then
+            otool -L "$bin" > /tmp/dylibs.txt 2>/tmp/otool.err
+            rc=$?
+            cat /tmp/otool.err
+            if [ "$rc" -ne 0 ]; then
+              echo "::error title=otool 失败::rc=$rc"
+              exit 1
+            fi
+            sed -n '1,14p' /tmp/dylibs.txt
+            # Big Sur 之后 /usr/lib 与 /System/Library 的库只存在于 dyld shared cache，磁盘上没有
+            # 实体文件，用 [ -e ] 判存在必然为假，必须按前缀跳过；其余绝对路径缺失仍然判红。
+            awk 'NR>1 {print $1}' /tmp/dylibs.txt | grep '^/' > /tmp/deps.txt
+            while IFS= read -r d; do
+              case "$d" in
+                /usr/lib/*) continue ;;
+                /System/Library/*) continue ;;
+                /System/iOSSupport/*) continue ;;
+              esac
+              if [ ! -e "$d" ]; then
+                printf '%s\n' "$d" >> /tmp/missing.txt
+              fi
+            done < /tmp/deps.txt
+            grep -E '/(\.ghcup|opt/homebrew|usr/local)/' /tmp/dylibs.txt | awk '{print $1}' > /tmp/portable.txt
+            if [ -s /tmp/portable.txt ]; then
+              echo "::warning title=非系统库依赖（可移植性提示）::$(tr '\n' ' ' < /tmp/portable.txt)"
+            fi
+          else
+            # 静态链接时 ldd 会拒绝分析，这种情况本身就无需检查。
+            ldd "$bin" > /tmp/ldd.txt 2>&1
+            sed -n '1,14p' /tmp/ldd.txt
+            grep 'not found' /tmp/ldd.txt | awk '{print $1}' > /tmp/missing.txt
+          fi
+          if [ -s /tmp/missing.txt ]; then
+            echo "::error title=动态库缺失::$(tr '\n' ' ' < /tmp/missing.txt)"
             exit 1
           fi
+
+      - name: Verify binary (encoding)
+        run: |
+          set +e +u
+          bin=./.build/expander2-hs
+          "$bin" --list > /tmp/notations.txt 2>/tmp/list.err
+          rc=$?
+          cat /tmp/list.err
+          if [ "$rc" -ne 0 ]; then
+            echo "::error title=--list 失败::rc=$rc"
+            exit 1
+          fi
+          echo "lines=$(wc -l < /tmp/notations.txt)"
+          # --list 里有 ΩMS（U+03A9 = CE A9）。GHC 写不出 Ω 会直接报错，这里按 UTF-8 字节再核一遍。
           omega=$(printf '\316\251')
-          if ! grep -q "${omega}MS" /tmp/notations.txt; then
-            echo "::error title=编码失败::--list 输出里没有 ΩMS"
-            head -3 /tmp/notations.txt || true
+          grep -q "${omega}MS" /tmp/notations.txt
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::error title=编码失败::--list 输出里没有 ΩMS（grep rc=$rc）"
+            head -3 /tmp/notations.txt
             exit 1
           fi
-          if command -v iconv >/dev/null 2>&1; then
-            if ! iconv -f UTF-8 -t UTF-8 /tmp/notations.txt > /dev/null; then
-              echo "::error title=编码失败::--list 输出不是合法的 UTF-8"
+          if command -v iconv > /dev/null 2>&1; then
+            iconv -f UTF-8 -t UTF-8 /tmp/notations.txt > /dev/null 2>/tmp/iconv.err
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+              cat /tmp/iconv.err
+              echo "::error title=编码失败::iconv rc=$rc"
               exit 1
             fi
           fi
