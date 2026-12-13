@@ -1,13 +1,13 @@
-# 把 CI 构建出来的 8 个平台二进制汇总进 GitHub Release。
+# 将CI产物自动发布。
 #
 # 三种触发面，语义不同：
-#   1) push main        —— 等这一轮 8 个平台 CI 全部通过后，新建一个
+#   1) push main        —— 等这一轮 7 个平台 CI 全部通过后，新建一个
 #                          nightly-<UTC 时间>-<短 SHA> 预发布。
 #                          每次全绿都是独立 Release，不覆盖之前的 nightly。
 #                          任一平台失败/取消，本轮就不发布。
-#   1b) push Dev        —— 同样等 8 个平台通过，但刷新的是 dev-latest 预发布：
+#   1b) push Dev        —— 同样等 7 个平台通过，但刷新的是 dev-latest 预发布：
 #                          产物为 -O0 -g3（无优化 + 调试符号）、未压缩，供崩溃定位使用。
-#   2) push v* 标签      —— 等该标签提交的 8 个平台 CI 全部通过后，发正式 Release（自动生成发行说明）。
+#   2) push v* 标签      —— 等该标签提交的 7 个平台 CI 全部通过后，发正式 Release（自动生成发行说明）。
 #   3) workflow_dispatch —— 按给定 commit + tag 重发一次，用于失败重试或补发。
 #
 # 本工作流不编译：只消费 CI 已经跑绿并上传的 artifact，构建口径与 CI 完全一致。
@@ -90,9 +90,9 @@ jobs:
             echo "- 标签：\`${tag}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # 轮询这一提交的 8 个平台 CI。只看 event=push 的运行；nightly 只认 main 上的运行，
+      # 轮询这一提交的 7 个平台 CI。只看 event=push 的运行；nightly 只认 main 上的运行，
       # 标签/手动发布只认本轮开始的运行，避免拿到旧提交上遗留的红/绿结果。
-      - name: Wait for 8-platform CI
+      - name: Wait for 7-platform CI
         id: wait
         env:
           GH_TOKEN: ${{ github.token }}
@@ -103,7 +103,6 @@ jobs:
 
           platforms=(
             ".github/workflows/ci.yml|expander2-hs-linux"
-            ".github/workflows/ci-linux32.yml|expander2-hs-linux-i386"
             ".github/workflows/ci-windows.yml|expander2-hs-windows"
             ".github/workflows/ci-macos-arm64.yml|expander2-hs-macos-arm64"
             ".github/workflows/ci-macos-x86_64.yml|expander2-hs-macos-x86_64"
@@ -114,7 +113,7 @@ jobs:
 
           deadline=$(( START + 190 * 60 ))
 
-          # 只认这 8 个路径；release.yml 自己的运行也在同一提交上，必须排除，
+          # 只认这 7 个路径；release.yml 自己的运行也在同一提交上，必须排除，
           # 否则它永远处于 in_progress，pending 永远归不了零。
           declare -A WANT=()
           for spec in "${platforms[@]}"; do
@@ -191,12 +190,12 @@ jobs:
             fi
 
             if [ "$pending" -eq 0 ]; then
-              echo "8 个平台全部通过。"
+              echo "7 个平台全部通过。"
               break
             fi
 
             if [ "$(date +%s)" -gt "$deadline" ]; then
-              echo "::error title=等待 CI 超时::仍未凑齐 8 个平台的成功运行"
+              echo "::error title=等待 CI 超时::仍未凑齐 7 个平台的成功运行"
               exit 1
             fi
 
@@ -271,13 +270,13 @@ jobs:
             {
               echo "## Dev 预发布（无优化 + 调试符号）"
               echo
-              echo "每轮 Dev 的 8 个平台 CI 全部通过后刷新，同名 zip 直接覆盖。"
+              echo "每轮 Dev 的 7 个平台 CI 全部通过后刷新，同名 zip 直接覆盖。"
               echo "构建口径：\`-O0 -g3\`（\`build.sh -Mode debug\`），不做 UPX 压缩。"
               echo "包含调试符号，体积明显大于发布版；用于复现崩溃与收集 dump。"
               echo
               echo "- 提交：\`${subject}\`"
               echo "- 时间：\`${stamp}\`"
-              echo "- 平台：linux / linux-i386 / windows / macos-arm64 / macos-x86_64 / freebsd / openbsd / netbsd"
+              echo "- 平台：linux / windows / macos-arm64 / macos-x86_64 / freebsd / openbsd / netbsd"
             } > notes.md
             if [ "$exists" = "1" ]; then
               gh release upload "$RELEASE_TAG" dist/*.zip --repo "$GH_REPO" --clobber
@@ -290,14 +289,14 @@ jobs:
             {
               echo "## Nightly build（main 自动构建）"
               echo
-              echo "main 的 8 个平台 CI 全部通过后自动发布的独立 Nightly；每次一个新标签，不覆盖之前的 nightly-* 发布。"
+              echo "main 的 7 个平台 CI 全部通过后自动发布的独立 Nightly；每次一个新标签，不覆盖之前的 nightly-* 发布。"
               echo
               echo "- 标签：\`${RELEASE_TAG}\`"
               echo "- 提交：\`${subject}\`"
               echo "- 时间：\`${stamp}\`"
-              echo "- 平台：linux / linux-i386 / windows / macos-arm64 / macos-x86_64 / freebsd / openbsd / netbsd"
+              echo "- 平台：linux / windows / macos-arm64 / macos-x86_64 / freebsd / openbsd / netbsd"
               echo
-              echo "Linux（x86_64 与 i386）和 Windows 二进制已用 UPX 5.3.1（\`--best --lzma\`）压缩；其余平台保持原样。"
+              echo "Linux（x86_64）和 Windows 二进制已用 UPX 5.3.1（\`--best --lzma\`）压缩；其余平台保持原样。"
               echo
               echo "解压后直接运行 \`expander2-hs\`（Windows 是 \`expander2-hs.exe\`）。"
             } > notes.md

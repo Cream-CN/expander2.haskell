@@ -171,11 +171,9 @@ toSequenceV12 w s = go 0 []
             e <- allocE w (E vi [0] i 0 (Just root) Nothing Nothing [] [])
             go (i + 1) (e : acc)
           else do
-            -- 找左侧最近较小元素（最大 j < i 使 s[j] < s[i]）
             let smaller = [j | j <- [i - 1, i - 2 .. 0], atM s j < vi]
             case smaller of
               (j : _) -> do
-                -- acc 是逆序：索引 i-1 在头，索引 j 在 acc !! (i-1-j)
                 let parentId = acc !! (i - 1 - j)
                 e <- allocE w (E vi [0] i 0 (Just parentId) Nothing Nothing [] [])
                 go (i + 1) (e : acc)

@@ -13,7 +13,6 @@ data System = SysGBMS | SysUPMS | SysLPMS2
 data Proj = ProjOmegaP | ProjPQSS | ProjQSS | ProjFull | ProjWeirdlyFull
   deriving (Eq, Show)
 
--- 父项链
 
 type Parents = [Col]  -- parents!!(level-1)!!col
 
@@ -66,7 +65,6 @@ childAboveAncestor parents level descendant ancestor = go descendant
                 then (-1)
                 else go p
 
--- LimitCtx
 
 data LimitCtx = LimitCtx
   { lcA :: FMat
@@ -136,7 +134,6 @@ buildGbmsD ctx =
   d = lcD ctx
   k = lcK ctx
   yPlusC = lcYPlusC ctx
-  -- C++：for row=1..k: d[local][row-1] = d[row-1]；row 为 0 基位置。
   cell local row =
     let global = yIndex + local
         level = row + 1
@@ -162,7 +159,6 @@ projectionRecurrence ctx d index
  where
   rows = lcRows ctx
 
--- UPMS：Y / v / D，以及带记忆化的 build_adjusted_suffix
 
 type AdjCache = [((Int, Int), FMat)]
 
@@ -201,10 +197,8 @@ buildUpms ctx = do
       yPlusC = lcYPlusC ctx
       h = 2 * maxEntry a rows
       spanLength = last - yIndex + 1
-  -- Y[2..k]
   yLevels <- mapM (buildYLevel rows a parents yIndex last h) [2 .. k]
   let yArr = fillArr (replicate (k + 1) []) [2 .. k] yLevels
-  -- v[1]
   let v1 = replicate spanLength 1
       vAcc0 = fillArr (replicate (k + 1) []) [1] [v1]
       step (vAcc, cache) level =
@@ -214,7 +208,6 @@ buildUpms ctx = do
             vAcc' = fillArr vAcc [level] [cur]
          in (vAcc', cache1)
       (vArr, cache) = foldl step (vAcc0, []) [2 .. k]
-  -- D
   let d = lcD ctx
       dMat =
         [ [ if p >= 0 && p < k
@@ -286,7 +279,6 @@ buildVLevel rows a parents yIndex last h yArr spanLength vArr cache level prevV 
                             cur' = take pos cur ++ [bit] ++ drop (pos + 1) cur
                          in go cur' (pos + 1) cache1
 
--- LPMS2 的 X
 
 firstDifferentColumn :: FMat -> FMat -> Int
 firstDifferentColumn a b = go 0
@@ -376,7 +368,6 @@ buildLpms2X ctx upms cache0 =
     (x : _) -> x
     [] -> d
 
--- old_finite_fs
 
 oldFiniteFs :: FMat -> Int -> System -> GmsM FMat
 oldFiniteFs a index system
@@ -407,7 +398,6 @@ oldFiniteFs a index system
                               let next = clone (lcFs1 ctx) rows ++ xMat
                               oldFiniteFs next (index - 1) system
 
--- 五个极限构造器
 
 limitBuilder :: Proj -> Int -> FMat
 limitBuilder proj index = case proj of
@@ -490,7 +480,6 @@ fs a index system proj
               then go result logical (rawIndex + 1)
               else go candidate (logical + 1) (rawIndex + 1)
 
--- 对外入口
 
 runGms :: System -> Proj -> String -> Int -> String
 runGms system proj text term =

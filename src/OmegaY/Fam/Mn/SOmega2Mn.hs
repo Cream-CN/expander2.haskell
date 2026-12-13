@@ -1,4 +1,3 @@
--- 对应 C++ s_omega2_mn.hpp
 module OmegaY.Fam.Mn.SOmega2Mn
   ( sOmega2MnNotation
   ) where
@@ -26,7 +25,6 @@ sepCompare a b
     go i | i <= 0 = 0
          | otherwise = let r = numCompare (a !! (i - 1)) (b !! (i - 1)) in if r /= 0 then r else go (i - 1)
 
--- TS lex_compare（longer_last=true）
 lexCmp :: [a] -> [a] -> (a -> a -> Int) -> Int
 lexCmp a b cmp = go 0
   where
@@ -51,7 +49,6 @@ mountainCompare a b = lexCmp a b columnCompare
 setAt :: Int -> a -> [a] -> [a]
 setAt i x xs = take i xs ++ [x] ++ drop (i + 1) xs
 
--- 显示
 sepDisplay :: Sep -> String
 sepDisplay s =
   replicate (if length s > 1 then s !! 1 else 0) ';' ++ replicate (headDef 0 s) ','
@@ -65,7 +62,6 @@ columnDisplay c = "(" ++ concatMap entryDisplay c ++ ")"
 mountainDisplay :: SMountain -> String
 mountainDisplay = concatMap columnDisplay
 
--- 山结构辅助
 sepIsOne :: Sep -> Bool
 sepIsOne s = length s == 1 && headDef 0 s == 1
 
@@ -155,7 +151,6 @@ magmaIndices m v (ri, rj) result0 = goM (length result0) result0
                             then acc'
                             else goJ (j + 1) (acc' ++ [result !! pi' !! pj1])
 
--- 展开核心
 sFn :: SColumn -> Int -> Sep -> Sep
 sFn c j bound
   | j > length c = sFn c (j - 1) bound
@@ -292,7 +287,6 @@ expandS m index shorter
       let current = iterate extend m !! index
        in if shorter then init current else subtract1 current (map columnVerticals current) (stretchDataTop current (map columnVerticals current))
 
--- 解析
 isDigitC :: Char -> Bool
 isDigitC c = c >= '0' && c <= '9'
 
@@ -368,7 +362,6 @@ fromDisplayS s0 = go 0 []
                       Nothing -> Nothing
                       Just (col, i2) -> go (skipSpaces i2) (acc ++ [col])
 
--- 入口
 expandImpl :: Bool -> String -> Int -> String
 expandImpl longer text term0 =
   let term = max 1 term0

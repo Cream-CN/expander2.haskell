@@ -8,7 +8,6 @@ import System.IO.Unsafe (unsafePerformIO)
 import OmegaY.Fam.M1ynss.PP
 import OmegaY.Fam.M1ynss.Bt (BtNode(..), BtColumn(..), btMakeNode)
 
--- 显示
 
 bmColumnDisplay :: [Int] -> String
 bmColumnDisplay lower =
@@ -44,7 +43,6 @@ display :: BtNode -> String
 display e
   | otherwise = concatMap columnDisplay (btCols e)
 
--- 比较
 
 numCmp :: Int -> Int -> Int
 numCmp a b = if a == b then 0 else if a < b then (-1) else 1
@@ -84,7 +82,6 @@ colCmp a b = go 0
           let c = numCmp (bArr a !! i) (bArr b !! i)
            in if c /= 0 then c else go (i + 1)
 
--- 父树
 
 data PCol = PCol [Int] [PNode]
 newtype PNode = PNode [PCol]
@@ -116,7 +113,6 @@ lowerPass extCols pStack iS = goArr (replicate (n + 1) (-1)) 0
 computeParents :: BtNode -> Int -> PNode
 computeParents e n = computeTopParents e lowerTree [] [] []
   where
-    -- 第一段：逐行求父列（entry[0..n-1]）。
     lowerTree = lowerPassTree e [] []
     lowerPassTree cur cStack pStack =
       PNode (reverse built)
@@ -129,8 +125,6 @@ computeParents e n = computeTopParents e lowerTree [] [] []
               subs = [lowerPassTree (bHigher col !! ix) extCols extParrs | ix <- [0 .. length (bHigher col) - 1]]
            in (extCols, extParrs, PCol parr subs : builtAcc)
 
-    -- 第二段（原 bt3_compute_top_parents）：用竖直方向的比较求 entry[n]。
-    -- ps：parr 栈；vs：各列的竖直高度栈；outer：外层列下标栈。
     computeTopParents cur (PNode pcols) ps0 vs0 outer = PNode (reverse built)
       where
         (built, _, _) = foldl step ([], ps0, vs0) (zip (btCols cur) pcols)
@@ -172,7 +166,6 @@ hHeightCmp a b = go 0
           let c = heightCmp (a !! i) (b !! i)
            in if c /= 0 then c else go (i + 1)
 
--- 阈值
 
 data ACol = ACol Int [ANode]
 newtype ANode = ANode [ACol]
@@ -212,7 +205,6 @@ thresholds e (PNode pcols) r b stk =
               else ai
        in go 0
 
--- vertical / height
 
 data HCol = HCol [(Int, Bool)] [HNode]
 newtype HNode = HNode [HCol]
@@ -273,7 +265,6 @@ fromHeightProper base (HNode hcols) n =
     hcLow (HCol low _) = low
     hcHigher (HCol _ h) = h
 
--- height compare
 heightCmp :: HNode -> HNode -> Int
 heightCmp a b = go 0
   where
@@ -308,7 +299,6 @@ heightCmp a b = go 0
               let c = heightCmp (xs !! i) (ys !! i)
                in if c /= 0 then c else go (i + 1)
 
--- 层 / 根
 
 nextLayer :: BtNode -> BtNode
 nextLayer cur =
@@ -406,7 +396,6 @@ ascendVector :: [Int] -> Int -> [Int] -> Int -> [Int]
 ascendVector v a vv w =
   [ if j < a && j < length vv then v !! j + vv !! j * w else v !! j | j <- [0 .. length v - 1] ]
 
--- special
 
 isSpecial :: BtNode -> Int -> Bool
 isSpecial e tLayer
@@ -437,7 +426,6 @@ fsSpecial e tLayer index =
           else keptHigher ++ [fsSpecial (bHigher col !! hr) (tLayer - 1) index]
    in BtNode (keptCols ++ [BtColumn (bArr col) newHigher])
 
--- ascend replace
 
 ascendReplace :: BtNode -> BtNode -> Maybe Int -> Maybe ANode -> [Int] -> Int -> [HNode] -> BtNode
 ascendReplace e tail tl aTree vv w critical =
@@ -478,7 +466,6 @@ ascendReplace e tail tl aTree vv w critical =
     aTh (ACol t _) = t
     aThs (ACol _ h) = h
 
--- expand
 
 isLimit :: BtNode -> Bool
 isLimit e =
@@ -584,7 +571,6 @@ lnz short_ e index n
   | not (isLimit e) = expand e 0 n short_
   | otherwise = expand e index n short_
 
--- 入口
 
 expandBt3 :: String -> Int -> Int -> String
 expandBt3 text term n0 =
@@ -594,7 +580,6 @@ expandBt3 text term n0 =
         Right (e, i) | i >= length text -> safeRun (display (lnz False e term' n))
         _ -> kParseError
 
--- alter entry: short_ = True
 expandBt3Alter :: String -> Int -> Int -> String
 expandBt3Alter text term n0 =
   let n = max 1 (min 25 n0)
@@ -603,8 +588,8 @@ expandBt3Alter text term n0 =
         Right (e, i) | i >= length text -> safeRun (display (lnz True e term' n))
         _ -> kParseError
 
--- C++ 在越界/UB 路径会 segfault（stdout 为空）；Haskell 这边捕获运行时异常后返回空串，
--- 与预言机 segfault 后 stdout 为空对齐。
+-- The C++ path segfaults on out-of-bounds (empty stdout); here the runtime exception
+-- is caught and reported as empty output.
 safeRun :: String -> String
 safeRun action = unsafePerformIO $ do
   r <- try (do _ <- evaluate (length action); return action) :: IO (Either SomeException String)
@@ -612,7 +597,6 @@ safeRun action = unsafePerformIO $ do
     Left _ -> return ""
     Right s -> return s
 
--- parser (same as bt1)
 parseNode :: Int -> P BtNode
 parseNode n = do
   sp

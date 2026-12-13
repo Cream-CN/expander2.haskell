@@ -1,4 +1,3 @@
--- 对应 C++ notation/dsm.hpp
 module OmegaY.Fam.Bmlike.Dsm
   ( expandFs
   , expandAlter
@@ -27,7 +26,6 @@ run text term shorter =
      where
       m = beMat e
 
--- 基础工具
 
 type Cols = [[Int]]
 
@@ -86,7 +84,6 @@ toRowMajor pcm =
       rows = if cols > 0 then length (pcm !! 0) else 0
    in [ [ pcm !! c !! r | c <- [0 .. cols - 1] ] | r <- [0 .. rows - 1] ]
 
--- generate_expansion
 
 generateExpansion :: [[Int]] -> Int -> Int -> Int -> Bool -> [[Int]]
 generateExpansion pcm badRow badCol times strong = finalCm
@@ -110,7 +107,6 @@ generateExpansion pcm badRow badCol times strong = finalCm
     | targetRow == badRow = smallExpansion
     | otherwise = fullExpansion
 
--- 小展开
   smallExpansion =
     let expanded0 = [ [ parents !! r !! c | c <- [0 .. cols - 1] ]
                     | r <- [0 .. rows - 1] ]
@@ -135,7 +131,6 @@ generateExpansion pcm badRow badCol times strong = finalCm
           padded = take (newC + 1) (row ++ repeat (-1))
        in replaceAt newC np padded
 
--- 完整展开
   fullExpansion =
     let result0 = [ [ parents !! r !! c | c <- [0 .. cols - 1] ]
                   | r <- [0 .. rows - 1] ]
@@ -256,7 +251,6 @@ generateExpansion pcm badRow badCol times strong = finalCm
          in foldl (\rs k -> updateCell rs (badRow + k) nc nbp)
                   rowsMap [0 .. rowShift - 1]
 
--- cols_compare
 
 colsCompare :: Cols -> Cols -> Int
 colsCompare a b = goC 0
@@ -283,7 +277,6 @@ colsCompare a b = goC 0
    where
     goH h = if h > 0 && col !! (h - 1) == 0 then goH (h - 1) else h
 
--- get_bad_item_info
 
 data BadInfo = BadInfo !Int !Int [[Int]]
 
@@ -386,7 +379,6 @@ getBadItemInfo matrix
                       (m : _) -> m
               else findChosen rest
 
--- normalize / serialize / expand_normal
 
 normalizeCols :: Cols -> Cols
 normalizeCols = map trim

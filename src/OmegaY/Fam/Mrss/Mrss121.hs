@@ -1,4 +1,3 @@
--- 对应 C++ notation/MrSS121.hpp
 module OmegaY.Fam.Mrss.Mrss121
   ( mrss121Notation
   ) where

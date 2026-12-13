@@ -1,4 +1,3 @@
--- 对应 C++ notation/bsm.hpp
 module OmegaY.Fam.Bmlike.Bsm
   ( expandText
   ) where
@@ -108,14 +107,12 @@ expandBody m term = result
       | matAt m r c > 0 = r
       | otherwise = go (r - 1)
 
-  -- special_roots：末列 LNZ 行父项链（含末端 -1）。
   specialRoots = go endCol
    where
     go cur =
       let p = parentAtOf pTab cur lnz
        in p : (if p < 0 then [] else go p)
 
-  -- roots：从 special_roots[0] 沿 LNZ-1 行回溯。
   headSpecial = headDef (-1) specialRoots
   rawRoots = takeWhile (/= (-1)) (goR headSpecial)
    where

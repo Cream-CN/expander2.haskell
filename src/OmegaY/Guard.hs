@@ -1,19 +1,12 @@
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
--- | 展开期异常兜底与顶层崩溃报告。
+-- | Expansion-time exception guard and top-level crash reporting.
 --
--- guardExpand 把纯展开中的同步异常转成 Left "expansion failed: ..."，进程继续；
--- 栈/堆溢出写 .log/.dump 后以 70 退出。installCrashHandler 包住 main。
---
--- 平台差异集中在 CPP：
---   * 崩溃目录：Windows %LOCALAPPDATA%\\expander2-hs\\crash，
---     macOS ~/Library/Logs/expander2-hs，其余 $XDG_STATE_HOME/expander2-hs；
---   * 内存快照：Linux 读 /proc/self/status，macOS / Windows 只给提示；
---   * 段错误钩子：POSIX 装 SIGSEGV / SIGBUS，Windows 留空。
---
--- 环境变量：EXPANDER_CRASH_DIR 覆盖崩溃目录，
--- EXPANDER_NO_SIGNAL_GUARD=1 关闭 POSIX 信号钩子。
+-- guardExpand turns synchronous exceptions into Left "expansion failed: ...";
+-- stack/heap overflow writes .log/.dump and exits 70. installCrashHandler wraps main.
+-- Crash directory: EXPANDER_CRASH_DIR overrides the platform default.
+-- EXPANDER_NO_SIGNAL_GUARD=1 disables the POSIX signal hooks.
 module OmegaY.Guard
   ( Expansion (..)
   , guardExpand
@@ -55,9 +48,7 @@ import System.IO.Unsafe (unsafePerformIO)
 
 import OmegaY.Info (compilerTag, versionString)
 
--- ---------------------------------------------------------------- 展开现场
 
--- | 最近一次展开请求，供崩溃 dump 还原现场。
 data Expansion = Expansion
   { exNotation :: String
   , exInput :: String
@@ -70,15 +61,10 @@ data Expansion = Expansion
 lastExpansionRef :: IORef (Maybe Expansion)
 lastExpansionRef = unsafePerformIO (newIORef Nothing)
 
--- | 读最近一次展开请求（未发生过展开时为 'Nothing'）。
 lastExpansion :: IO (Maybe Expansion)
 lastExpansion = readIORef lastExpansionRef
 
--- ------------------------------------------------------------------ 展开兜底
 
--- | 对展开结果做 WHNF 求值，捕获构造器、载荷与错误消息三处的惰性异常。
--- 同步异常转成 Left；Ctrl-C / ThreadKilled 放行；栈/堆溢出走 fatalResource。
--- unsafePerformIO 用于保持 expandNotation 的纯接口，所有前端共用这一入口。
 {-# NOINLINE guardExpand #-}
 guardExpand :: String -> String -> Int -> Int -> Either String String -> Either String String
 guardExpand ident text term param result = unsafePerformIO $ do
@@ -91,7 +77,6 @@ guardExpand ident text term param result = unsafePerformIO $ do
       | Just (a :: SomeAsyncException) <- fromException e -> throwIO a
       | otherwise -> pure (Left (expandFailureText e))
 
--- | 把 'Either' 连同里面的字符串整体求值：构造函数、载荷、错误消息都不放过。
 forceResult :: Either String String -> IO (Either String String)
 forceResult r0 = do
   e <- evaluate r0
@@ -99,8 +84,6 @@ forceResult r0 = do
     Left err -> evaluate (forceSpine err) >> pure (Left err)
     Right out -> evaluate (forceSpine out) >> pure (Right out)
 
--- | 栈/堆溢出：写日志和 dump，退出 70。栈回卷后调用栈已丢失，
--- dump 里保留异常文本、最近一次展开请求、RTS 统计、argv 与环境。
 fatalResource :: SomeException -> IO a
 fatalResource e = do
   paths <- report "expand" (exceptionType e) (show e) (displayException e)
@@ -110,21 +93,18 @@ fatalResource e = do
   hFlush stderr
   exitWith (ExitFailure 70)
 
--- | 栈 / 堆溢出判定。
 isResourceOverflow :: SomeException -> Bool
 isResourceOverflow e = case fromException e :: Maybe AsyncException of
   Just StackOverflow -> True
   Just HeapOverflow -> True
   _ -> False
 
--- | 强制 String 的 cons 链和每个字符，避免异常留到调用方或打印时才炸。
 forceSpine :: String -> ()
 forceSpine = go
  where
   go [] = ()
   go (c : cs) = c `seq` go cs
 
--- | 展开期异常的统一文案；前缀 "expansion failed" 供前端过滤器识别。
 expandFailureText :: SomeException -> String
 expandFailureText e =
   "expansion failed: illegal expression: "
@@ -133,11 +113,9 @@ expandFailureText e =
   oneLine = oneLineText
   clip n s = if length s > n then take n s ++ "..." else s
 
--- | 把多行异常压成一行，放进单行提示。
 oneLineText :: String -> String
 oneLineText = map (\c -> if c == '\n' || c == '\r' || c == '\t' then ' ' else c)
 
--- -------------------------------------------------------------- 崩溃处理器
 
 {-# NOINLINE reportedRef #-}
 reportedRef :: IORef (Maybe (FilePath, FilePath))
@@ -147,7 +125,6 @@ reportedRef = unsafePerformIO (newIORef Nothing)
 crashSeqRef :: IORef Int
 crashSeqRef = unsafePerformIO (newIORef 0)
 
--- | 包住 main。ExitCode 与异步异常照常上抛，其余异常落盘后以 70 退出。
 installCrashHandler :: IO () -> IO ()
 installCrashHandler act = do
   hSetBuffering stderr LineBuffering
@@ -181,14 +158,10 @@ banner e =
   "[crash] " ++ exceptionType e ++ "\n"
     ++ unlines ["  " ++ l | l <- take 12 (lines (displayException e))]
 
--- ---------------------------------------------------------------- 报告落盘
 
--- | 写一组崩溃文件，返回 @(日志, dump)@ 两个路径。
 reportException :: String -> SomeException -> IO (FilePath, FilePath)
 reportException tag e = report tag (exceptionType e) (show e) (displayException e)
 
--- | 异常类型名。base 4.22 的 SomeException 不带 TypeRep，
--- 按常见类型逐个 fromException 归类，未知类型退回 show (typeOf e)。
 exceptionType :: SomeException -> String
 exceptionType e
   | Just (_ :: ErrorCall) <- fromException e = "ErrorCall (error / partial function out of range)"
@@ -214,7 +187,6 @@ report tag kind shown displayed = do
   writeUtf8 dumpPath =<< buildDump
   pure (logPath, dumpPath)
 
--- | 崩溃目录：环境变量优先，其次按平台惯例。
 crashDir :: IO FilePath
 crashDir = do
   ov <- lookupEnv "EXPANDER_CRASH_DIR"
@@ -379,7 +351,6 @@ clipLong n s
   | length s <= n = s
   | otherwise = take n s ++ " ... (truncated, total " ++ show (length s) ++ " chars)"
 
--- ------------------------------------------------------------ 平台标记
 
 platformTag :: String
 #if defined(mingw32_HOST_OS)
@@ -392,18 +363,7 @@ platformTag = " (Linux)"
 platformTag = ""
 #endif
 
--- -------------------------------------------------- 关于「段错误当成非法表达式」
 
--- 这条路实测走不通，代码不留：
---
---   * GHC 允许 'System.Posix.Signals.installHandler' 装 SIGSEGV 的 Haskell
---     处理器，但真段错误时出错指令会在处理器返回后重新执行，于是再次触发，
---     直到 RTS 报 @too many pending signals@ 直接 abort（实测 rc=1，连日志都
---     来不及落盘）；
---   * 只有「进程内自己 raiseSignal」这种没有出错指令的场景处理器才会执行，
---     对真实故障没有意义。
---
--- 结论：真实 SIGSEGV 在 GHC 里没有可恢复的 Haskell 层钩子。本移植没有 FFI，
--- 观测到的崩溃全部是 Haskell 异常（@Prelude.!!: negative index@、
--- @index too large@、@last: empty list@），由 'guardExpand' 在展开期接住并
--- 收敛成 @ERR:expansion failed@，等价于把这个表达式当成非法输入。
+-- A real SIGSEGV cannot be caught at the Haskell level: the handler returns and the
+-- faulting instruction re-executes. No FFI here, so every observed crash is a Haskell
+-- exception caught by guardExpand and reported as an illegal expression.

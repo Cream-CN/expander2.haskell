@@ -1,4 +1,3 @@
--- 对应 C++ Omega-YMagma.hpp
 module OmegaY.Notation.YMagma
   ( omegaYMediumNotation
   , omegaYStrongNotation
@@ -20,7 +19,6 @@ import OmegaY.Safe (headDef)
 data MagmaKind = Medium | Strong
   deriving (Eq, Show)
 
--- 山脉（列号 → Entry id 列表）
 
 newtype Mtn s = Mtn (STRef s (IntMap [Int]))
 
@@ -44,7 +42,6 @@ mCol = mRead
 pushCol :: Mtn s -> Int -> Int -> ST s ()
 pushCol m i v = mWrite m i =<< (++ [v]) <$> mRead m i
 
--- 节点访问器
 
 nullE :: EntryG
 nullE = EntryG 0 0 [] [] Nothing Nothing Nothing
@@ -72,7 +69,6 @@ downL = fromMaybe (-1) . egDownL
 sameRow :: EntryG -> EntryG -> Bool
 sameRow a b = verticalCompare (egY a) (egY b) == 0
 
--- 序列 ⇄ 山脉
 
 fromSequence :: Graph s -> Mtn s -> [Int] -> ST s ()
 fromSequence g m seq = go 0
@@ -105,7 +101,6 @@ toSequence g m = do
         e <- node g (col !! (length col - 2))
         pure (vOf e)
 
--- 绘图（补父项）与父项查找
 
 createEntry :: Graph s -> Int -> Int -> ST s Int
 createEntry g parent entry = do
@@ -138,7 +133,6 @@ drawMountain g m = do
                 loop (nid : col)
     loop col0
 
-  -- 从 entry 的 leftleg_down 出发，沿 rightleg_up 上爬到第一个值更小的父项
   ascendParent entry ee = step (downL ee)
    where
     step parent = do
@@ -155,7 +149,6 @@ drawMountain g m = do
           if verticalCompare (yOf ure) py <= 0 then climb ur py else pure up
         else pure up
 
--- 列内二分查找
 
 findLower :: Graph s -> [Int] -> [Int] -> ST s Int
 findLower g col y
@@ -196,7 +189,6 @@ yslice g col loweq high
         e <- node g (col !! i)
         if verticalCompare (yOf e) y < 0 then binaryLow y i1 i else binaryLow y (i + 1) i2
 
--- 弱 / 强收集
 
 collectWeak :: Graph s -> Int -> ST s [Int]
 collectWeak g = go
@@ -240,7 +232,6 @@ collectStrong g = go
             foldM' we es (acc ++ [e] ++ acc')
           else foldM' we es acc
 
--- 复制与补边
 
 copySingleEdge :: Graph s -> Mtn s -> Int -> Int -> Int -> Maybe [Int] -> ST s ()
 copySingleEdge g m src off brx mty = do
@@ -276,7 +267,6 @@ fillMagmaEdge g m src ll = do
     pushUpL g ll nid
     pushCol m targetx nid
 
--- 岩浆展开主体
 
 magmaExpand :: MagmaKind -> [Int] -> Int -> [Int]
 magmaExpand kind seq term
@@ -287,7 +277,6 @@ magmaExpand kind seq term
       m0 <- newMtn
       fromSequence g m0 seq
       drawMountain g m0
-      -- 定位 BR 与宽度、顶级切片
       n0 <- mLen m0
       childCol <- mRead m0 (n0 - 1)
       let childTop = headDef (-1) childCol
@@ -300,7 +289,6 @@ magmaExpand kind seq term
         col <- mRead m0 brx
         let midx = fromMaybe 0 (elemIndex br col)
         pure (childTop : take (length col - midx - 1) (drop (midx + 1) col))
-      -- 末项减一后重画，并定位新的 BR
       m1 <- newMtn
       fromSequence g m1 (init seq ++ [last seq - 1])
       drawMountain g m1

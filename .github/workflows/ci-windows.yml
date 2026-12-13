@@ -1,5 +1,5 @@
 # Windows 附加兼容面：只保证能编、CLI/REPL 可用。
-name: windows
+name: Windows
 
 on:
   push:
@@ -87,12 +87,37 @@ jobs:
           # Windows CI 的默认代码页不一定是中文，别断言中文字面量
           if ($text -notmatch 'prss\s+PrSS') { throw '提示符 list 输出不对' }
 
+      - name: CLI and translator regressions
+        run: |
+          python test/check_cli_regressions.py ./.build/expander2-hs.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python test/translator/run.py --bin ./.build/expander2-hs.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Default expressions self-check
         shell: pwsh
         run: |
           $out = runghc -isrc test/check_defaults.hs
           $out
           if (($out | Out-String) -notmatch 'default expression does not parse 0') { throw '默认表达式自检未通过' }
+
+      - name: OmegaMN prototype notation regression
+        shell: pwsh
+        run: |
+          python test/check_omn.py ./.build/expander2-hs.exe
+          if ($LASTEXITCODE -ne 0) { throw "ΩMN 回归未通过（exit $LASTEXITCODE）" }
+
+      - name: Self-indexed Omega-Y notation regression
+        shell: pwsh
+        run: |
+          python test/check_selfy.py ./.build/expander2-hs.exe
+          if ($LASTEXITCODE -ne 0) { throw "wSelfY 回归未通过（exit $LASTEXITCODE）" }
+
+      - name: FDS notation regression
+        shell: pwsh
+        run: |
+          python test/check_fds.py ./.build/expander2-hs.exe
+          if ($LASTEXITCODE -ne 0) { throw "FDS 回归未通过（exit $LASTEXITCODE）" }
 
       # Windows PE 是 UPX 支持最成熟的格式。压缩完再跑一遍冒烟，确保上传的就是能跑的
       # 那个文件；压缩失败就红，避免静默退回未压缩产物。

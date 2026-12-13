@@ -1,5 +1,4 @@
-# macOS x86_64（Intel runner）原生产物。完整 kitty 套件与冒烟都跑。
-name: macos-x86_64
+name: macOS x86_64
 
 on:
   push:

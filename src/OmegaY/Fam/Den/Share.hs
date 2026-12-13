@@ -1,4 +1,3 @@
--- 对应 C++ notation/denshare.hpp
 module OmegaY.Fam.Den.Share
   ( DenEntry (..)
   , maxInt32
@@ -31,7 +30,6 @@ data DenEntry = DenEntry
 maxInt32 :: Int
 maxInt32 = 2147483647
 
--- 文本解析（对齐 TextParser）
 
 skipSpaces :: String -> String
 skipSpaces = dropWhile (== ' ')
@@ -59,7 +57,6 @@ parseDigits s0 =
     let v = a * 10 + (fromEnum d - fromEnum '0')
      in if v > maxInt32 then maxInt32 else v
 
--- 工具
 
 rowValuesE :: [DenEntry] -> [Int]
 rowValuesE = map deValue
@@ -73,7 +70,6 @@ atE es i = if i >= 0 && i < length es then deValue (es !! i) else 0
 rowAtE :: [[a]] -> Int -> [[a]]
 rowAtE rows i = if i >= 0 && i < length rows then [rows !! i] else []
 
--- pleasant_until / ap
 
 indexOfFirstLess :: [Int] -> Int -> Int
 indexOfFirstLess v limit = go 0
@@ -130,7 +126,6 @@ apValue x tvals step
  where
   inRange i = i >= 0 && i < length tvals
 
--- 切片（对齐 TS slice(from, -tail) / slice(from)）
 
 appendSliceExceptTail :: [a] -> Int -> Int -> [a]
 appendSliceExceptTail row from tail

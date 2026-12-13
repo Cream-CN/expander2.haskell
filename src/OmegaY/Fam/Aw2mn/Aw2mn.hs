@@ -23,6 +23,6 @@ expandImpl weak kind longer text term0 =
 aw2mnNotation :: String -> String -> Bool -> SubtractKind -> Notation
 aw2mnNotation ident name weak kind =
   textAlterNotation ident name []
-    (expandImpl weak kind False)  -- fs: longer=false → shorter=true
-    (expandImpl weak kind True)   -- alter: longer=true → shorter=false
+    (expandImpl weak kind False)
+    (expandImpl weak kind True)
     ""

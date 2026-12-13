@@ -1,4 +1,3 @@
--- 对应 C++ t_omega_mn.hpp
 module OmegaY.Fam.Mn.TOmegaMn
   ( tOmegaMnNotation
   ) where
@@ -10,7 +9,6 @@ import OmegaY.Safe (headDef)
 errText :: String
 errText = "parse failed; check for full-width parentheses, commas or semicolons"
 
--- 字段顺序即 C++ 的 entry_compare 顺序：value 优先，再比 sep。
 data TEntry = TE { teValue :: Int, teSep :: TExpr } deriving (Eq, Ord, Show)
 type TColumn = [TEntry]
 type TExpr = [TColumn]
@@ -28,7 +26,6 @@ sepAllEmpty = all null
 setAt :: Int -> a -> [a] -> [a]
 setAt i x xs = take i xs ++ [x] ++ drop (i + 1) xs
 
--- 显示
 sepDisplay :: TExpr -> Bool -> String
 sepDisplay sep simple
   | sepAllEmpty sep =
@@ -55,7 +52,6 @@ columnDisplay c simple
 mountainDisplay' :: TExpr -> Bool -> String
 mountainDisplay' m simple = intercalate (if simple then " " else "") (map (`columnDisplay` simple) m)
 
--- 竖向机制
 verticalCompare :: TVertical -> TVertical -> Int
 verticalCompare a b = case compare a b of
   LT -> -1
@@ -102,7 +98,6 @@ getReferences a rTops = go 0 0 (replicate (length rTops) (-1))
       | verticalCompare (verticals !! i) (rTops !! j) < 0 = go (i + 1) j (setAt j i ref)
       | otherwise = go i (j + 1) ref
 
--- 展开
 threshold :: TExpr -> Bool -> TVertical -> TVertical -> Int
 threshold a shorter low high = go 0
   where
@@ -203,7 +198,6 @@ expand a0 index shorter =
                       result = stepN 1 a3
                    in if shorter then init result else result
 
--- 解析
 skipSpaces :: String -> Int -> Int
 skipSpaces s i = if i < length s && s !! i == ' ' then skipSpaces s (i + 1) else i
 

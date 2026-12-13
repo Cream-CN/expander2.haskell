@@ -1,4 +1,3 @@
--- 对应 C++ notation/tonshare.hpp
 module OmegaY.Fam.Ton.TonCore
   ( TonNode (..)
   , TonV
@@ -50,7 +49,6 @@ import qualified Data.Map.Strict as M
 import Data.Map.Strict (Map)
 import Debug.Trace (trace)
 
--- 基本类型
 
 type TonV = Double
 
@@ -84,7 +82,6 @@ rightChild :: TonNode -> TonNode
 rightChild (TNode _ r) = r
 rightChild t = t
 
--- 扁平化
 
 flatten :: TonNode -> [TonV]
 flatten (TLeaf v) = [v]
@@ -116,7 +113,6 @@ maxValue t = maximum (0 : flatten t)
 structuralEqual :: TonNode -> TonNode -> Bool
 structuralEqual a b = flattenKey a == flattenKey b
 
--- 比较
 
 lexCompare :: [TonV] -> [TonV] -> Ordering
 lexCompare = go
@@ -162,7 +158,6 @@ rConfig a b
         LT -> a
         EQ -> TLeaf (-0.5)
 
--- 显示
 
 displayNoraise :: TonNode -> String
 displayNoraise (TLeaf v)
@@ -176,7 +171,6 @@ displayMain (TLeaf v)
   | otherwise = "W<" ++ fmtVal v ++ ">"
 displayMain (TNode l r) = displayMain l ++ displayMain r ++ "C"
 
--- 解析
 
 parseImpl :: String -> Bool -> Maybe TonNode
 parseImpl s0 mainStyle =
@@ -211,7 +205,6 @@ parseImpl s0 mainStyle =
           _ -> Nothing
         _ -> Nothing
 
--- regress
 
 regress :: TonNode -> TonNode
 regress (TLeaf v) = TLeaf v
@@ -225,7 +218,6 @@ regressRepeated x =
   let cur = regress x
   in if flattenKey x == flattenKey cur then cur else regressRepeated cur
 
--- mark
 
 markMain :: TonV -> TonNode
 markMain sys =
@@ -252,7 +244,6 @@ markFs sys n =
                   | otherwise = acc
   in loopS (loopN base n) (sys - 1)
 
--- 索引机器
 
 extractPath :: TonNode -> [Int] -> TonNode
 extractPath t [] = t
@@ -320,8 +311,7 @@ getA2 term index =
   in commonPrefix f1 f2
   where
     step0 a [] kept = (a, reverse kept)
-    -- C++：遇到 0 时，若位于路径开头则整棵树左移；否则取前缀处的子节点 sub，
-    -- 令 child = sub 的对应孩子，再把该孩子替换成 child->l（不是把 sub 换成 sub->l）。
+    -- 0: at the head of a path the tree shifts left, else the prefix child becomes its l
     step0 a (0:rest) kept =
       case reverse kept of
         [] -> step0 (leftChild a) rest kept
@@ -348,7 +338,6 @@ getA2 term index =
     commonPrefix (x:xs) (y:ys) | x == y = x : commonPrefix xs ys
                                | otherwise = []
 
--- C++ get_n：从尾部数 "-1, -2" 交替的组数，并就地弹出。
 getN :: [TonV] -> (Int, [TonV])
 getN a2 =
   let a2' = dropWhileEnd (== (-2)) a2
@@ -369,7 +358,6 @@ getN a2 =
 dropWhileEnd :: (a -> Bool) -> [a] -> [a]
 dropWhileEnd p = foldr (\x r -> if null r && p x then [] else x:r) []
 
--- std_memoized
 
 stdMemoized :: Map String Bool -> TonNode -> Bool -> (Map String Bool, Bool)
 stdMemoized memo a compute
@@ -383,7 +371,6 @@ stdMemoized memo a compute
                then (M.insert key True memo, True)
                else (memo, False)
 
--- 状态
 
 type StdFn = TonNode -> TonV -> State TonState Bool
 
@@ -401,7 +388,6 @@ data CacheEntry = CacheEntry
 data TonState = TonState
   { tsMemo :: !(Map String Bool)
   , tsCache :: !(Map String CacheEntry)
-  -- 当前正在生成的 entry（cache.fs 一次只生成一个）
   , tsKey :: !String
   , tsGen :: !GenState
   , tsVals :: [TonNode]
@@ -410,7 +396,6 @@ data TonState = TonState
 initialTonState :: TonState
 initialTonState = TonState M.empty M.empty "" (GenState zeroLeaf True 0) []
 
--- ton_step
 
 tonStep :: TonV -> TonNode -> (TonNode, Bool)
 tonStep sys beta = case beta of
@@ -444,7 +429,6 @@ walkSpine sys beta@(TNode _ r1@(TNode _ r2@(TNode _ _))) =
     isLeafNegOne _ = False
 walkSpine _ beta = beta
 
--- ton_gen_next
 
 tonGenNext :: TonV -> Int -> StdFn -> Bool -> State TonState TonNode
 tonGenNext sys n stdFn mainStyle = go
@@ -462,7 +446,6 @@ tonGenNext sys n stdFn mainStyle = go
                     put st { tsGen = gs { gsBeta = newBeta, gsFlag = True } }
                     expandLoop
         else do
-          -- C++: st.flag = true 无条件设置
           put st { tsGen = gs { gsFlag = True } }
           expandLoop
 
@@ -499,7 +482,6 @@ expandBeta sys beta = case beta of
       TNode _ _ -> loop (1:path) (rightChild c1)
       leafv -> (path, leafv)
 
--- cache.fs
 
 cacheFs :: TonNode -> TonV -> Int -> Bool -> StdFn -> State TonState TonNode
 cacheFs term sys n mainStyle stdFn = do
@@ -530,7 +512,6 @@ cacheFs term sys n mainStyle stdFn = do
           put st2 { tsVals = tsVals st2 ++ [newVal] }
           loop
 
--- 配置与入口
 
 data TonConfig = TonConfig
   { tcMainStyle :: !Bool

@@ -1,4 +1,3 @@
--- 对应 C++ bt1ynss.hpp
 module OmegaY.Fam.M1ynss.Bt
   ( BtNode(..)
   , BtColumn(..)
@@ -38,7 +37,6 @@ module OmegaY.Fam.M1ynss.Bt
 import OmegaY.Fam.M1ynss.PP
 import OmegaY.Safe (headDef)
 
--- 数据类型
 
 data BtNode = BtNode
   { btCols :: [BtColumn]
@@ -58,7 +56,6 @@ btIsZeroColumn c = all (== 0) (bArr c) && null (bHigher c)
 btNumberCmp :: Int -> Int -> Int
 btNumberCmp a b = if a == b then 0 else if a < b then (-1) else 1
 
--- 比较
 
 btCompare :: BtNode -> BtNode -> Int
 btCompare a b = go 0
@@ -92,7 +89,6 @@ btColumnCompare a b = goArr 0
           let c = btNumberCmp (bArr a !! i) (bArr b !! i)
            in if c /= 0 then c else goArr (i + 1)
 
--- 显示
 
 btColumnDisplay :: BtColumn -> String
 btColumnDisplay c =
@@ -110,7 +106,6 @@ btTopDisplay e
 btDisplay :: BtNode -> String
 btDisplay e = concatMap btColumnDisplay (btCols e)
 
--- 去基 / 特判
 
 btRemoveBase :: BtNode -> Int -> BtNode
 btRemoveBase a base =
@@ -146,14 +141,12 @@ btIsSpecialColumn c =
               vr = length (btCols h) - 1
            in vr >= 0 && btIsOneLineColumn (btCols h !! vr) (headDef 0 (bArr c) + 1)
 
--- 父树
 
 data BtPCol = BtPCol
   { bpParr :: [Int]
-  , bpSubs :: [BtNode -> BtNode]  -- 占位，实际由 compute 填充
+  , bpSubs :: [BtNode -> BtNode]  -- filled in by compute
   }
 
--- 这里采用更直接的表示：PNode = [BtPCol']，其中每个 PCol 有 parr 和 subs(PNode)
 data BtPNode = BtPNode [BtPColN]
 data BtPColN = BtPColN
   { bpnParr :: [Int]
@@ -168,7 +161,6 @@ btLastNonneg v = go (length v - 1)
       | v !! i >= 0 = i
       | otherwise = go (i - 1)
 
--- 阈值树
 
 data BtACol = BtACol
   { baA :: Maybe Int
@@ -221,7 +213,6 @@ btThresholds e pm ropt b stk =
               else ai
        in go 0
 
--- 复制 / 提升
 
 btCloneSlice :: BtNode -> Int -> BtNode
 btCloneSlice e from =
@@ -262,7 +253,6 @@ btAscendReplace e tail tl aTree vVec w =
                 ]
            in [BtColumn newArr newHigher]
 
--- 层 / 根
 
 btTailLayer :: BtNode -> (Int, Bool)
 btTailLayer e
@@ -330,7 +320,6 @@ btAscensionVector e r b tailLayer =
       back = Prelude.last st
    in [bArr back !! j - bArr (st !! r) !! j | j <- [0 .. b - 1]]
 
--- FS special
 
 btFsSpecial :: BtNode -> Int -> Int -> BtNode
 btFsSpecial e tailLayer index =
@@ -350,7 +339,6 @@ btFsSpecial e tailLayer index =
           else keptHigher ++ [btFsSpecial (bHigher col !! hr) (tailLayer - 1) index]
    in BtNode (keptCols ++ [BtColumn (bArr col) newHigher])
 
--- FS
 
 data BtVariant = Bt1 | Bt2 | Bt3 | Btl
 
@@ -420,7 +408,6 @@ btSkipLayerA (BtANode acols) k =
 repAt :: Int -> a -> [a] -> [a]
 repAt k v xs = take k xs ++ [v] ++ drop (k + 1) xs
 
--- 父计算（变体分发）
 
 btComputeParents :: BtNode -> Int -> BtVariant -> BtPNode
 btComputeParents e n variant =
@@ -429,7 +416,6 @@ btComputeParents e n variant =
     Bt2 -> bt2ComputeParents e n
     _ -> error "bt3/btl not yet implemented"
 
--- bt1: 同趟求下层父 + 顶层父（highest_without_base + forbidden）
 bt1ComputeParents :: BtNode -> Int -> BtPNode
 bt1ComputeParents e n = go e [] [] []
   where
@@ -484,7 +470,6 @@ walkTopFn extCols pStack forbidden col iS n = go iS
           let pNext = if n == 0 then p - 1 else (pStack !! p) !! (n - 1)
            in go pNext
 
--- bt2: lower + fill_top（相对 key）
 bt2ComputeParents :: BtNode -> Int -> BtPNode
 bt2ComputeParents e n =
   let lower = bt2Lower e n
@@ -527,7 +512,6 @@ bt2Lower e n = go e [] []
                               else (pStack !! p) !! (jj - 1)
                    in walk arr pNext jj vv
 
--- 相对 key
 data RKeyColN = RKeyColN [(Bool, Int)] [RKeyN]
 newtype RKeyN = RKeyN [RKeyColN]
 
@@ -632,7 +616,6 @@ bt2FillTop e pt n = fst (go e pt [] [])
 btPNodeSub :: BtPColN -> Int -> BtPNode
 btPNodeSub pc ix = bpnSubs pc !! ix
 
--- 入口
 
 expandBt :: BtVariant -> String -> Int -> Int -> String
 expandBt variant text term n =

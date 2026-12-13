@@ -1,4 +1,4 @@
--- 对应 C++ core/entry.hpp：用槽位数组 + 整数 id 代替 Entry* 互指。
+-- Slot array plus integer ids instead of Entry* cross-references (core/entry.hpp).
 module OmegaY.EntryGraph
   ( EntryG (..)
   , Graph
@@ -26,7 +26,7 @@ data EntryG = EntryG
   { egValue :: Int
   , egX :: Int
   , egY :: [Int]
-  , egUpL :: [Int]      -- 逆序存放（pushUpL 前插），对外一律走 upLsOf
+  , egUpL :: [Int]        -- stored reversed (pushUpL prepends); read it through upLsOf
   , egUpR :: Maybe Int
   , egDownR :: Maybe Int
   , egDownL :: Maybe Int
@@ -81,7 +81,6 @@ gGet g i = do
       arr <- readSTRef (gArr g)
       Just <$> readArray arr i
 
--- 调用点保证 id 有效；缺失时返回零值节点，避免 Maybe 扩散到所有表达式。
 gGetDef :: Graph s -> Int -> ST s EntryG
 gGetDef g i = do
   m <- gGet g i
@@ -111,9 +110,7 @@ upLsOf = reverse . egUpL
 gSize :: Graph s -> ST s Int
 gSize g = readSTRef (gNext g)
 
--- y 向量的序
 
--- 序按 (长度, 从高维到低维的字典序) 定义，与 C++ 的 vertical 比较一致。
 verticalCompare :: [Int] -> [Int] -> Int
 verticalCompare a b
   | length a > length b = 1
@@ -126,7 +123,6 @@ verticalCompare a b
     | x < y = -1
     | otherwise = cmpRev xs ys
 
--- 第 d 维自增，低于 d 的维清零；d 之后的维保持不变，不截断。
 verticalIncrease :: [Int] -> Int -> [Int]
 verticalIncrease y d0
   | d0 < 0 = y
@@ -140,7 +136,6 @@ verticalIncrease y d0
   where
     replaceAt i v xs = take i xs ++ [v] ++ drop (i + 1) xs
 
--- 返回最高的不同维号；长度不同视为在较短一侧已出现差异。完全相同返回 -1。
 dimensionDifference :: [Int] -> [Int] -> Int
 dimensionDifference c1 c2 = go (max (length c1) (length c2) - 1)
  where

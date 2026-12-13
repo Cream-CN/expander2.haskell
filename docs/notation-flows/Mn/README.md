@@ -402,3 +402,31 @@ f）`mountainDisplay` 序列化（`SOmegaPowOmegaMn.hs:63`，多维 sep 走 `[..
 | 多维 Sep Mountain（`SEntry value:[Int] sep`） | `src/OmegaY/Fam/Mn/SOmega2Mn.hs`、`src/OmegaY/Fam/Mn/SAOmega2Mn.hs`、`src/OmegaY/Fam/Mn/SOmegaPowOmegaMn.hs` | 无（三个文件各带一份同构副本） | `s-omega2-mn` `sa-omega2-mn` `s-omega-pow-omega-mn` |
 
 4.13.2 注：`src/OmegaY/Fam/Mn/SOmega2Share.hs` 导出一整套 S 骨架，但 `src/` 内没有任何模块 import 它；其解析器 `fromDisplay` 是 TODO 桩（`SOmega2Share.hs:132` 直接 `Nothing`），`magmaIndices` 内还有 `error "break"`（`SOmega2Share.hs:230`）。三个 S 系 id 走的是各自文件内的副本，不经过该共享模块。
+
+### 4.14 `omega-mn-ver-1-1-prototype`（显示名 Omega Mountain Notation ver 1.1 prototype）
+
+4.14.1 模块与工具类型：族为 Mn；模块 `src/OmegaY/Fam/Mn/OmegaMnV11.hs`；工具类型为文本型 `TextCaps`，后缀为 `""`。
+
+4.14.2 入口函数：`OmegaMnV11.expandText`（`OmegaMnV11.hs`，签名 `String -> Int -> String`），由 `expandNotation` 的 `TextCaps` 分支调用；无 alter 入口。
+
+4.14.3 输入与输出：输入为列文本 `(列标:行…)`，行是序数或 `{…}` 嵌套列文本；输出为同形列文本。单行 PrSS 的行折叠为序数文本，嵌套行按 `bareRows` 习惯不加花括号。
+
+4.14.4 term 与 param 语义：`term` 为标准基本列下标，`0 ≤ term ≤ 1000`，越界分别给 `ERR:BAD_INTEGER` 与 `ERR:RESOURCE_LIMIT`；`param` 不参与。
+
+4.14.5 实施步骤：
+
+a）`parseText`：`()` 起首的列扫描，列内 `列标:行` 以 `;`/`,` 分隔；行以 `{` 取嵌套列、以 `()` 起首取嵌套列或按顶层括号扫描切出序数文本，序数文本交给 `pOrdinalText`（`ω`/`omega`/`w`、`·`/`×` 归一化，`↑↑`/`^^` 塔、`^`/系数）。
+
+b）`checkExpr`：列标 `1 ≤ p < 列下标+1`、同列列标严格递减、行严格递增、行非零；行按 `checkRow` 递归（CNF 走 `checkCnf`，嵌套走 `checkExpr`）。
+
+c）`fsRaw`：末列为空或 `term = 0` 时 `init` 去末列；否则 `term-1` 次 `rfl` 再 `rfl` 带省略位。`rfl` 先 `down`（末列前驱、`rowFS` 取低一行、左腿列按 `compareRow` 追加），再按末列列标 `a` 与位移 `d` 复制 `e[a..end-1]` 并 `shiftRow`。
+
+d）`shiftRow`/`actionRow`/`actionExpr`：CNF 行按系数映射 `q>a?q+d:q` 搬移；嵌套行走原型的反射搬运——`forest` 建树，兄弟块按 `sameBlock`（长度相同、列标平移、行经 `shiftRow` 后 `compareRow` 相等）分组，组内按 `f(组长)` 计复制次数，复制根只写 `L` 不写 `H`，`relocate` 对 `q>old` 取 `q+fresh-old`、否则查 `H`。
+
+e）`canonical`：整列都空或只有 `1` 时试 `mnToCNF`（`forest` + 指数递减校验），失败只吞 `NOT_PRSS`/`NON_FOREST`，否则保留嵌套行。
+
+f）`exprText` 序列化（`bareRows`）。
+
+4.14.6 分叉与裁剪：本记号是原型 `ΩMN ver 1.1 试作`（`ΩMN-ver-1.1-试作.js`）的标准基本列一条链，原型里的 `Limit` 哨兵、`Theta`/`Psi` 别名、`FS_short`/`FS_fast` 与 HTML/legacy/调试导出全部不移植；输入 `Limit` 给 `ERR:SYNTAX`。
+
+4.14.7 错误：解析/校验/搬运失败一律返回 `ERR:<code>`（`SYNTAX`、`ILLEGAL`、`BAD_INTEGER`、`BAD_CNF`、`NON_FOREST`、`DOMAIN`、`RELOCATION`、`RESOURCE_LIMIT`），不抛异常；上限见 `docs/OmegaMnV11.md` 第 4 章。

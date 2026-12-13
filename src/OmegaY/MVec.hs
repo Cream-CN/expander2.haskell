@@ -84,7 +84,7 @@ mvResize v newLen0 = do
       mapM_ (\i -> writeArray arr i 0) [n .. newLen - 1]
       writeSTRef (mvSize v) newLen
 
--- 只改逻辑长度，不初始化新增槽位；调用方必须先写入再读，否则可能读到旧数组残留值。
+-- Only the logical length grows; callers must write the new slots before reading.
 mvSetLen :: MVec s -> Int -> ST s ()
 mvSetLen v newLen0 = do
   let newLen = max 0 newLen0

@@ -1,4 +1,3 @@
--- 对应 C++ notation/xy-v3.hpp
 module OmegaY.Fam.Xy.XyV3
   ( xyV3Notation
   , expandXyV3
@@ -25,8 +24,6 @@ import Data.STRef
 import OmegaY.Notation.Types (Notation, seqNotation)
 import OmegaY.Safe (headDef, colHeadDef, tailDef)
 
--- arena：节点只增不删，槽位数组代替 IntMap 后 alloc / getN 都是 O(1)，每次写不再
--- 复制一条 map 路径。越界语义与原 IntMap 版相同：getN 返回 makeRoot，modN 不动。
 data V3 = V3
   { vValue :: Int
   , vRow :: [Int]
@@ -109,7 +106,6 @@ releaseTo w k = writeSTRef (wNext w) k
 makeRoot :: V3
 makeRoot = V3 0 [1] (-1) 0 0 0 Nothing Nothing Nothing Nothing
 
--- 行运算（v3 版）
 atI :: [Int] -> Int -> Int
 atI xs i = if i >= 0 && i < length xs then xs !! i else 0
 
@@ -197,7 +193,6 @@ getFootRowV3 mParentRow row d =
           then rowAdditionV3 row [1, 2]
           else rowAdditionV3 row [1, row0 !! 1 + 1]
 
--- 图结构处理
 setElementRefrence :: World s -> STRef s [[Int]] -> ST s ()
 setElementRefrence w mRef = do
   m <- readSTRef mRef
@@ -414,7 +409,6 @@ getBootIndex w s d = do
           else pure (vCloumn be, vIdx be)
     Nothing -> pure (-1, 0)
 
--- 复制与展开
 getFootRowFor :: World s -> Int -> [Int] -> ST s [Int]
 getFootRowFor w eid d = do
   e <- getN w eid
@@ -520,7 +514,7 @@ expandDimensionSequnece w mRef bId tId n d = do
     let dd = if length d == 3 && d !! 0 == 1 && d !! 1 == 0 && d !! 2 == 1 then d else [0, 1]
     m <- readSTRef mRef
     s <- getMds w m
-    -- s 是后续复制要用的活节点，不能回退；只回退 getBootIndex 自己画的临时山。
+    -- s is a live node used by later copies; only the temporary mountain drawn by getBootIndex is released
     ck <- markArena w
     c <- fst <$> getBootIndex w s dd
     releaseTo w ck
@@ -560,8 +554,6 @@ expandDimensionSequnece w mRef bId tId n d = do
                         forM_ (zip [0 ..] ds1) $ \(k, eid) -> do
                           modN w eid (\x -> x {vCloumn = k})
                           fixParentUp w eid
-                        -- 原来这里会构造一份没有任何读取方的 offsets 列表（[[1,x]] × n），
-                        -- 纯属给 GC 制造垃圾；C++ 侧该字段也不参与后续计算，直接不做。
                         _ex <- expand_impl w ds1 n dd False
                         next
     go (vCloumn b + 1)
@@ -613,8 +605,6 @@ expand_impl w s n d f = do
       if vValue le <= 1
         then mapM (fmap vValue . getN w) (init s)
         else do
-          -- getBootIndex 只为拿到 (bi,bj)，它自己画的那座山返回后即死；
-          -- 先把水位记下来，拿完 (bi,bj) 立刻回退，后面重新画山时复用这些槽位。
           ck0 <- markArena w
           (bi, bj) <- getBootIndex w s d
           releaseTo w ck0
@@ -680,7 +670,6 @@ expand_impl w s n d f = do
             (\col -> if null col then pure 0 else vValue <$> getN w (headDef 0 col))
             m6
 
--- 入口
 dXY :: [Int]
 dXY = [1, 0, 1]
 

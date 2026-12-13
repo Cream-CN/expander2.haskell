@@ -1,6 +1,4 @@
-# OpenBSD x86_64 兼容面：GitHub 没有 OpenBSD runner，用 vmactions 在真实
-# OpenBSD VM 里构建（lang/ghc 官方包），验证 BSD 家族的第二个成员。
-name: openbsd
+name: OpenBSD
 
 on:
   push:

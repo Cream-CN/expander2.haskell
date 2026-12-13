@@ -1,4 +1,3 @@
--- 对应 C++ notation/epsilon-y.hpp
 module OmegaY.Fam.Yseq.EpsilonY
   ( expandEpsilonY
   , epsilonYNotation
@@ -10,12 +9,11 @@ import Data.STRef (STRef, newSTRef, readSTRef, writeSTRef)
 import OmegaY.Notation.Types (Notation, seqNotation)
 import OmegaY.Safe (atDef, headDef, headMaybe)
 
--- Entry 与 arena（对齐 epsilon_y_detail::Entry / Arena）
 
 data EEnt s = EEnt
   { ev    :: STRef s Int
   , er    :: STRef s [Int]
-  , ec    :: STRef s Int   -- cloumn
+  , ec    :: STRef s Int   -- column
   , ei    :: STRef s Int   -- idx
   , en    :: STRef s Int   -- no
   , eid   :: STRef s Int   -- id
@@ -65,7 +63,6 @@ sH :: EEnt s -> Maybe (EEnt s) -> ST s (); sH e = writeSTRef (ehead e)
 sF :: EEnt s -> Maybe (EEnt s) -> ST s (); sF e = writeSTRef (efoot e)
 sRef :: EEnt s -> Maybe (EEnt s) -> ST s (); sRef e = writeSTRef (eref e)
 
--- 基础工具
 
 rowGenerator :: Int -> [Int]
 rowGenerator n
@@ -109,7 +106,6 @@ rowDifference r1 r2 = go 0 0
         let row = drop i r1
          in if null row then row else prepend (i - 1) row
     | otherwise = go (i + 1) (j + 1)
-  -- k 从 i-1 向下到 0；条件 r1[k] < row[0]（row[0] 随前插变化）
   prepend (-1) row = row
   prepend k row =
     if k >= 0 && k < length r1 && r1 !! k < headDef 0 row
@@ -165,7 +161,6 @@ isDimLimitedD d =
   (length d == 2 && d !! 0 == 0) ||
   (length d == 3 && d !! 0 == 0 && d !! 1 == 1 && d !! 2 == 0)
 
--- rowStandardization / getFootRow / isDimensionLimited
 
 rowStandardization :: [Int] -> [Int] -> ST s [Int]
 rowStandardization r d =
@@ -215,7 +210,6 @@ isDimensionLimited it d = do
       then pure True
       else pure False
 
--- toSequence
 
 toSequence :: [Int] -> ST s [EEnt s]
 toSequence s = go 0 []
@@ -244,7 +238,6 @@ toSequence s = go 0 []
                 e <- newEnt vi [] i 0 0 0 (Just parent) Nothing Nothing Nothing
                 go (i + 1) (e : acc)
 
--- drawMountain
 
 drawMountainImpl :: [EEnt s] -> [Int] -> ST s [[EEnt s]]
 drawMountainImpl s d = do
@@ -317,7 +310,6 @@ drawMountainImpl s d = do
             sP foot pFinal
             loop mRef i foot
 
--- getReferenceChain / getOds / getMds
 
 getReferenceChain :: EEnt s -> ST s [EEnt s]
 getReferenceChain it = go it []
@@ -372,7 +364,6 @@ getMds m = do
                   pure (if length row <= 1 then 1 else row !! 1)) chain
   toSequence seq
 
--- setElementRefrence / setElementNo
 
 setElementRefrence :: [[EEnt s]] -> ST s ()
 setElementRefrence m = mapM_ (mapM_ one) m
@@ -456,7 +447,6 @@ setElementNo m b = do
       nn <- gN e
       sId e nn
 
--- copyElement / copyCloumn
 
 copyElementImpl :: [[EEnt s]] -> Maybe (EEnt s) -> EEnt s -> EEnt s
                 -> [EEnt s] -> Int -> [Int] -> Bool -> ST s [EEnt s]
@@ -627,7 +617,6 @@ copyCloumn m b t c i ex d f = do
   fixVal (last newCol)
   pure (take (length m' - 1) m' ++ [newCol])
 
--- expand_impl
 
 expandImpl :: [EEnt s] -> Int -> [Int] -> Bool -> ST s [Int]
 expandImpl s n d f = do

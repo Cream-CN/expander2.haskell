@@ -103,10 +103,30 @@ jobs:
           printf '%s' "$out" | grep -q '0,0,1,0,1'
           printf '%s' "$out" | grep -q 'total 1 notations'
 
+      - name: CLI and translator regressions
+        run: |
+          python3 test/check_cli_regressions.py ./.build/expander2-hs
+          python3 test/translator/run.py --bin ./.build/expander2-hs
+
       - name: Default expressions self-check
         run: |
           runghc -isrc test/check_defaults.hs | tee /tmp/defaults.txt
           grep -q 'default expression does not parse 0' /tmp/defaults.txt
+
+      - name: Marked-row notation regression
+        run: python3 test/check_markedrow.py ./.build/expander2-hs
+
+      - name: TMS2.1 notation regression
+        run: python3 test/check_tms21.py ./.build/expander2-hs
+
+      - name: OmegaMN prototype notation regression
+        run: python3 test/check_omn.py ./.build/expander2-hs
+
+      - name: Self-indexed Omega-Y notation regression
+        run: python3 test/check_selfy.py ./.build/expander2-hs
+
+      - name: FDS notation regression
+        run: python3 test/check_fds.py ./.build/expander2-hs
 
       # UPX 只对 Linux ELF 启用：4.2 起上游关闭了 macOS 支持（与 macOS 13+ 不兼容），
       # BSD 只有 i386 格式、amd64 ELF 打包会被直接拒绝。压缩后再跑一遍冒烟，保证上传的

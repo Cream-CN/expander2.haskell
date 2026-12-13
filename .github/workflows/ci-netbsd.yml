@@ -1,8 +1,4 @@
-# NetBSD x86_64 兼容面：GitHub 没有 NetBSD runner，用 vmactions 在真实
-# NetBSD VM 里构建（pkgsrc lang/ghc9x），验证 BSD 家族的第三个成员。
-# 每条命令都包 try/pkg 辅助函数：失败时把命令名和 stderr 打成 ::error annotation，
-# 匿名 API 也能读回，便于无人值守排查。
-name: netbsd
+name: NetBSD
 
 on:
   push:

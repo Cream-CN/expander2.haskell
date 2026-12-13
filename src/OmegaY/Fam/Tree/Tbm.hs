@@ -33,7 +33,6 @@ module OmegaY.Fam.Tree.Tbm
 import Data.Char (isDigit)
 import OmegaY.Safe (headDef)
 
--- 数据
 
 data Expr = Expr { cols :: [Column] } deriving (Eq)
 type Column = [Entry]
@@ -52,7 +51,6 @@ isOne _ = False
 kParseError :: String
 kParseError = "parse failed; check for full-width parentheses or commas"
 
--- 比较
 
 cmpInt :: Int -> Int -> Int
 cmpInt a b = case compare a b of
@@ -98,7 +96,6 @@ verticalCmp a b = go 0
       0 -> go (i + 1)
       c -> c
 
--- 竖直序列
 
 indexAfter :: [[Expr]] -> [Expr] -> Int
 indexAfter v pos = go 0
@@ -135,7 +132,6 @@ columnVerticals col = reverse (snd (foldl step ([], []) col))
     let acc' = verticalAdd acc [eHeight en]
     in (acc', acc' : out)
 
--- parents
 
 parents :: Expr -> [[[Expr]]] -> [[(Int, Int)]]
 parents (Expr mcols) v = allRows
@@ -264,7 +260,6 @@ copyColumn :: Column -> Column -> [Expr] -> Int -> Column
 copyColumn colI offset ai w =
   columnAdd colI (columnMul (columnTruncate offset ai) w)
 
--- 展开
 
 isLimit :: Expr -> Bool
 isLimit e
@@ -322,7 +317,6 @@ tbmFs m index
   | not (isLimit m) = expand m 0
   | otherwise = expand m index
 
--- 显示
 
 display :: Expr -> String
 display e = concatMap columnDisplay (cols e)
@@ -346,7 +340,6 @@ heightDisplay s
   | exprCmp s makeOmega == 0 = Just "\969"
   | otherwise = Just (display s)
 
--- 解析（失败返回 Nothing；expandText 统一坍缩为 kParseError）
 
 type P a = String -> Maybe (a, String)
 

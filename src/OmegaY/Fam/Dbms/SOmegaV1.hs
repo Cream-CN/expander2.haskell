@@ -88,7 +88,6 @@ computeNewH h colRh r =
              in setAt (s - 1) nv newH0
    in setPrefix newH1
 
--- parse
 parseH :: String -> Maybe (Height, String)
 parseH t = do
   s1 <- expect '(' (skipSp t)

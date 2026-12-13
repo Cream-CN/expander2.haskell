@@ -1,4 +1,3 @@
--- 对应 C++ notation/wmm.hpp
 module OmegaY.Fam.Bmlike.Wmm
   ( expandFs
   , expandAlter
@@ -29,7 +28,6 @@ run text term shorter =
      where
       m = beMat e
 
--- Grid：稀疏列网格
 
 data Grid = Grid
   { gCols :: [[Int]]
@@ -90,7 +88,6 @@ truncateTrailingZeros x g =
          , gExists = take x (gExists g0) ++ [True] ++ drop (x + 1) (gExists g0)
          }
 
--- vertical 序列
 
 type Vert = [Int]
 
@@ -145,7 +142,6 @@ verticalAt g vert x y =
               else (0, [])
        in verticalIncrease base (y - ending - 1)
 
--- parent
 
 data Cell = Cell !Int !Int
   deriving (Eq, Ord, Show)
@@ -187,7 +183,6 @@ parentCheck g vert (Cell x y) =
             | otherwise = i
        in Cell p i'
 
--- 主展开
 
 wmmExpand :: Matrix -> Int -> Grid
 wmmExpand input fsterm = result

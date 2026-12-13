@@ -1,6 +1,4 @@
-# FreeBSD x86_64 兼容面：GitHub 没有 FreeBSD runner，用 vmactions 在真实
-# FreeBSD VM 里构建，产出 FreeBSD ELF 可执行文件。BSD 兼容性以这一条为准。
-name: freebsd
+name: FreeBSD
 
 on:
   push:

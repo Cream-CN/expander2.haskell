@@ -1,4 +1,3 @@
--- 对应 C++ notation/bmlike_share.hpp
 module OmegaY.Fam.Bmlike.Share
   ( BmExpr (..)
   , kParseError
@@ -71,14 +70,12 @@ standardizeMatrix minRows m
  where
   rows = max (matRows m) minRows
 
--- 第 j 行的父项只读第 j-1 行，所以 pRows 可以惰性自引用、按需展开；改成行列互相
--- 引用或加严格求值都会把这条链打断。输出再转回列主序 pTab !! i !! j。
+-- Row j reads row j-1 only, so pRows is a lazy self-reference; adding strictness breaks it.
 parentsOf :: Matrix -> [[Int]]
 parentsOf m = pTab
  where
   rows = matRows m
   nc = matCols m
-  -- pRows !! j !! i = 列 i 第 j 行的父项
   pRows = [ row j | j <- [0 .. rows - 1] ]
   row j = [ walk i | i <- [0 .. nc - 1] ]
    where
@@ -90,7 +87,6 @@ parentsOf m = pTab
         | p < 0 = p
         | matAt m j p < matAt m j i = p
         | otherwise = go (if j == 0 then p - 1 else prev !! p)
-  -- 转回列主序：pTab !! i !! j
   pTab = [ [ pRows !! j !! i | j <- [0 .. rows - 1] ] | i <- [0 .. nc - 1] ]
 
 parentAtOf :: [[Int]] -> Int -> Int -> Int
@@ -231,7 +227,6 @@ parseBm text0 =
    where
     go h = if h > 0 && c !! (h - 1) == 0 then go (h - 1) else h
 
-  -- 解析整个字符串为列列表
   parseCols s0 = go s0 []
    where
     go s acc =

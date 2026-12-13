@@ -1,4 +1,3 @@
--- 对应 C++ common/mrssshare.hpp
 module OmegaY.Mrss
   ( Expr (..)
   , mrssParse
@@ -23,7 +22,6 @@ import OmegaY.Safe (headDef)
 data Expr = Atom Int | Node [Expr]
   deriving (Eq, Show)
 
--- 解析与序列化
 
 mrssParse :: String -> Maybe [Expr]
 mrssParse s = do
@@ -60,8 +58,7 @@ parseSequenceUntil end s0 = go [] (dropWhile isSpace s0)
           (',' : rest2) ->
             let rest3 = dropWhile isSpace rest2
              in case rest3 of
-                  -- C++：逗号后必须还有一个元素（或紧接终止符）；
-                  -- 输入就此结束则整体解析失败（"1,2," 之类）。
+-- A trailing comma fails to parse ("1,2,").
                   [] -> Nothing
                   (c : _) | Just c == end -> Just (reverse (e : acc), rest3)
                   _ -> go (e : acc) rest3
@@ -88,7 +85,6 @@ parseInt s0 =
        in Just (foldl (\a d -> a * 10 + fromEnum d - 48) 0 ds, rest)
     _ -> Nothing
 
--- 序与结构工具
 
 isOne :: Expr -> Bool
 isOne (Atom 1) = True
@@ -126,7 +122,6 @@ toIntSequence = mapM f
   f (Atom v) = Just v
   f (Node _) = Nothing
 
--- MrSS1.2.1 展开
 
 startsWith :: Expr -> Expr -> Bool
 startsWith (Atom a) (Atom b) = a == b
@@ -150,7 +145,6 @@ findBadRoot seq
     | otherwise =
         let cand = seq !! i
          in case (cand, lastE) of
-              -- 两个原子：只有 cand < last 才算坏根；相等/更大都继续往前找
               (Atom cv, Atom lv) -> if cv < lv then Just i else go (i - 1)
               _ -> if startsWith lastE cand then Just i else go (i - 1)
 

@@ -1,4 +1,3 @@
--- 对应 C++ notation/blp.hpp
 module OmegaY.Fam.Den.Blp
   ( expandText
   , expandTextAlter
@@ -7,7 +6,6 @@ module OmegaY.Fam.Den.Blp
 import OmegaY.Fam.Den.Share
 import OmegaY.Safe (headDef, tailDef)
 
--- 类型与显示
 
 data DenRow = DenRow
   { drStep :: !Int
@@ -30,7 +28,6 @@ toString e = concatMap rowStr (deRows e)
   joinComma [x] = x
   joinComma (x : xs) = x ++ "," ++ joinComma xs
 
--- 解析
 
 parse :: String -> Maybe DenExpr
 parse s0 = do
@@ -47,7 +44,7 @@ parse s0 = do
               else do
                 let s2 = skipSpaces (drop 1 s1)
                 if null s2 || peek s2 == ')'
-                  then Nothing -- 括号内不允许为空
+                  then Nothing
                   else do
                     (row, s3) <- parseRow s2
                     loop s3 (acc ++ [row])
@@ -68,7 +65,6 @@ parse s0 = do
       then parseEntries (skipSpaces (drop 1 s3)) (acc ++ [DenEntry v marked])
       else Just (acc ++ [DenEntry v marked], s3)
 
--- 展开核心
 
 cut :: DenExpr -> DenExpr
 cut raw
@@ -343,7 +339,6 @@ expand raw index shorter
      in if headDef 0 t' > th then buildT e step es t' else t'
   setAt idx v xs = [ if k == idx then v else x | (k, x) <- zip [0 ..] xs ]
 
--- 极限
 
 limitRow :: Int -> DenRow
 limitRow n =
@@ -367,7 +362,6 @@ isLimit e
                   tcheck = map deValue (drop (drStep active) es)
                in pleasantUntil rows tcheck == (-1)
 
--- 公共入口
 
 expandTextImpl :: String -> Int -> Bool -> String
 expandTextImpl text term shorter =

@@ -1,7 +1,7 @@
 # Linux + kitty：默认目标平台，完整键盘端到端套件在这里跑。
 # 每个平台一个 workflow 文件是为了让 README 能给每个 CI 单独挂徽章：
 # GitHub 原生 badge.svg 与 shields.io 的 workflow status 都不支持按 job 过滤。
-name: linux (kitty)
+name: Linux
 
 on:
   push:

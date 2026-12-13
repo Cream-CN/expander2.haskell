@@ -44,7 +44,6 @@ mountainCompare a b = go 0
           let c = colCompare (a !! k) (b !! k)
            in if c /= 0 then c else go (k + 1)
 
--- subtract_1 for v1a infinite branch (0-based: value -= 1)
 subtract1 :: Expr -> Expr
 subtract1 = map (map (\(v, sep) -> (v - 1, sep)))
 

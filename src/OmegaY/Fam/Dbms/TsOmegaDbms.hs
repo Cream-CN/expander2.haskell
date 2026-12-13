@@ -5,7 +5,6 @@ import OmegaY.Fam.Dbms.Common
 import Data.List (sortBy)
 import OmegaY.Safe (headDef, tailDef)
 
--- Height = [HeightEntry{anchor, position}]
 data HeightEntry = HE !Int Expr deriving (Show)
 newtype Height = Height [HeightEntry] deriving (Show)
 type E = (Int, Height)
@@ -16,7 +15,6 @@ data OrdO = OrEpsilon Expr | OrCnf [(OrdO, Integer)] deriving (Show)
 errP = errParse
 errR = errResource
 
--- Ordinal
 ordZero :: OrdO
 ordZero = OrCnf []
 ordOne :: OrdO
@@ -134,7 +132,6 @@ maxEpsilonAtom (OrCnf ts) = foldl step Nothing ts
         Just a -> if cmpOrd atom a > 0 then Just atom else Just a
       Nothing -> acc
 
--- 矩阵比较
 cmpHeight :: Height -> Height -> Int
 cmpHeight (Height aE) (Height bE) =
   let n = min (length aE) (length bE)
@@ -459,7 +456,6 @@ cnfToTsOmega value = do
   r <- relativeFromCnf value
   convertMatrix r False
 
--- root components / matrix add / tail
 rootComponents :: Expr -> Either String [Expr]
 rootComponents expr =
   if null expr || not (null (headDef [] expr)) then Left "invalid root"
@@ -488,7 +484,6 @@ matrixTail a b =
         k = length (takeWhile (\i -> cmpExpr (left !! i) (right !! i) == 0) [0 .. n - 1])
     Right (concatenate (drop k right))
 
--- limit_approximation
 limitApproximation :: Height -> Maybe Height -> Int -> Bool -> Either String Height
 limitApproximation (Height entries) lower index alter =
   if null entries then Left "empty h"
@@ -527,7 +522,6 @@ limitApproximation (Height entries) lower index alter =
   where
     lowerEntries (Height es) = es
 
--- expand
 expandF :: Expr -> Int -> Bool -> Bool -> Either String Expr
 expandF expr index shorter alter =
   if index < 0 then Left "bad index"
@@ -572,7 +566,6 @@ fundamentalSeq expr index alter =
   where
     positionOf (HE _ p) = p
 
--- 显示
 isSimpleExp :: String -> Bool
 isSimpleExp e = e == "w" || (not (null e) && all (\c -> c >= '0' && c <= '9') e)
 
@@ -625,7 +618,6 @@ displayExpr = concatMap colD
       let s = case entryDisplay e of Right x -> x; Left _ -> ""
        in s ++ (if null acc then "" else "," ++ acc)) "" cs
 
--- 解析
 stripWs :: String -> String
 stripWs = concatMap (\c -> if c == ' ' || c == '\t' || c == '\r' || c == '\n' then "" else [c])
 
@@ -788,7 +780,6 @@ fromDisplay text =
         if anchor > parent then Left "anchor > parent"
         else Right (HE anchor pos)
 
--- 边界
 expandTextImpl :: String -> Int -> Bool -> String
 expandTextImpl text term alter =
   let term' = if term < 1 then 1 else term

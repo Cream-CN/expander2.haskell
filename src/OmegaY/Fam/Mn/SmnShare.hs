@@ -1,4 +1,3 @@
--- 对应 C++ smnshare.hpp
 module OmegaY.Fam.Mn.SmnShare
   ( Entry(..)
   , Column
@@ -103,7 +102,6 @@ mountainDisplay :: Mountain -> Bool -> String
 mountainDisplay m simple =
   concatMap (\(i, c) -> (if i > 0 && simple then " " else "") ++ columnDisplay c simple) (zip [0..] m)
 
--- 解析（smnshare::from_display，非 simple 语法）
 
 fromDisplay :: String -> Maybe Mountain
 fromDisplay s0 = go s0 0
@@ -149,7 +147,7 @@ fromDisplay s0 = go s0 0
     isDigitC c = c >= '0' && c <= '9'
     digitC c = fromEnum c - fromEnum '0'
     parseParenCol s i =
-      let i1 = i + 1  -- skip '('
+      let i1 = i + 1
           i2 = skipSpaces s i1
        in entries s i2
       where
@@ -203,7 +201,6 @@ fromDisplay s0 = go s0 0
                                   Nothing -> Nothing
                                   Just (rest, end) -> Just (Entry v sep : rest, end)
 
--- 山结构辅助
 
 verticalIncrease :: Vertical -> Int -> Vertical
 verticalIncrease v s =
@@ -306,7 +303,7 @@ fillGhost m0 =
                                     v' = take pi v2 ++ [(v2 !! pi) ++ [vv]] ++ drop (pi + 1) v2
                                  in goJ (j + 1) m' v'
                               else goJ (j + 1) m2 v2
-              (mNext, vNext) = goJ 0 m v'  -- 用参数里的最新 verticals；外层 v 是初始值，不能用
+              (mNext, vNext) = goJ 0 m v'  -- verticals from the argument; the outer v is the initial one
            in goI (i + 1) mNext vNext
    in goI 0 m0 v
 

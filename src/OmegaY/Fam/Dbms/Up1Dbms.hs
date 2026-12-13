@@ -3,12 +3,11 @@ module OmegaY.Fam.Dbms.Up1Dbms (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common
 
-data E = E !Int !Int deriving (Show) -- v (0-based), h (0-based; -1 省略)
+data E = E !Int !Int deriving (Show)  -- v (0-based), h (0-based; -1 omitted)
 
 type Col = [E]
 type Expr = [Col]
 
--- parse :: String -> Maybe (Bool, Expr)  -- Just (inf, expr)
 parse :: String -> Maybe Expr
 parse s =
       let s1 = skipSp s
@@ -155,7 +154,6 @@ computeUp expr r h = build
                 then (True, setAt (xStart) (if c > 0 then 1 else 0) rs)
                 else decidedLoop xStart yStart (k + 1) rs
 
--- 相对列条目：(flag_v, nv, flag_h, nh)
 relCol :: Col -> Int -> [(Bool, Int, Bool, Int)]
 relCol col base =
   [ (v >= base, (if v >= base then v - base else v), h >= base, (if h >= base then h - base else h))

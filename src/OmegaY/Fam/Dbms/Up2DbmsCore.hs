@@ -1,4 +1,3 @@
-{-# LANGUAGE OverloadedStrings #-}
 module OmegaY.Fam.Dbms.Up2DbmsCore (expandWith) where
 
 import OmegaY.Fam.Dbms.Common

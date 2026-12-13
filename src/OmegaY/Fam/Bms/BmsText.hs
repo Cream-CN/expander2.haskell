@@ -1,4 +1,4 @@
--- 对应 C++ registry.hpp（BMS/UPMS 的文本解析与格式化适配层）
+-- Text adaptation for BMS and UPMS (registry.hpp).
 module OmegaY.Fam.Bms.BmsText
   ( bmsExpandTextWith
   , bmsTruncateFs
@@ -12,7 +12,6 @@ import OmegaY.Parse (parseMatrix, matrixToString)
 import qualified OmegaY.Fam.Bms.BmsCore as BC
 import qualified OmegaY.Fam.Bms.UpmsCore as UC
 
--- BMS
 
 kParseError :: String
 kParseError = "parse failed; check for full-width parentheses or commas"
@@ -42,14 +41,12 @@ bmsTruncateFs out _term =
        then matrixToString (matResizeCols (matCols m - 1) m) 0
        else out
 
--- UPMS
 
 kUpmsEmpty :: String
 kUpmsEmpty = "successor expansion is an empty matrix, or the bad root could not be located"
 
--- 逐字符扫描：只按 '(' 切列、')' 收列，嵌套括号不参与结构；
--- 遇到非数字字符不中断累加（((1),(2)) 并成一列 [1,2]）；',' 无论读没读到数字都重置
--- 当前值；'-' 只在未开始读数时生效；空列按 [0] 处理。
+-- Scan quirks: columns split on parentheses only, non-digits keep accumulating, ',' resets
+-- the current value, '-' counts as a digit, an empty column becomes [0].
 parseUpmsText :: String -> Matrix
 parseUpmsText s =
   let cols = parseCols s

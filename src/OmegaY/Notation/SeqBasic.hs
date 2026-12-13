@@ -1,4 +1,4 @@
--- 对应 C++ empty.hpp、prss.hpp、PPS-family.hpp
+-- Port of empty.hpp, prss.hpp and the PPS family.
 module OmegaY.Notation.SeqBasic
   ( emptyNotation
   , prssNotation
@@ -24,13 +24,11 @@ applyWrites total writes =
   let m = foldl (\acc (i, v) -> IM.insert i v acc) IM.empty writes
    in [IM.findWithDefault 0 i m | i <- [0 .. total - 1]]
 
--- 空记号（passthrough）
 
 emptyNotation :: Notation
 emptyNotation =
   seqNotation "empty" "empty notation" ["test", " basic"] (\seq _ -> seq) "  (under construction)"
 
--- PrSS
 
 isSuccessor :: [Int] -> Bool
 isSuccessor seq = not (null seq) && last seq == 0
@@ -63,7 +61,6 @@ expandPrss seq n0
 prssNotation :: Notation
 prssNotation = seqNotation "prss" "PrSS" ["PrSS", "primitive sequence", "sequence", " intro", " basic"] expandPrss ""
 
--- PPS（原始数列系统的第二版）
 
 expandPps1 :: [Int] -> Int -> [Int]
 expandPps1 seq n0
@@ -112,7 +109,6 @@ expandPps1 seq n0
 ppsNotation :: Notation
 ppsNotation = seqNotation "pps" "PPS" ["PPS", "primitive sequence", "sequence", " intro"] expandPps1 ""
 
--- PPS4 家族
 
 data PPS4Variant = PPS4 | WPPS4 | TPPS4 | EWPPS4
   deriving (Eq)
@@ -163,7 +159,6 @@ expandPps4Variant variant seq n0
       Just fc -> (fc, variant == TPPS4)
       Nothing -> (b, False)
 
-  -- 强展开（TPPS4）：未走补列分支，而是按位置逐个外推。
   strongResult
     | totalLen <= y = out0
     | otherwise = take totalLen outFull
@@ -184,7 +179,6 @@ expandPps4Variant variant seq n0
                       v = out !! (sourcePos - 1)
                    in go (out ++ [if v >= x then v + ll else v]) (position + 1)
 
-  -- 普通分支：从 i = x+1 到 targetLen - ll 逐个补列（读回已写入的值）。
   normalResult = runST $ do
     res <- mvFromList (init seq)
     mvPush res newLast
@@ -221,7 +215,6 @@ wpps4Notation = seqNotation "wpps4" "Weak PPS4" ["PPS", "weak", "4-row", "sequen
 tpps4Notation = seqNotation "tpps4" "Third PPS4" ["PPS", "third", "4-row", "sequence"] (expandPps4Variant TPPS4) ""
 ewpps4Notation = seqNotation "ewpps4" "Ex. Weak PPS4" ["PPS", "extended weak", "4-row", "sequence"] (expandPps4Variant EWPPS4) ""
 
--- Second PPS4
 
 expandSecondPps4 :: [Int] -> Int -> [Int]
 expandSecondPps4 seq count
@@ -279,7 +272,6 @@ secondPps4Notation =
     expandSecondPps4
     ""
 
--- 2-pps4
 
 expand2Pps4 :: [Int] -> Int -> [Int]
 expand2Pps4 seq n

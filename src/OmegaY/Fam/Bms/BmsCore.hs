@@ -31,7 +31,6 @@ verCode V32 = 320
 verCode V33 = 330
 verCode V4  = 400
 
--- 工具
 
 updateAt :: Int -> a -> [a] -> [a]
 updateAt i v xs = take i xs ++ [v] ++ drop (i + 1) xs
@@ -42,7 +41,6 @@ cGet c nr r col = c A.! (r + col * nr)
 cSet :: Array Int Int -> Int -> Int -> Int -> Int -> Array Int Int
 cSet c nr r col v = c A.// [(r + col * nr, v)]
 
--- getParent：同行向左找第一个严格小于 (r,c) 的列
 
 getParent :: Matrix -> Int -> Int -> Int
 getParent s r c = go c
@@ -52,7 +50,6 @@ getParent s r c = go c
       | matAt s r i < matAt s r c = i
       | otherwise = go (i - 1)
 
--- getParentIB：IB 祖先
 
 getParentIB :: Matrix -> Int -> Int -> Int
 getParentIB s r c = go c r
@@ -67,7 +64,6 @@ getParentIB s r c = go c r
                       then x'
                       else go x' y
 
--- getConcestor
 
 getConcestor :: Matrix -> Int -> Int -> Int
 getConcestor s m c = go p0
@@ -81,7 +77,6 @@ getConcestor s m c = go p0
               p' = updateAt maxr (getParent s maxr (p !! maxr)) p
           in go p'
 
--- getBadSequence
 
 getBadSequence :: Int -> Matrix -> [Int] -> Array Int Int -> Int -> Int
                -> (Int, [Int], Array Int Int)
@@ -190,7 +185,7 @@ postProcess ver s c0 n nr row bad = case ver of
   320 -> p320
   330 -> p330 c0
   400 -> p400 c0
-  _   -> c0  -- ver=300: C 不被使用，但仍按 200 路径算过（C 保持初值）
+  _   -> c0  -- ver=300: C is unused but is still computed along the 200 path
   where
     p200or310 cIn = foldl stepK cIn [1 .. bad]
       where
@@ -308,7 +303,6 @@ postProcess ver s c0 n nr row bad = case ver of
                          in goO (o + 1) n2 e'
               | otherwise = (eLoc, False, 0, 0)
 
--- copyBadSequence
 
 copyBadSequence :: Int -> Matrix -> [Int] -> Array Int Int -> Int -> Int -> Int
                 -> Int -> Matrix
@@ -362,7 +356,6 @@ copyBadSequence ver s delta c nStart nn nr bad
           | matAt s' 0 (n - m) < matAt s' 0 n = m
           | otherwise = goM (m + 1)
 
--- expand
 
 bmsExpand :: Version -> Matrix -> Int -> Matrix
 bmsExpand ver0 m term
@@ -387,7 +380,6 @@ bmsExpand ver0 m term
                     s2 = copyBadSequence ver s1 delta1 c2 n nn nr bad
                 in matResizeCols nn s2
 
--- chkStd：判断矩阵是否标准式。返回 0=标准，1=非标准。
 
 bmsIsStandard :: Version -> Matrix -> Bool
 bmsIsStandard ver0 s = chkStd s == 0
