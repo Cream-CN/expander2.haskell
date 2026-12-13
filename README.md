@@ -48,7 +48,7 @@ Linux（x86_64）和 Windows 产物在 CI 里用 UPX 5.3.1（`--best --lzma`）�
 
 __Copyright(C) 2026 Cream-CN,ylc1145,5bccf,5bwt1__
 
-Rewritten form ``Cream-CN/Expander2``.
+Rewritten from ``Cream-CN/Expander2``.
 
 License GPLv3+: GNU GPL version 3 or later :
 __<https://gnu.org/licenses/gpl.html>__

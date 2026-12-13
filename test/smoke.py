@@ -75,7 +75,7 @@ def main():
     a = ap.parse_args()
 
     listing = subprocess.run([a.bin, "--list"], stdout=subprocess.PIPE).stdout.decode()
-    ids = [l.split("\t")[0] for l in listing.splitlines() if l.strip()]
+    ids = [l.split()[0] for l in listing.splitlines() if l.strip()]
     if a.only:
         want = set(a.only.split(","))
         ids = [i for i in ids if i in want]

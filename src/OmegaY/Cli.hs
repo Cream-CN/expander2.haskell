@@ -98,7 +98,10 @@ runOpts o
   | optCopyright o = putStr copyrightText >> pure 0
   | optLicense o = pageLines (lines licenseText) >> pure 0
   | optList o = do
-      mapM_ (\n -> putStrLn (nId n ++ "\t" ++ trim (nName n))) allNotations
+      -- Two aligned columns: id padded to the longest id, then two spaces, then name.
+      let width = maximum (0 : map (length . nId) allNotations)
+          pad s = s ++ replicate (width - length s) ' '
+      mapM_ (\n -> putStrLn (pad (nId n) ++ "  " ++ trim (nName n))) allNotations
       pure 0
   | optTranslators o = do
       mapM_
