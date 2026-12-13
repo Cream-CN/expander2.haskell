@@ -85,6 +85,9 @@ groupsMeta =
   , ( "FDS"
     , "FDS"
     , "FDS fan-descendant sequence: address sequence expansion" )
+  , ( "WBM"
+    , "WBM"
+    , "WBM wired Bashicu matrices: column wiring + reverse return search" )
   ]
 
 groupById :: [(String, String)]
@@ -178,6 +181,8 @@ groupById =
   , ("pv812-remdump-ret1", "FOS"), ("pv812-remdump-retmax", "FOS")
   -- FDS
   , ("fds-fan-descendant-20261212", "FDS")
+  -- WBM
+  , ("wired-bashicu-matrices-20261212", "WBM")
   ]
 
 neGroupMeta :: String -> Maybe (String, String)

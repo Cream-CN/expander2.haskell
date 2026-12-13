@@ -68,6 +68,8 @@ overrideExpr n
       , ("tms2.1.120822", "()")
       -- FDS takes an address sequence: 0 <= a[i] <= i, so the trunk 0,1,2.
       , ("fds-fan-descendant-20261212", "0,1,2")
+      -- WBM takes a count sequence; 1,3,5,8 is one of the reference samples.
+      , ("wired-bashicu-matrices-20261212", "1,3,5,8")
       -- MnUp2 family uses (1)(2) column text; BMS (1^1)(2^1) does not apply.
       , ("up2dbms-v1", "(1)(2)")
       , ("up2dbms-v1b-plus", "(1)(2)")

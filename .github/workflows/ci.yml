@@ -1,4 +1,4 @@
-# Linux + kitty：默认目标平台，完整键盘端到端套件在这里跑。
+# Linux：默认目标平台，也是唯一跑测试套件（冒烟 / 回归 / check_list / golden）的平台。
 # 每个平台一个 workflow 文件是为了让 README 能给每个 CI 单独挂徽章：
 # GitHub 原生 badge.svg 与 shields.io 的 workflow status 都不支持按 job 过滤。
 name: Linux
@@ -27,3 +27,5 @@ jobs:
       # 唯一启用 UPX 的 POSIX 平台：macOS 上游已禁用，BSD 只有 i386 格式。
       # Dev 的 -O0 -g3 调试产物不压缩，保留符号。
       upx: ${{ github.ref_name != 'Dev' }}
+      # 冒烟 / 回归 / check_list / golden 全套只在这一条流水线上跑，其余平台只构建 + 上传。
+      run-tests: true

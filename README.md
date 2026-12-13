@@ -74,3 +74,5 @@ TMS2.1，FDS由Alice定义
 ΩMN ver 1.1 试作 由 忆汐Re1i 与 GPT-6 Astra 定义
 Ω-Y 展开器 1.1.01 核心展开真实作者不可考证
 
+WBM 由 Sigmoid 定义
+
