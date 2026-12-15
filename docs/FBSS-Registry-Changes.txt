@@ -1,0 +1,25 @@
+FBSS · Zω 序数序列 13 —— Registry 接入记录
+署名：满世界的百花香
+
+在 src/OmegaY/Registry.hs 中新增以下内容（其余行未改）：
+
+1) import 区（按字母序插入 Fds 之前）：
+
+    import qualified OmegaY.Fam.Fbss.Family as Fbss
+
+2) notationPool 的家族列表，在 Fds.familyNotations 之后追加：
+
+    ++ Fbss.familyNotations
+
+3) idOrder 末尾追加：
+
+    , "fbss-ordinal-sequences-v13"
+
+注册条目见 src/OmegaY/Fam/Fbss/Family.hs：
+- id:   fbss-ordinal-sequences-v13
+- name: FBSS · Zω 序数序列 13（满世界的百花香）
+- tags: FBSS, Zω, 13, ordinal, text, 满世界的百花香
+
+用法：
+  .build/expander2-hs --id fbss-ordinal-sequences-v13 --expr 'ω^ω'
+  .build/expander2-hs --id fbss-ordinal-sequences-v13 --expr 'e0' --term 2

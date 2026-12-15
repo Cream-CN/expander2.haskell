@@ -1,0 +1,11 @@
+require(require("path").resolve("test/_fbss_probe.js"));
+const {core} = globalThis.__fbss;
+const S=core.S, W=core.W, E=core.E;
+console.log("S block len", S.terms[0].length);
+for (const [i,x] of S.terms[0].entries()) console.log(" elem",i,"raw=",JSON.stringify(core.raw(x)), "small=",core.small(x), "tail=",JSON.stringify(x.tail));
+console.log("raw(S)=",JSON.stringify(core.raw(S)));
+const d=core.decode(core.raw(S));
+console.log("decode(raw S) raw=",JSON.stringify(core.raw(d)), "terms=",d.terms.length, "same as S?", JSON.stringify(d)===JSON.stringify(S));
+console.log("word(S)=",JSON.stringify(core.word(S)));
+console.log("word(W)=",JSON.stringify(core.word(W)));
+console.log("pack raw=",JSON.stringify(core.raw(core.pack([core.zero(),W,E]))));

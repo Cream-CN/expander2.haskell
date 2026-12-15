@@ -1,0 +1,43 @@
+label	limit
+label	0
+label	1
+label	2
+label	3
+label	ω
+label	(0,1)
+label	e0
+label	(0,1,(0,1))
+label	sho
+label	q
+label	(0,1,0,1)
+label	(0,1,0,1,0)
+gloss	2
+gloss	(0,0)
+gloss	ω
+gloss	q
+gloss	sho
+gloss	e0
+gloss	(0,1,ω),(0,1,0,1)
+value	e0
+value	ω
+line	e0
+whole	e0
+whole	q
+expand	ω	1
+expand	e0	1
+expand	sho	1
+expand	q	1
+expand	q	2
+limit	ω
+limit	0
+limit	1
+arity	ω
+arity	q
+arity	sho
+arity	1
+cmp	ω	e0
+cmp	e0	ω
+cmp	e0	e0
+parse	1
+parse	sho
+parse	(0,1,(0,1))
