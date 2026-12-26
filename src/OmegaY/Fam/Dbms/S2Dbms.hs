@@ -1,6 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 module OmegaY.Fam.Dbms.S2Dbms (expandText, expandAlter) where
 
+import Data.List (foldl')
 import OmegaY.Fam.Dbms.Common
 
 data H = H !Int !Int deriving (Show)  -- h0, h1
@@ -127,8 +128,8 @@ expand expr index shorter
       Nothing -> newCol0
     newCol = mergeCol newCol1 (expr !! r)
     result1 = result0 ++ [newCol]
-    result2 = foldl addCopy result1 [1 .. index]
-    addCopy rs w = foldl (addOne w) rs [r + 1 .. right]
+    result2 = foldl' addCopy result1 [1 .. index]
+    addCopy rs w = foldl' (addOne w) rs [r + 1 .. right]
     addOne w rs i = rs ++ [copyCol (rs !! i) r ((right - r) * w)]
     result
       | shorter = init result2

@@ -1,0 +1,10 @@
+require(require("path").resolve("test/_fbss_probe.js"));
+const {core} = globalThis.__fbss;
+const B=core.S.terms[0];
+console.log("map:", JSON.stringify(B.map(x=>core.raw(x))));
+console.log("flatMap:", JSON.stringify(B.flatMap(x=>core.raw(x))));
+console.log("flatMap id on arrays:", JSON.stringify([0,[0,1],[0,[0,1]]].flatMap(x=>x)));
+console.log("S.terms len:", core.S.terms.length, "tail:", JSON.stringify(core.S.tail));
+console.log("rawS:", JSON.stringify(core.raw(core.S)));
+console.log("S keys:", Object.keys(core.S));
+console.log("raw via text:", core.text(core.S));

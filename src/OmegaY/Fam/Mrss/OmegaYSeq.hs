@@ -6,9 +6,14 @@ module OmegaY.Fam.Mrss.OmegaYSeq
 
 import Control.Monad (when)
 import Control.Monad.ST (ST, runST)
+import Data.Foldable (toList)
 import Data.IntMap.Strict (IntMap)
 import qualified Data.IntMap.Strict as IM
+import Data.IntSet (IntSet)
+import qualified Data.IntSet as IS
 import Data.List (elemIndex, sortBy)
+import Data.Sequence (Seq, (|>))
+import qualified Data.Sequence as Seq
 import Data.Maybe (fromMaybe)
 import Data.STRef (STRef, newSTRef, readSTRef, writeSTRef)
 import OmegaY.EntryGraph hiding (verticalIncrease)
@@ -205,85 +210,88 @@ yslice g col loweq high
 contains :: [Int] -> Int -> Bool
 contains = flip elem
 
-collectUsual :: Graph s -> (EntryG -> EntryG -> Bool) -> Int -> [Int] -> ST s [Int]
-collectUsual g sameR wid acc
-  | wid < 0 = pure acc
+collectUsual :: Graph s -> (EntryG -> EntryG -> Bool) -> Int -> Seq Int -> IntSet -> ST s (Seq Int, IntSet)
+collectUsual g sameR wid acc seen
+  | wid < 0 = pure (acc, seen)
   | otherwise = do
       we <- node g wid
-      foldl' acc (upLs we)
+      goList (upLs we) (acc, seen)
  where
-  foldl' acc [] = pure acc
-  foldl' acc (e : es) = do
+  goList [] st = pure st
+  goList (e : es) (acc0, seen0) =
     if e < 0
-      then foldl' acc es
+      then goList es (acc0, seen0)
       else do
         ee <- node g e
         let child = downR ee
-        if child < 0 || child `elem` acc
-          then foldl' acc es
+        if child < 0 || IS.member child seen0
+          then goList es (acc0, seen0)
           else do
             ce <- node g child
             weE <- node g wid
             if sameR weE ce
               then do
-                acc' <- collectUsual g sameR child (acc ++ [child])
-                foldl' acc' es
-              else foldl' acc es
+                (acc1, seen1) <-
+                  collectUsual g sameR child (acc0 |> child) (IS.insert child seen0)
+                goList es (acc1, seen1)
+              else goList es (acc0, seen0)
 
-collect1D :: Graph s -> (EntryG -> EntryG -> Bool) -> Int -> [Int] -> ST s [Int]
-collect1D g sameR wid acc
-  | wid < 0 = pure acc
+collect1D :: Graph s -> (EntryG -> EntryG -> Bool) -> Int -> Seq Int -> IntSet -> ST s (Seq Int, IntSet)
+collect1D g sameR wid acc seen
+  | wid < 0 = pure (acc, seen)
   | otherwise = do
       we <- node g wid
       let dr = downR we
       if dr < 0
-        then pure acc
+        then pure (acc, seen)
         else do
           de <- node g dr
-          foldl' wid acc (upLs de)
+          goList (upLs de) (acc, seen)
  where
-  foldl' wid acc [] = pure acc
-  foldl' wid acc (e : es) = do
-    if e < 0 || e `elem` acc
-      then foldl' wid acc es
+  goList [] st = pure st
+  goList (e : es) (acc0, seen0) =
+    if e < 0 || IS.member e seen0
+      then goList es (acc0, seen0)
       else do
         ee <- node g e
         weE <- node g wid
         if sameR weE ee
           then do
-            acc' <- collect1D g sameR e (acc ++ [e])
-            foldl' wid acc' es
-          else foldl' wid acc es
+            (acc1, seen1) <-
+              collect1D g sameR e (acc0 |> e) (IS.insert e seen0)
+            goList es (acc1, seen1)
+          else goList es (acc0, seen0)
 
-collectStrong :: Graph s -> (EntryG -> EntryG -> Bool) -> Int -> [Int] -> ST s [Int]
-collectStrong g sameR wid acc
-  | wid < 0 = pure acc
+collectStrong :: Graph s -> (EntryG -> EntryG -> Bool) -> Int -> Seq Int -> IntSet -> ST s (Seq Int, IntSet)
+collectStrong g sameR wid acc seen
+  | wid < 0 = pure (acc, seen)
   | otherwise = do
       we <- node g wid
       let dr = downR we
       if dr < 0
-        then pure acc
+        then pure (acc, seen)
         else do
           de <- node g dr
-          foldl' acc (upLs de)
+          goList (upLs de) (acc, seen)
  where
-  foldl' acc [] = pure acc
-  foldl' acc (e : es) = do
-    if e < 0 || e `elem` acc
-      then foldl' acc es
+  goList [] st = pure st
+  goList (e : es) (acc0, seen0) =
+    if e < 0 || IS.member e seen0
+      then goList es (acc0, seen0)
       else do
         ee <- node g e
         weE <- node g wid
         if sameR weE ee
           then do
-            acc' <- collectStrong g sameR e (acc ++ [e])
-            foldl' acc' es
-          else foldl' acc es
+            (acc1, seen1) <-
+              collectStrong g sameR e (acc0 |> e) (IS.insert e seen0)
+            goList es (acc1, seen1)
+          else goList es (acc0, seen0)
 
 collect :: Kind -> Graph s -> (EntryG -> EntryG -> Bool) -> Int -> ST s [Int]
 collect kind g sameR wid
   | wid < 0 = pure []
-  | kind == KindStrong = collectStrong g sameR wid []
+  | kind == KindStrong = toList . fst <$> collectStrong g sameR wid Seq.empty IS.empty
   | otherwise = do
       we <- node g wid
       let dr = downR we
@@ -294,8 +302,8 @@ collect kind g sameR wid
             pure (dimensionDifference (yOf we) (yOf de) == 0)
           else pure False
       if use1D
-        then collect1D g sameR wid []
-        else collectUsual g sameR wid []
+        then toList . fst <$> collect1D g sameR wid Seq.empty IS.empty
+        else toList . fst <$> collectUsual g sameR wid Seq.empty IS.empty
 
 
 fillMagmaEdge :: Graph s -> Mtn s -> Int -> Int -> ST s ()

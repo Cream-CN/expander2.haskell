@@ -17,6 +17,7 @@ import qualified OmegaY.Fam.Bmlike.Family as Bmlike
 import qualified OmegaY.Fam.Bms.Family as Bms
 import qualified OmegaY.Fam.Dbms.Family as Dbms
 import qualified OmegaY.Fam.Den.Family as Den
+import qualified OmegaY.Fam.Fbss.Family as Fbss
 import qualified OmegaY.Fam.Fds.Family as Fds
 import qualified OmegaY.Fam.FOS.Family as FOS
 import qualified OmegaY.Fam.G11242.Family as G11242
@@ -60,6 +61,7 @@ notationPool =
     ++ G11242.familyNotations
     ++ FOS.familyNotations
     ++ Fds.familyNotations
+    ++ Fbss.familyNotations
     ++ Wbm.familyNotations
 
 idOrder :: [String]
@@ -231,6 +233,7 @@ idOrder =
   , "omega-self-y-1101"
   , "fds-fan-descendant-20261212"
   , "wired-bashicu-matrices-20261212"
+  , "fbss-ordinal-sequences-v13"
   ]
 
 poolMap :: M.Map String Notation

@@ -2,6 +2,7 @@ module OmegaY.Fam.Bmlike.Bsm
   ( expandText
   ) where
 
+import Data.List (foldl')
 import qualified Data.Map.Strict as Map
 import OmegaY.Matrix
 import OmegaY.Fam.Bmlike.Share
@@ -53,18 +54,19 @@ expansion m r n endCol del pTab roots =
   seg = endCol - r
   baseCols =
     [ [ matAt m y c | y <- [0 .. rows - 1] ] | c <- [0 .. endCol - 1] ]
-  addedCols = snd (foldl step (Map.empty, []) pairs)
+  addedCols = reverse addedRev
    where
+    addedRev = snd (foldl' step (Map.empty, []) pairs)
     pairs = [ (a, x) | a <- [1 .. n], x <- [r .. endCol - 1] ]
     step (memo, cols) (a, x) =
       let (memo', col) = buildCol memo a x
-       in (memo', cols ++ [col])
-    buildCol memo a x =
-      foldl stepY (memo, []) [0 .. rows - 1]
+       in (memo', col : cols)
+    buildCol memo a x = (fst res, reverse (snd res))
      where
+      res = foldl' stepY (memo, []) [0 .. rows - 1]
       stepY (mm, ys) y =
         let (mm', v) = ascending pTab roots mm r x y
-         in (mm', ys ++ [matAt m y x + (if v then a * (del !! y) else 0)])
+         in (mm', matAt m y x + (if v then a * (del !! y) else 0) : ys)
 
 expansionAppend :: Matrix -> Int -> Int -> [Int] -> [[Int]] -> [Int]
                 -> Matrix
@@ -75,11 +77,12 @@ expansionAppend m r endCol del pTab roots =
   base = expansion m r 1 endCol del pTab roots
   baseCols = toColumns base
   lastCol =
-    snd (foldl stepY (Map.empty, []) [0 .. rows - 1])
+    let res = foldl' stepY (Map.empty, []) [0 .. rows - 1]
+     in reverse (snd res)
    where
     stepY (mm, ys) y =
       let (mm', v) = ascending pTab roots mm r endCol y
-       in (mm', ys ++ [matAt m y endCol + (if v then del !! y else 0)])
+       in (mm', matAt m y endCol + (if v then del !! y else 0) : ys)
 
 bsmExpand :: Matrix -> Int -> Matrix
 bsmExpand input term =

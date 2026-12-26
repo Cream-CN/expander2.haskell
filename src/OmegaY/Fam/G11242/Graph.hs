@@ -8,6 +8,7 @@ module OmegaY.Fam.G11242.Graph
   ) where
 
 import Data.Char (isDigit, isSpace, toLower)
+import qualified Data.IntMap.Strict as IM
 import Data.List (maximumBy, sortBy)
 import qualified Data.Map.Strict as M
 import OmegaY.Fam.G11242.State hiding (tick)
@@ -66,8 +67,9 @@ sortDescEdge = sortBy (\a b -> case edgeCompare a b of
 
 skyline :: [Edge] -> [Edge]
 skyline col =
-  let best = M.fromListWith pickMax [(eP e, e) | e <- col]
-      byP = sortBy (\a b -> compare (eP b) (eP a)) (M.elems best)
+  let best = IM.fromListWith pickMax [(eP e, e) | e <- col]
+      -- toDescList already orders by descending eP; no re-sort needed.
+      byP = map snd (IM.toDescList best)
    in go byP Nothing
  where
   pickMax a b = if pairCompare a b >= EQ then a else b

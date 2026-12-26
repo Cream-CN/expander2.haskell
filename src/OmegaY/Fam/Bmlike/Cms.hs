@@ -4,6 +4,7 @@ module OmegaY.Fam.Bmlike.Cms
   ( expandText
   ) where
 
+import Data.List (foldl')
 import Data.Map (Map)
 import qualified Data.Map as Map
 import OmegaY.Matrix
@@ -135,20 +136,21 @@ expand input fsTerm =
 
 -- Parent cache and ascend memo live for one round; the memo is a pure cache, not semantics.
         pairs = [ (n, col) | n <- [1 .. fsTerm], col <- [br .. endcol - 1] ]
-        ((_ascPc, _ascMemo), added) =
-          foldl step ((m1pc, Map.empty), []) pairs
+        ((_ascPc, _ascMemo), addedRev) =
+          foldl' step ((m1pc, Map.empty), []) pairs
          where
           step ((pc, memo), cols) (n, col) =
             let (pc', memo', colVals) = buildCol pc memo n col
-             in ((pc', memo'), cols ++ [colVals])
-          buildCol pc memo n col =
-            foldl stepY (pc, memo, []) [0 .. rows - 1]
+             in ((pc', memo'), colVals : cols)
+          buildCol pc memo n col = (pc', memo', reverse ysRev)
            where
-            stepY (pc', memo', ys) y =
-              let (pc2, memo2, v) = asc pc' memo' br col y
+            (pc', memo', ysRev) = foldl' stepY (pc, memo, []) [0 .. rows - 1]
+            stepY (pc1, memo1, ys) y =
+              let (pc2, memo2, v) = asc pc1 memo1 br col y
                   inc = if y < lnz0 && v then offset !! y * n else 0
-               in (pc2, memo2, ys ++ [colAt m1 col y + inc])
+               in (pc2, memo2, colAt m1 col y + inc : ys)
 
+        added = reverse addedRev
         m2 = m2Prefix0 ++ added
 
         colFinal = colLoop endcol
@@ -191,7 +193,7 @@ expand input fsTerm =
                   buildD cc =
                     let nc = m2b !! cc
                         ks = [0 .. length nc - 1]
-                        nc' = foldl (applyK cc) nc ks
+                        nc' = foldl' (applyK cc) nc ks
                      in nc'
                   applyK cc nc k
                     | k > lnz0 = nc

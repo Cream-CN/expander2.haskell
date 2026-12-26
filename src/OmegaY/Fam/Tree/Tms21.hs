@@ -11,7 +11,9 @@ module OmegaY.Fam.Tree.Tms21
 import Data.Char (isDigit, isSpace)
 import Control.Monad (foldM)
 import Data.List (findIndex, foldl', sortOn)
+import qualified Data.IntMap.Strict as IM
 import qualified Data.Map.Strict as M
+import qualified Data.Set as Set
 
 data Item = Item
   { itPCol :: !Int
@@ -29,6 +31,14 @@ data Pos = Pos { pCol :: !Int, pIdx :: !Int } deriving (Eq, Ord, Show)
 emptyIdx, pendingIdx :: Int
 emptyIdx = -1
 pendingIdx = -2
+
+-- Keep the last occurrence of each element (same order as the old O(n^2) list scans).
+dedupLast :: Ord a => [a] -> [a]
+dedupLast = snd . foldr step (Set.empty, [])
+ where
+  step x (seen, acc)
+    | Set.member x seen = (seen, acc)
+    | otherwise = (Set.insert x seen, x : acc)
 
 colAt :: Expr -> Int -> [Item]
 colAt e c
@@ -246,10 +256,10 @@ secondParentByItem e it = go (itPCol it) (itPIdx it)
           else go (itPCol t) (itPIdx t)
 
 
-seqOf :: Expr -> Int -> Int -> M.Map Int (Item, Int, Int)
+seqOf :: Expr -> Int -> Int -> IM.IntMap (Item, Int, Int)
 seqOf e c i =
   case itemAt e c i of
-    Nothing -> M.empty
+    Nothing -> IM.empty
     Just self ->
       let hSelf = itH self
           spSelf = secondParent e c i
@@ -264,7 +274,7 @@ seqOf e c i =
                   | otherwise = case secondParent e (pCol cur) (pIdx cur) of
                       Nothing -> False
                       Just nx -> walk nx
-          base = M.singleton hSelf (self, c, i)
+          base = IM.singleton hSelf (self, c, i)
           filled = foldl' (stepH reaches c i) base [1 .. hSelf - 1]
           slots = foldl' (fillOne hSelf) filled [1 .. hSelf - 1]
       in slots
@@ -273,13 +283,13 @@ seqOf e c i =
     case [k | k <- [i - 1, i - 2 .. 0]
             , maybe False (\x -> itH x == h) (itemAt e c k)
             , reaches k] of
-      k : _ -> M.insert h (maybe (error "seqOf: item vanished") (\x -> (x, c, k)) (itemAt e c k)) m
+      k : _ -> IM.insert h (maybe (error "seqOf: item vanished") (\x -> (x, c, k)) (itemAt e c k)) m
       [] -> m
   fillOne hMax mm p
-    | M.member p mm = mm
+    | IM.member p mm = mm
     | otherwise =
-        case [q | q <- [p + 1 .. hMax], M.member q mm] of
-          q : _ -> M.insert p (mm M.! q) mm
+        case [q | q <- [p + 1 .. hMax], IM.member q mm] of
+          q : _ -> IM.insert p (mm IM.! q) mm
           [] -> mm
 
 
@@ -329,7 +339,7 @@ chainReachStep e start target = go start Nothing
 
 floorFromSeq :: Expr -> Int -> Int -> Int -> Int
 floorFromSeq e c i cand =
-  foldl' step 0 (M.toList (seqOf e c i))
+  foldl' step 0 (IM.toList (seqOf e c i))
  where
   step acc (_, (it, vc, vi))
     | vc == c && vi == i = acc
@@ -413,11 +423,11 @@ plainW it = W it noMeta
 viewOf :: Expr -> [W] -> Expr
 viewOf src ws = init src ++ [map wItem ws]
 
-decrementWithMap :: Expr -> (Expr, [Int], M.Map Int Int)
+decrementWithMap :: Expr -> (Expr, [Int], IM.IntMap Int)
 decrementWithMap src
   | not (isLegal (TMat src)) = error "decrement: input is not a legal expression"
-  | null src = ([], [], M.empty)
-  | null (last src) = (init src, [], M.empty)
+  | null src = ([], [], IM.empty)
+  | null (last src) = (init src, [], IM.empty)
   | otherwise =
       let l = length src
           last0 = last src
@@ -427,7 +437,7 @@ decrementWithMap src
           rIdx = itPIdx z
           srcCol = colAt src r1
           seqZ = seqOf src l (length last0 - 1)
-          prevSlot = if zh >= 2 then M.lookup (zh - 1) seqZ else Nothing
+          prevSlot = if zh >= 2 then IM.lookup (zh - 1) seqZ else Nothing
           keepZ = maybe False (\(_, c, i) -> c == l && i == length last0 - 1) prevSlot
           rest0 = map plainW (init last0)
           r2 = secondParent src l (length last0 - 1)
@@ -469,7 +479,7 @@ decrementWithMap src
           ws0 = rest0 ++ keepW ++ rItems ++ copyW
           view0 = viewOf src ws0
           seqR1 = seqOf view0 r1 rIdx
-          slotK = M.lookup (zh - 1) seqR1
+          slotK = IM.lookup (zh - 1) seqR1
           colR1 = colAt view0 r1
           fallback = max 0 (min rIdx (max 0 (length colR1 - 1)))
           keepParent = maybe fallback (\(_, c, i) -> if c == r1 then i else fallback) slotK
@@ -479,7 +489,7 @@ decrementWithMap src
           out = init src ++ [finalItems]
           bad = any (\it -> itPIdx it == pendingIdx) finalItems
           lastColIds = [maybe (-1) id (mSrc (wMeta w)) | w <- ws2]
-          idMap = M.fromList [(s, p) | (p, w) <- zip [0 ..] ws2, Just s <- [mSrc (wMeta w)]]
+          idMap = IM.fromList [(s, p) | (p, w) <- zip [0 ..] ws2, Just s <- [mSrc (wMeta w)]]
       in if bad
            then error ("decrement: undecided parent in column " ++ show l ++ " of " ++ display (TMat src))
            else (out, lastColIds, idMap)
@@ -529,10 +539,7 @@ ref2ListDec src fromPos =
             , Just sp <- [secondParent src c2 i2]
             , not (inKeys sp)
             ]
-          dedup [] = []
-          dedup ((p, h) : xs)
-            | any ((== p) . fst) xs = dedup xs
-            | otherwise = p : dedup xs
+          dedup = dedupLast . map fst
       in dedup candidates
     _ -> []
 
@@ -625,7 +632,7 @@ extendAfterDecrement src
           out0 = decE
           (out1a, copyPos) = copyCols out0
           out1 = out1a
-          copyCols o = foldl' addCol (o, M.empty) [r1 + 1 .. l]
+          copyCols o = foldl' addCol (o, IM.empty) [r1 + 1 .. l]
            where
             addCol (oAcc, cp) j =
               let dst = j + d
@@ -640,7 +647,7 @@ extendAfterDecrement src
                     | e <- srcColJ
                     ]
                   oAcc'' = setCol oAcc' dst (colAt oAcc' dst ++ newItems)
-                  cp' = M.insert j (M.fromList (zip [0 ..] [base .. base + length newItems - 1])) cp
+                  cp' = IM.insert j (IM.fromList (zip [0 ..] [base .. base + length newItems - 1])) cp
               in (oAcc'', cp')
           zSeq = seqOf src l (length (last src) - 1)
           hCovH = itH z - 1
@@ -652,30 +659,30 @@ extendAfterDecrement src
             in if pc < r1 then p
                else if pc == r1
                  then if pi' == emptyIdx then Pos l emptyIdx
-                      else case M.lookup pi' idMap of
+                      else case IM.lookup pi' idMap of
                         Just pos -> Pos l pos
                         Nothing -> case findIndex (== pi') lastIds of
                           Just pos -> Pos l pos
                           Nothing -> p
                  else let newCol = pc + d
                       in if pi' == emptyIdx then Pos newCol emptyIdx
-                         else case M.lookup pc copyPos >>= M.lookup pi' of
+                         else case IM.lookup pc copyPos >>= IM.lookup pi' of
                            Just pos -> Pos newCol pos
                            Nothing -> p
           (out2a, picks1) = foldl' link (out1, []) [r1 + 1 .. l]
            where
             link (oAcc, ps) j =
               let dst = j + d
-                  cpj = M.findWithDefault M.empty j copyPos
+                  cpj = IM.findWithDefault IM.empty j copyPos
                   step (oA, pA) (i, e) =
-                    let pos = cpj M.! i
+                    let pos = cpj IM.! i
                         it = colAt oA dst !! pos
                     in if itPCol e == r1
                          then (oA, pA ++ [Pick dst pos j i e Nothing Nothing False])
                          else if itPCol e < r1
                            then (oA, pA)
                            else
-                             let pi2 = M.lookup (itPCol e) copyPos >>= M.lookup (itPIdx e)
+                             let pi2 = IM.lookup (itPCol e) copyPos >>= IM.lookup (itPIdx e)
                                  it' = it { itPCol = itPCol e + d
                                           , itPIdx = maybe (itPIdx e) id pi2 }
                              in (setItem oA dst pos it', pA)
@@ -706,7 +713,7 @@ extendAfterDecrement src
           coverRecs = [ rec | (j, i) <- coverSrc, Just rec <- [mkCover j i] ]
            where
             mkCover j i =
-              case (M.lookup j copyPos >>= M.lookup i, itemAt src j i) of
+              case (IM.lookup j copyPos >>= IM.lookup i, itemAt src j i) of
                 (Just pos, Just srcIt)
                   | itB srcIt < l
                   , let copyIt = colAt out2 (j + d) !! pos
@@ -720,33 +727,31 @@ extendAfterDecrement src
                 _ -> Nothing
             ownHeights j i srcIt =
               [ h
-              | (h, (v, vc, vi)) <- M.toList (seqOf src j i)
+              | (h, (v, vc, vi)) <- IM.toList (seqOf src j i)
               , h `elem` coverHeights
               , not (vc == j && vi /= i && isSib v)
               ]
              where
               isSib other = itPCol other == itPCol srcIt && itPIdx other == itPIdx srcIt
-          dstCols = sortOn negate (dedup [crDst r | r <- coverRecs])
-          dedup [] = []
-          dedup (x : xs) | x `elem` xs = dedup xs | otherwise = x : dedup xs
+          dstCols = sortOn negate (dedupLast [crDst r | r <- coverRecs])
           (out3a, picks2) = foldl' rebuild (out2, picks1) dstCols
            where
             rebuild (oAcc, ps) dst =
               let srcColNo = dst - d
-                  cpj = M.findWithDefault M.empty srcColNo copyPos
+                  cpj = IM.findWithDefault IM.empty srcColNo copyPos
                   col = colAt oAcc dst
                   recs = [r | r <- coverRecs, crDst r == dst]
-                  before = M.fromListWith (flip (++))
+                  before = IM.fromListWith (flip (++))
                     [ (crOldPos r, [r]) | r <- recs, crSplit r ]
-                  (rebuilt, oldToNew, clonePos) = goBuild 0 [] M.empty M.empty
+                  (rebuilt, oldToNew, clonePos) = goBuild 0 [] IM.empty M.empty
                    where
                     goBuild i acc om cm
                       | i >= length col = (acc, om, cm)
                       | otherwise =
-                          let rs = M.findWithDefault [] i before
+                          let rs = IM.findWithDefault [] i before
                               (acc1, cm1) = foldl' addClone (acc, cm) rs
                               oldPos = length acc1
-                              om1 = M.insert i oldPos om
+                              om1 = IM.insert i oldPos om
                               acc2 = acc1 ++ [col !! i]
                           in goBuild (i + 1) acc2 om1 cm1
                     addClone (a, cm) r =
@@ -755,17 +760,17 @@ extendAfterDecrement src
                           it = Item (itPCol (col !! oPos)) (itPIdx (col !! oPos)) l (crHCov r)
                       in (a ++ [it], M.insert (crDst r, crSrcIdx r) pos cm)
                   rebuilt1 = map (\it -> if itPCol it == dst && itPIdx it /= emptyIdx
-                                           then it { itPIdx = M.findWithDefault (itPIdx it) (itPIdx it) oldToNew }
+                                           then it { itPIdx = IM.findWithDefault (itPIdx it) (itPIdx it) oldToNew }
                                            else it) rebuilt
                   oAcc1 = setCol oAcc dst rebuilt1
                   oAcc2 = map (\c -> map (\it -> if itPCol it == dst && itPIdx it /= emptyIdx
-                                                   then it { itPIdx = M.findWithDefault (itPIdx it) (itPIdx it) oldToNew }
+                                                   then it { itPIdx = IM.findWithDefault (itPIdx it) (itPIdx it) oldToNew }
                                                    else it) c) oAcc1
-                  ps1 = [ p { pkDstIdx = M.findWithDefault (pkDstIdx p) (pkDstIdx p) oldToNew }
+                  ps1 = [ p { pkDstIdx = IM.findWithDefault (pkDstIdx p) (pkDstIdx p) oldToNew }
                         | p <- ps, pkDstCol p == dst ]
                         ++ [p | p <- ps, pkDstCol p /= dst]
-                  cpj1 = M.map (\v -> M.findWithDefault v v oldToNew) cpj
-                  copyPos1 = M.insert srcColNo cpj1 copyPos
+                  cpj1 = IM.map (\v -> IM.findWithDefault v v oldToNew) cpj
+                  copyPos1 = IM.insert srcColNo cpj1 copyPos
                   (oAcc3, ps2) = foldl' pushCover (oAcc2, ps1) recs
                    where
                     pushCover (oa, pa) r =
@@ -784,7 +789,7 @@ extendAfterDecrement src
                                   in if itPCol it1 < r1 then (oa1, pa)
                                      else (oa1, pa ++ [Pick dst pos srcColNo (crSrcIdx r) e cand forced only2])
                         else
-                          let pos = M.findWithDefault (-1) (crOldPos r) oldToNew
+                          let pos = IM.findWithDefault (-1) (crOldPos r) oldToNew
                           in if pos < 0 then (oa, pa)
                              else
                                let it = colAt oa dst !! pos
@@ -817,7 +822,7 @@ extendAfterDecrement src
                           Nothing -> False
                           Just it -> walk (Pos (itPCol it) (itPIdx it))
                   subKeys = [ (c2, i2) | c2 <- [1 .. length src], i2 <- [0 .. length (colAt src c2) - 1], inSubE c2 i2 ]
-                  ref2 = dedup
+                  ref2 = dedupLast
                     [ transfer sp
                     | c2 <- [1 .. length src]
                     , i2 <- [0 .. length (colAt src c2) - 1]
@@ -826,9 +831,6 @@ extendAfterDecrement src
                     , (pCol sp, pIdx sp) `notElem` subKeys
                     , let tp = transfer sp
                     ]
-                   where
-                    dedup [] = []
-                    dedup (x : xs) | x `elem` xs = dedup xs | otherwise = x : dedup xs
                   candNo = maybe l id (pkCand p)
                   floorC = floorFromSeq oa (pkDstCol p) (pkDstIdx p) candNo
                   picked = pickParentCopy oa candNo (itH item) ref1 ref2 floorC Nothing (pkForced p) (pkOnly2 p) (itB item)

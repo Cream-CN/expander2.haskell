@@ -1,0 +1,15 @@
+{"op":"label","text":"w"}
+{"op":"gloss","text":"w"}
+{"op":"label","text":"q"}
+{"op":"gloss","text":"q"}
+{"op":"label","text":"sho"}
+{"op":"gloss","text":"sho"}
+{"op":"label","text":"hco"}
+{"op":"gloss","text":"hco"}
+{"op":"gloss","text":"Z3"}
+{"op":"label","text":"Z4"}
+{"op":"gloss","text":"Z6"}
+{"op":"label","text":"Z6"}
+{"op":"expand","text":"Z4","n":1}
+{"op":"expand","text":"Z5","n":1}
+{"op":"expand","text":"q","n":9}

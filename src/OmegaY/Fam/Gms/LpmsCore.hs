@@ -2,8 +2,9 @@ module OmegaY.Fam.Gms.LpmsCore
   ( runLpms
   ) where
 
-import qualified Data.Set as Set
-import Data.Set (Set)
+import qualified Data.IntMap.Lazy as IML
+import qualified Data.IntSet as IS
+import Data.IntSet (IntSet)
 import Data.List (foldl')
 import OmegaY.Fam.Gms.Common
 import OmegaY.Matrix (matCols)
@@ -11,6 +12,9 @@ import OmegaY.Matrix (matCols)
 
 maxRows :: FMat -> Int
 maxRows m = foldr max 0 (map length m)
+
+dropLast :: [a] -> [a]
+dropLast xs = take (length xs - 1) xs
 
 standardize :: FMat -> Int -> FMat
 standardize m rows = [ [ val col r | r <- [0 .. rows - 1] ] | col <- m ]
@@ -24,15 +28,19 @@ constCol a rows
   | otherwise = []
 
 colCompareMiss :: Col -> Col -> Int -> Int -> Int -> Int
-colCompareMiss a b rows missA missB = go 0
+colCompareMiss a b rows missA missB = go 0 a b
  where
-  go r
+  go r xs ys
     | r >= rows = 0
     | av /= bv = compareI av bv
-    | otherwise = go (r + 1)
+    | otherwise = go (r + 1) (tl xs) (tl ys)
    where
-    av = if r < length a then a !! r else missA
-    bv = if r < length b then b !! r else missB
+    av = hd missA xs
+    bv = hd missB ys
+  hd d (x : _) = x
+  hd d [] = d
+  tl (_ : t) = t
+  tl [] = []
 
 legal :: FMat -> Bool
 legal inp
@@ -40,21 +48,21 @@ legal inp
   | otherwise =
       let rows = maxRows inp
           m = standardize inp rows
-       in all (\r -> val (m !! 0) r == 0) [0 .. rows - 1] &&
+       in all (\r -> val (head m) r == 0) [0 .. rows - 1] &&
           all
-            (\c -> all (\r -> val (m !! c) r <= val (m !! c) (r - 1)) [1 .. rows - 1])
-            [0 .. length m - 1]
+            (\col -> all (\r -> val col r <= val col (r - 1)) [1 .. rows - 1])
+            m
 
 lastNonzeroRow :: FMat -> Int
 lastNonzeroRow m
   | null m = (-1)
   | otherwise =
       let lastCol = last m
-          go r
-            | r < 0 = (-1)
-            | lastCol !! r /= 0 = r + 1
-            | otherwise = go (r - 1)
-       in go (length lastCol - 1)
+          go r (x : xs)
+            | x /= 0 = r + 1
+            | otherwise = go (r - 1) xs
+          go _ [] = (-1)
+       in go (length lastCol - 1) (reverse lastCol)
 
 lastAllZero :: FMat -> Bool
 lastAllZero m
@@ -62,18 +70,18 @@ lastAllZero m
   | otherwise = all (== 0) (last m)
 
 
-aAncestors :: FMat -> Int -> Int -> Int -> Int -> (Col, Set Int)
+aAncestors :: FMat -> Int -> Int -> Int -> Int -> (Col, IntSet)
 aAncestors m rows cols col a
-  | a < 0 || a > rows || col < 0 || col >= cols = ([], Set.empty)
+  | a < 0 || a > rows || col < 0 || col >= cols = ([], IS.empty)
   | otherwise =
-      let (lst, _, _) = go col Set.empty 0
-       in (lst, Set.fromList lst)
+      let (lst, _, _) = go col IS.empty 0
+       in (lst, IS.fromList lst)
  where
   go current mask guard
     | current == (-1) || guard > cols + 2 = ([], mask, guard)
-    | Set.member current mask = ([], mask, guard)
+    | IS.member current mask = ([], mask, guard)
     | otherwise =
-        let mask' = Set.insert current mask
+        let mask' = IS.insert current mask
             next =
               if a == 0
                 then (if current > 0 then current - 1 else (-1))
@@ -107,7 +115,9 @@ findRoot m rows cols =
 computeDelta :: FMat -> Int -> Int -> Int -> Col
 computeDelta m root t rows =
   let alpha = length m - 1
-   in [ if r >= t - 1 then 0 else val (m !! alpha) r - val (m !! root) r
+      alphaCol = m !! alpha
+      rootCol = m !! root
+   in [ if r >= t - 1 then 0 else val alphaCol r - val rootCol r
       | r <- [0 .. rows - 1] ]
 
 maxEntryF :: FMat -> Int -> Int
@@ -130,19 +140,19 @@ data Prep = Prep
   , pB :: FMat
   , pDelta :: Col
   , pMaxTwice :: !Int
-  , pVr :: [[Int]]
+  , pVr :: Int -> Int -> Int
   }
 
 getVr :: Prep -> Int -> Int -> Int
 getVr prep c r
   | c >= pRoot prep && c < pAlpha prep && r < pT prep - 1 =
-      (pVr prep) !! c !! r
+      pVr prep c r
   | otherwise = (-1)
 
 containsRoot :: Prep -> Int -> Int -> Bool
 containsRoot prep col rowLabel =
   let (_, mask) = aAncestors (pM prep) (pRows prep) (pCols prep) col rowLabel
-   in Set.member (pRoot prep) mask
+   in IS.member (pRoot prep) mask
 
 buildXy :: Prep -> Int -> Int -> (FMat, FMat, Int, Bool)
 buildXy prep col k =
@@ -151,36 +161,40 @@ buildXy prep col k =
       root = pRoot prep
       alpha = pAlpha prep
       maxTwice = pMaxTwice prep
+      colCol = m !! col
+      colVals = [ val colCol r | r <- [0 .. rows - 1] ]
       base =
         [ if r < k
-            then val (m !! col) r + 1
-            else if r == k then val (m !! col) r else 0
+            then val colCol r + 1
+            else if r == k then val colCol r else 0
         | r <- [0 .. rows - 1] ]
       u = headOr (alpha + 1)
-            [ c | c <- [col + 1 .. alpha]
-            , colCompareMiss (m !! c) base rows 0 0 < 0 ]
+            [ c | (c, ccol) <- zip [col + 1 .. alpha] (drop (col + 1) m)
+            , colCompareMiss ccol base rows 0 0 < 0 ]
       uMissing = u == alpha + 1
       ayk = val (m !! root) (k - 1)
       (alphaAnc, _) = aAncestors m rows alpha alpha k
       j = headOr alpha [ c | c <- alphaAnc, val (m !! c) (k - 1) == ayk + 1 ]
+      jCol = m !! j
+      jVals = [ val jCol r | r <- [0 .. rows - 1] ]
       xCols =
-        [ [ let out = val (m !! c) r
+        [ [ let out = val ccol r
              in if r <= k - 2 && getVr prep c r == 1
-                  then out + maxTwice - val (m !! col) r
+                  then out + maxTwice - colval
                   else out
-          | r <- [0 .. rows - 1] ]
-        | c <- [col .. u - 1]
+          | (r, colval) <- zip [0 .. rows - 1] colVals ]
+        | (c, ccol) <- zip [col .. u - 1] (drop col m)
         ]
       yCols =
-        [ [ let out = val (m !! c) r
+        [ [ let out = val ccol r
              in if r <= k - 2 &&
                    (c == j ||
                       let (_, mask) = aAncestors m rows alpha c (r + 1)
-                       in Set.member j mask)
-                  then out + maxTwice - val (m !! j) r
+                       in IS.member j mask)
+                  then out + maxTwice - jval
                   else out
-          | r <- [0 .. rows - 1] ]
-        | c <- [j .. alpha]
+          | (r, jval) <- zip [0 .. rows - 1] jVals ]
+        | (c, ccol) <- zip [j .. alpha] (drop j m)
         ]
    in (xCols, yCols, u, uMissing)
 
@@ -188,13 +202,20 @@ matrixLex :: FMat -> FMat -> Int -> Int
 matrixLex x y rows =
   let len = max (length x) (length y)
       miss = replicate rows (-1)
-      colAt xx i = if i < length xx then xx !! i else miss
-      go i
+      go i xs ys
         | i >= len = 0
         | otherwise =
-            let cmp = colCompareMiss (colAt x i) (colAt y i) rows (-1) (-1)
-             in if cmp /= 0 then cmp else go (i + 1)
-   in go 0
+            let xc = case xs of
+                  (c : _) -> c
+                  [] -> miss
+                yc = case ys of
+                  (c : _) -> c
+                  [] -> miss
+                cmp = colCompareMiss xc yc rows (-1) (-1)
+             in if cmp /= 0 then cmp else go (i + 1) (tl xs) (tl ys)
+      tl (_ : t) = t
+      tl [] = []
+   in go 0 x y
 
 makePrep :: FMat -> Int -> Maybe Prep
 makePrep m rows = do
@@ -209,13 +230,14 @@ makePrep m rows = do
             b = [ m !! c | c <- [root .. alpha - 1] ]
             delta = computeDelta m root t rows
             maxTwice = maxEntryF m rows * 2
-            vr0 = [ [ (-1) | _r <- [0 .. max 1 rows - 1] ] | _c <- [0 .. cols - 1] ]
+            vr0 = \_c _r -> (-1)
             prep0 = Prep m rows cols root t alpha g b delta maxTwice vr0
             vrFinal = buildVr prep0
          in Just prep0 { pVr = vrFinal }
 
-buildVr :: Prep -> [[Int]]
-buildVr prep = foldl applyRow (pVr prep) [0 .. pT prep - 2]
+buildVr :: Prep -> Int -> Int -> Int
+buildVr prep c r =
+  IML.findWithDefault (-1) r (IML.findWithDefault IML.empty c finalVr)
  where
   rows = pRows prep
   t = pT prep
@@ -223,52 +245,50 @@ buildVr prep = foldl applyRow (pVr prep) [0 .. pT prep - 2]
   alpha = pAlpha prep
   cols = pCols prep
   m = pM prep
+  finalVr = foldl' applyRow IML.empty [0 .. t - 2]
   applyRow curVr row =
-    let newRow = foldl' (buildCol curVr row) (replicate cols (-1)) [root .. alpha - 1]
-     in [ if c < root || c >= alpha
-            then curVr !! c
-            else
-              [ if r == row then newRow !! c else curVr !! c !! r
-              | r <- [0 .. rows - 1] ]
-        | c <- [0 .. cols - 1] ]
+    let rowMap = foldl' (buildCol curVr row) IML.empty [root .. alpha - 1]
+     in IML.foldlWithKey'
+          (\vr cc v ->
+             IML.insert cc (IML.insert row v (IML.findWithDefault IML.empty cc vr)) vr)
+          curVr rowMap
    where
 -- vr is filled column by column left to right; has0/build_xy read columns already written in this row.
-    buildCol curVr row newSoFar c =
-      let tempVr =
-            [ if cc < root || cc >= alpha
-                then curVr !! cc
-                else
-                  [ if r == row then newSoFar !! cc else curVr !! cc !! r
-                  | r <- [0 .. rows - 1] ]
-            | cc <- [0 .. cols - 1] ]
-          tempPrep = prep { pVr = tempVr }
-          v = decide tempPrep c
-       in take c newSoFar ++ [v] ++ drop (c + 1) newSoFar
-    decide tempPrep c =
-      if c == root || row == 0
+    buildCol curVr row newSoFar col =
+      let tempPrep =
+            prep
+              { pVr = \cc rr ->
+                  if rr == row
+                    then IML.findWithDefault (-1) cc newSoFar
+                    else IML.findWithDefault (-1) rr (IML.findWithDefault IML.empty cc curVr)
+              }
+          v = decide tempPrep col
+       in IML.insert col v newSoFar
+    decide tempPrep col =
+      if col == root || row == 0
         then 1
         else
-          let (ancList, ancMask) = aAncestors m rows cols c (row + 1)
+          let (ancList, ancMask) = aAncestors m rows cols col (row + 1)
               has0 = any (\a -> getVr tempPrep a row == 0) ancList
-              parent = bParent m rows cols c (row + 1)
-           in if not (Set.member root ancMask) || has0 || parent < 0
+              parent = bParent m rows cols col (row + 1)
+           in if not (IS.member root ancMask) || has0 || parent < 0
             then 0
             else
               if parent /= root
                 then 1
                 else
-                  let earlier0 = any (\r -> getVr tempPrep c r == 0) [0 .. row - 1]
+                  let earlier0 = any (\rr -> getVr tempPrep col rr == 0) [0 .. row - 1]
                    in if earlier0
                         then 0
                         else
                           let higherEscapes =
-                                any (\r -> bParent m rows cols c (r + 1) /= root)
+                                any (\rr -> bParent m rows cols col (rr + 1) /= root)
                                     [row + 1 .. t - 1]
                            in if higherEscapes
                                 then 0
                                 else
                                   let (xx, yy, u, uMissing) =
-                                        buildXy tempPrep c (row + 1)
+                                        buildXy tempPrep col (row + 1)
                                    in if u == alpha + 1 || uMissing
                                         then 1
                                         else if matrixLex xx yy rows < 0 then 0 else 1
@@ -283,22 +303,22 @@ bhs prep h =
    in [ [ let original = root + local
               factor =
                 if r < t - 1 && getVr prep original r == 1 then 1 else 0
-           in (b !! local) !! r + h * (delta !! r) * factor
-         | r <- [0 .. rows - 1] ]
-      | local <- [0 .. length b - 1] ]
+           in bv + h * dv * factor
+         | (r, bv, dv) <- zip3 [0 .. rows - 1] bcol delta ]
+      | (local, bcol) <- zip [0 .. length b - 1] b ]
 
 
 upmsSingle :: FMat -> Int -> Int -> Bool -> FMat
 upmsSingle matrix l rows lFinite =
   let m = standardize matrix rows
    in if null m || lastAllZero m
-        then [ m !! i | i <- [0 .. length m - 2] ]
+        then dropLast m
         else case makePrep m rows of
           Nothing -> []
           Just prep ->
             let b1 = bhs prep 1
                 takeN = min (length b1) (if lFinite then l else length b1)
-                out = pG prep ++ pB prep ++ [ b1 !! i | i <- [0 .. takeN - 1] ]
+                out = pG prep ++ pB prep ++ take takeN b1
              in standardize out rows
 
 bmsFs :: FMat -> Int -> Int -> FMat
@@ -308,7 +328,7 @@ bmsFs matrix n rows =
         then []
         else
           if lastAllZero m
-            then [ m !! i | i <- [0 .. length m - 2] ]
+            then dropLast m
             else case findRoot m rows (length m) of
               Nothing -> []
               Just (root, t) ->
@@ -318,18 +338,17 @@ bmsFs matrix n rows =
                     delta = computeDelta m root t rows
                     prepish =
                       Prep m rows (length m) root t alpha g b delta 0
-                        [ [ (-1) | _ <- [0 .. rows - 1] ] | _ <- [0 .. length m - 1] ]
+                        (\_c _r -> (-1))
                     result =
                       g ++ b ++
-                      [ [ let base = b !! local !! r
-                              factor =
+                      [ [ let factor =
                                 if r < t - 1 && containsRoot prepish (root + local) (r + 1)
                                   then 1
                                   else 0
-                           in base + h * (delta !! r) * factor
-                        | r <- [0 .. rows - 1] ]
+                           in bv + h * dv * factor
+                        | (r, bv, dv) <- zip3 [0 .. rows - 1] bcol delta ]
                       | h <- [1 .. n]
-                      , local <- [0 .. length b - 1]
+                      , (local, bcol) <- zip [0 .. length b - 1] b
                       ]
                  in standardize result rows
 
@@ -363,13 +382,17 @@ firstDiffColumn :: FMat -> FMat -> Int -> Int
 firstDiffColumn x y rows =
   let len = max (length x) (length y)
       miss = constCol (-1) rows
-      colAt xx i = if i < length xx then xx !! i else miss
-      go i
+      colAt xs = case xs of
+        (c : _) -> c
+        [] -> miss
+      go i xs ys
         | i >= len = length x + 1
         | otherwise =
-            let cmp = colCompareMiss (colAt x i) (colAt y i) rows (-1) (-1)
-             in if cmp /= 0 then i + 1 else go (i + 1)
-   in go 0
+            let cmp = colCompareMiss (colAt xs) (colAt ys) rows (-1) (-1)
+             in if cmp /= 0 then i + 1 else go (i + 1) (tl xs) (tl ys)
+      tl (_ : t) = t
+      tl [] = []
+   in go 0 x y
 
 matricesEqual :: FMat -> FMat -> Int -> Bool
 matricesEqual x y rows =
@@ -386,7 +409,7 @@ columnC m t n rows =
       else if i >= n then 0 else val (m !! t) i
   | i <- [0 .. rows - 1] ]
 
-appendS :: FMat -> Prep -> Int -> [Int] -> FMat
+appendS :: FMat -> Prep -> Int -> IntSet -> FMat
 appendS mp prep phase desc =
   let local = phase - pRoot prep
       rows = pRows prep
@@ -394,18 +417,21 @@ appendS mp prep phase desc =
    in if local < 0 || local >= length b1
         then mp
         else
-          let col =
-                [ if desc !! (phase * rows + r) == 1
-                    then (b1 !! local) !! r - 1
-                    else (b1 !! local) !! r
-                | r <- [0 .. rows - 1]
+          let bl = b1 !! local
+              baseIdx = phase * rows
+              col =
+                [ if IS.member (baseIdx + r) desc then bv - 1 else bv
+                | (r, bv) <- zip [0 .. rows - 1] bl
                 ]
            in mp ++ [col]
 
-markSkipRange :: [Int] -> Int -> Int -> Int -> [Int]
+markSkipRange :: IntSet -> Int -> Int -> Int -> IntSet
 markSkipRange skip from to alpha =
-  [ if c >= from && c <= to && c < alpha && c >= 0 then 1 else skip !! c
-  | c <- [0 .. length skip - 1] ]
+  let lo = max 0 from
+      hi = min to (alpha - 1)
+   in if lo > hi
+        then skip
+        else foldl' (\s c -> IS.insert c s) skip [lo .. hi]
 
 findMinParentRoot :: FMat -> Int -> Int -> Int -> Int
 findMinParentRoot m rows col root =
@@ -434,8 +460,8 @@ atOrLast mp idx fallback
 
 data LpState = LpState
   { stMp :: FMat
-  , stSkip :: [Int]
-  , stDesc :: [Int]
+  , stSkip :: IntSet
+  , stDesc :: IntSet
   , stMSwitch :: !Bool
   , stBSwitch :: !Bool
   , stL :: !Int
@@ -449,7 +475,7 @@ lpmsSingle matrix =
         then []
         else
           if lastAllZero m
-            then [ m !! i | i <- [0 .. length m - 2] ]
+            then dropLast m
             else
               if length m == 2 && rows > 1
                 then
@@ -472,9 +498,7 @@ lpmsSingle matrix =
             cols = pCols prep
             mp0 = pG prep ++ pB prep
             initState =
-              LpState mp0 (replicate cols 0)
-                (replicate (cols * max 1 rows) 0)
-                True True 0
+              LpState mp0 IS.empty IS.empty True True 0
             cPrime = columnCPrime m r n rows
             last2Root = bParent m rows cols alpha 2 == r
             final =
@@ -486,7 +510,7 @@ lpmsSingle matrix =
                 then
                   let b2 = bhs prep 2
                       takeN = min lFinal (length b2)
-                      mp1 = stMp final ++ [ b2 !! i | i <- [0 .. takeN - 1] ]
+                      mp1 = stMp final ++ take takeN b2
                       a = if not (null b2)
                             then (b2 !! 0) !! 0
                             else (if null (stMp final) then 0 else (last (stMp final)) !! 0)
@@ -506,7 +530,7 @@ stepState prep cPrime last2Root n rows r alpha state t =
       cols = pCols prep
       skip = stSkip state
       desc = stDesc state
-   in if skip !! t == 1
+   in if IS.member t skip
         then state
         else
           if stBSwitch state
@@ -601,20 +625,17 @@ stepState prep cPrime last2Root n rows r alpha state t =
                                                   else (if null mpA then 0 else (last mpA) !! 0)
                                               mp2 = if mSwitch1 then mpA ++ [constCol (a2 + 1) rows] else mpA
                                               matchSet rr =
-                                                Set.fromList
+                                                IS.fromList
                                                   [ c
                                                   | c <- [0 .. cols - 1]
                                                   , let (_, mask) = aAncestors m rows cols c (rr + 1)
-                                                   in Set.member t mask ]
+                                                   in IS.member t mask ]
+                                              addCol dsc c =
+                                                foldl' (\d r -> IS.insert (c * rows + r) d) dsc [0 .. rows - 1]
                                               desc1 =
-                                                foldl
+                                                foldl'
                                                   (\dsc rr ->
-                                                     [ if Set.member c (matchSet rr)
-                                                         then 1
-                                                         else dsc !! (c * rows + r)
-                                                     | c <- [0 .. cols - 1]
-                                                     , r <- [0 .. rows - 1]
-                                                     ])
+                                                     foldl' addCol dsc (IS.toList (matchSet rr)))
                                                   desc
                                                   [k - 1 .. n - 2]
                                            in state { stMp = mp2, stSkip = skip1
@@ -663,7 +684,7 @@ lpmsFs expr n0 =
                 then []
                 else
                   if lastAllZero m
-                    then [ m !! i | i <- [0 .. length m - 2] ]
+                    then dropLast m
                     else
                       if rows < 3 || val (last m) 2 == 0
                         then bmsFs m n rows
@@ -683,6 +704,6 @@ runLpms isLptss text term =
                       std = standardize inp rows
                    in if not (legal inp && not (lastAllZero std))
                         then
-                          let dropped = [ inp !! i | i <- [0 .. length inp - 2] ]
+                          let dropped = dropLast inp
                            in fmatToString (standardize dropped rows)
                         else fmatToString (lpmsFs inp term)

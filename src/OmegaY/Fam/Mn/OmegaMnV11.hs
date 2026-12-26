@@ -11,7 +11,7 @@ import Control.Monad.State.Strict (StateT, get, put, runStateT)
 import Control.Monad.Trans.Class (lift)
 import Data.Char (isDigit, isSpace, toLower)
 import Data.List (intercalate, isPrefixOf)
-import qualified Data.Map.Strict as M
+import qualified Data.IntMap.Strict as M
 
 import OmegaY.Notation.Types (Notation, textNotation)
 
@@ -196,7 +196,7 @@ cnfToMN o0 = snd (emitCnf o0 0 0 [])
        in emitTimes (k - 1) e p ir accr
 
 -- | Parent array (1-based, 0 = root) and subtree end index per column.
-forest :: Expr -> C ([Int], M.Map Int Int)
+forest :: Expr -> C ([Int], M.IntMap Int)
 forest e = go 1 [] [] M.empty
   where
     n = length e
@@ -338,8 +338,8 @@ canonical e
 
 -- | One transport frame: the maps that remember emitted and copied columns.
 data Frame = Frame
-  { frL :: M.Map Int Int
-  , frH :: M.Map Int Int
+  { frL :: M.IntMap Int
+  , frH :: M.IntMap Int
   , frOut :: Expr
   }
 
@@ -399,7 +399,7 @@ mapCnfA (Cnf ms0) f =
 
 -- | Two sibling subtrees are the same block when the later one is the exact
 -- reflection transport of the earlier one.
-sameBlockC :: Expr -> M.Map Int Int -> Int -> Int -> C Bool
+sameBlockC :: Expr -> M.IntMap Int -> Int -> Int -> C Bool
 sameBlockC e ends r nxt
   | endOf r - r /= endOf nxt - nxt = pure False
   | otherwise = loopK 0

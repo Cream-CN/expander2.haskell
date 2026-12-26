@@ -17,6 +17,7 @@ module OmegaY.Mrss
   ) where
 
 import Data.Char (isDigit, isSpace)
+import Data.List (foldl')
 import OmegaY.Safe (headDef)
 
 data Expr = Atom Int | Node [Expr]
@@ -37,6 +38,7 @@ exprToString :: Expr -> String
 exprToString (Atom v) = show v
 exprToString (Node cs) = "(" ++ intercalateComma (map exprToString cs) ++ ")"
 
+-- Hand-rolled join: GHC 9.14's Data.List.intercalate allocates more on long outputs.
 intercalateComma :: [String] -> String
 intercalateComma [] = ""
 intercalateComma [x] = x
@@ -82,7 +84,7 @@ parseInt s0 =
   case dropWhile isSpace s0 of
     (c : _) | isDigit c ->
       let (ds, rest) = span isDigit (dropWhile isSpace s0)
-       in Just (foldl (\a d -> a * 10 + fromEnum d - 48) 0 ds, rest)
+       in Just (foldl' (\a d -> a * 10 + fromEnum d - 48) 0 ds, rest)
     _ -> Nothing
 
 

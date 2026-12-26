@@ -1,0 +1,16 @@
+{"op":"label","text":"limit"}
+{"op":"label","text":"0"}
+{"op":"label","text":"1"}
+{"op":"label","text":"ω"}
+{"op":"label","text":"ε0"}
+{"op":"label","text":"SHO"}
+{"op":"label","text":"Z3"}
+{"op":"gloss","text":"Z4"}
+{"op":"value","text":"ε0"}
+{"op":"expand","text":"ω","n":1}
+{"op":"expand","text":"ε0","n":1}
+{"op":"expand","text":"Z3","n":1}
+{"op":"expand","text":"Z4","n":2}
+{"op":"cmp","a":"ω","b":"ε0"}
+{"op":"arity","text":"Z4"}
+{"op":"limit","text":"Z4"}

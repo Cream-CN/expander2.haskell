@@ -17,6 +17,7 @@ module OmegaY.Fam.Dbms.MnUp2
   , up2mnCopyCol
   ) where
 
+import Data.List (foldl')
 import OmegaY.Fam.Dbms.Common
 import OmegaY.Safe (headDef)
 
@@ -221,7 +222,7 @@ mnComputeUp1 expr p (ri, rj) = build
     initial = [if k < ri then 0 else if k == ri then 1 else (-1) | k <- [0 .. n - 1]]
     build
       | rj == 0 = [if k < ri then 0 else 1 | k <- [0 .. n - 1]]
-      | otherwise = foldl applyIdx initial [ri + 1 .. n - 1]
+      | otherwise = foldl' applyIdx initial [ri + 1 .. n - 1]
     applyIdx rs i =
       let col = expr !! i
        in if length col <= rj
@@ -291,7 +292,7 @@ dbmsComputeUp2 expr p (ri, rj) v1c = build
     n = length expr
     right = n - 1
     initial = [if k < ri then 0 else if k == ri then 1 else (-1) | k <- [0 .. n - 1]]
-    build = foldl applyIdx initial [ri + 1 .. n - 1]
+    build = foldl' applyIdx initial [ri + 1 .. n - 1]
     applyIdx rs i =
       let col = expr !! i
        in if length col <= rj + 1
@@ -384,8 +385,8 @@ dbmsExpand expr index shorter v1flag v1c
     newCol = newCol0 ++ drop rj (expr !! ri)
     result1 = result0 ++ [newCol]
     yOffset = top - rj
-    result2 = foldl addCopy result1 [1 .. index]
-    addCopy rs w = foldl (addOne w) rs [ri + 1 .. right]
+    result2 = foldl' addCopy result1 [1 .. index]
+    addCopy rs w = foldl' (addOne w) rs [ri + 1 .. right]
     addOne w rs i =
       let off = (right - ri) * w
        in rs ++ [copyCol (rs !! i) rp off (yOffset * w) (upList !! i /= 0) v1flag]
@@ -413,7 +414,7 @@ up2mnComputeUp2 expr p (ri, rj) plus = build
     n = length expr
     right = n - 1
     initial = [if k < ri then 0 else if k == ri then 1 else (-1) | k <- [0 .. n - 1]]
-    build = foldl applyIdx initial [ri + 1 .. n - 1]
+    build = foldl' applyIdx initial [ri + 1 .. n - 1]
     applyIdx rs i =
       let col = expr !! i
        in if length col <= rj
@@ -480,8 +481,8 @@ up2mnExpand expr index shorter plus
     newCol = newCol1 ++ drop rj (expr !! ri)
     result1 = result0 ++ [newCol]
     yOffset = if isFinite then 0 else (if top - rj > 1 then top - rj else 1)
-    result2 = foldl addCopy result1 [1 .. index]
-    addCopy rs w = foldl (addOne w) rs [ri + 1 .. right]
+    result2 = foldl' addCopy result1 [1 .. index]
+    addCopy rs w = foldl' (addOne w) rs [ri + 1 .. right]
     addOne w rs i =
       let off = (right - ri) * w
        in rs ++ [up2mnCopyCol (rs !! i) rp off (yOffset * w) (upList !! i /= 0)]

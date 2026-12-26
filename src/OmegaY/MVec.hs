@@ -14,11 +14,11 @@ module OmegaY.MVec
   ) where
 
 import Control.Monad.ST (ST)
-import Data.Array.ST (STArray, newArray, readArray, writeArray)
+import Data.Array.ST (STUArray, newArray, readArray, writeArray)
 import Data.STRef (STRef, newSTRef, readSTRef, writeSTRef)
 
 data MVec s = MVec
-  { mvArr :: STRef s (STArray s Int Int)
+  { mvArr :: STRef s (STUArray s Int Int)
   , mvCap :: STRef s Int
   , mvSize :: STRef s Int
   }
