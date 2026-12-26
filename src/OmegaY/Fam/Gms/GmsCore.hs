@@ -4,6 +4,8 @@ module OmegaY.Fam.Gms.GmsCore
   , runGms
   ) where
 
+import qualified Data.IntMap.Lazy as IML
+import Data.List (foldl')
 import OmegaY.Fam.Gms.Common
 import OmegaY.Matrix (matCols)
 
@@ -102,7 +104,7 @@ prepareLimitContext a
                       | r <- [0 .. rows - 1]
                       ]
                   k = highestNonzeroRow d rows
-                  slice lo hi = [ cloneCol (a !! i) rows | i <- [lo .. hi - 1] ]
+                  slice lo hi = [ cloneCol col rows | col <- take (hi - lo) (drop lo a) ]
                   cMat = slice (yIndex + 1) last
                   aPrime = slice 0 last
                   yPlusC = slice yIndex last
@@ -124,7 +126,7 @@ prepareLimitContext a
 
 buildGbmsD :: LimitCtx -> FMat
 buildGbmsD ctx =
-  [ [ cell local row | row <- [0 .. rows - 1] ]
+  [ [ cell local row dval | (row, dval) <- zip [0 ..] d ]
   | local <- [0 .. length yPlusC - 1]
   ]
  where
@@ -134,12 +136,12 @@ buildGbmsD ctx =
   d = lcD ctx
   k = lcK ctx
   yPlusC = lcYPlusC ctx
-  cell local row =
+  cell local row dval =
     let global = yIndex + local
         level = row + 1
      in if level >= 1 && level <= k &&
            (global == yIndex || isAncestor parents level yIndex global)
-          then d !! row
+          then dval
           else 0
 
 projectionRecurrence :: LimitCtx -> FMat -> Int -> FMat
@@ -160,30 +162,40 @@ projectionRecurrence ctx d index
   rows = lcRows ctx
 
 
-type AdjCache = [((Int, Int), FMat)]
+type AdjCache = IML.IntMap (IML.IntMap FMat)
 
-adjSuffix :: Int -> FMat -> Parents -> Int -> Int -> Int -> [Col]
+adjSuffix :: Int -> FMat -> Parents -> Int -> Int -> Int -> IML.IntMap Col
           -> AdjCache -> Int -> Int -> (FMat, AdjCache)
 adjSuffix rows a parents yIndex last h vArr cache zIndex level =
-  case lookup (zIndex, level) cache of
+  case IML.lookup zIndex cache >>= IML.lookup level of
     Just cached -> (clone cached rows, cache)
     Nothing ->
-      let suffix = [ cloneCol (a !! i) rows | i <- [zIndex .. last] ]
+      let suffix =
+            [ cloneCol col rows
+            | col <- take (last - zIndex + 1) (drop zIndex a)
+            ]
+          zVals = [ val (a !! zIndex) p | p <- [0 .. rows - 1] ]
           adjustment =
-            [ [ cell local p | p <- [0 .. rows - 1] ]
+            [ [ cell local p zval | (p, zval) <- zip [0 ..] zVals ]
             | local <- [0 .. length suffix - 1]
             ]
-          cell local p =
+          cell local p zval =
             let row = p + 1
                 spanPos = zIndex + local - yIndex
              in if row >= 1 && row < level &&
-                   row < length vArr &&
-                   spanPos >= 0 && spanPos < length (vArr !! row) &&
-                   (vArr !! row) !! spanPos == 1
-                  then h - val (a !! zIndex) p
+                   rowInV row spanPos vArr
+                  then h - zval
                   else 0
+          rowInV row spanPos vm = case IML.lookup row vm of
+            Just vr -> spanPos >= 0 && spanPos < length vr && vr !! spanPos == 1
+            Nothing -> False
        in case addMat suffix adjustment rows of
-            Just result -> (result, ((zIndex, level), clone result rows) : cache)
+            Just result ->
+              ( result
+              , IML.insert zIndex
+                  (IML.insert level (clone result rows) (IML.findWithDefault IML.empty zIndex cache))
+                  cache
+              )
             Nothing -> (suffix, cache)
 
 buildUpms :: LimitCtx -> GmsM (UpmsResult, AdjCache)
@@ -198,34 +210,30 @@ buildUpms ctx = do
       h = 2 * maxEntry a rows
       spanLength = last - yIndex + 1
   yLevels <- mapM (buildYLevel rows a parents yIndex last h) [2 .. k]
-  let yArr = fillArr (replicate (k + 1) []) [2 .. k] yLevels
-  let v1 = replicate spanLength 1
-      vAcc0 = fillArr (replicate (k + 1) []) [1] [v1]
+  let yArr = IML.fromList (zip [2 .. k] yLevels)
+      v1 = replicate spanLength 1
+      vAcc0 = IML.singleton 1 v1
       step (vAcc, cache) level =
-        let prevV = vAcc !! (level - 1)
+        let prevV = IML.findWithDefault [] (level - 1) vAcc
             (cur, cache1) =
               buildVLevel rows a parents yIndex last h yArr spanLength vAcc cache level prevV
-            vAcc' = fillArr vAcc [level] [cur]
+            vAcc' = IML.insert level cur vAcc
          in (vAcc', cache1)
-      (vArr, cache) = foldl step (vAcc0, []) [2 .. k]
+      (vArr, cache) = foldl' step (vAcc0, IML.empty) [2 .. k]
   let d = lcD ctx
       dMat =
         [ [ if p >= 0 && p < k
-              then (d !! p) * ((vArr !! (p + 1)) !! pos)
+              then (d !! p) * (IML.findWithDefault [] (p + 1) vArr !! pos)
               else 0
           | p <- [0 .. rows - 1] ]
         | pos <- [0 .. length yPlusC - 1]
         ]
   Just (UpmsResult h yArr vArr dMat, cache)
- where
-  fillArr xs [] _ = xs
-  fillArr xs (i : is) (v : vs) = fillArr (take i xs ++ [v] ++ drop (i + 1) xs) is vs
-  fillArr xs _ [] = xs
 
 data UpmsResult = UpmsResult
   { urH :: !Int
-  , urY :: [FMat]
-  , urV :: [Col]
+  , urY :: IML.IntMap FMat
+  , urV :: IML.IntMap Col
   , urD :: FMat
   }
 
@@ -235,60 +243,66 @@ buildYLevel rows a parents yIndex last h level = do
   if zIndex == (-1)
     then throwGms
     else do
-      let suffix = [ cloneCol (a !! i) rows | i <- [zIndex .. last] ]
+      let suffix =
+            [ cloneCol col rows
+            | col <- take (last - zIndex + 1) (drop zIndex a)
+            ]
+          zVals = [ val (a !! zIndex) p | p <- [0 .. rows - 1] ]
           adjustment =
-            [ [ cell local p | p <- [0 .. rows - 1] ]
+            [ [ cell local p zval | (p, zval) <- zip [0 ..] zVals ]
             | local <- [0 .. length suffix - 1]
             ]
-          cell local p =
+          cell local p zval =
             let global = zIndex + local
                 row = p + 1
              in if row >= 1 && row < level &&
                    (global == zIndex || isAncestor parents row zIndex global)
-                  then h - val (a !! zIndex) p
+                  then h - zval
                   else 0
       case addMat suffix adjustment rows of
         Just r -> Just r
         Nothing -> throwGms
 
-buildVLevel :: Int -> FMat -> Parents -> Int -> Int -> Int -> [FMat] -> Int
-           -> [Col] -> AdjCache -> Int -> Col -> (Col, AdjCache)
+buildVLevel :: Int -> FMat -> Parents -> Int -> Int -> Int -> IML.IntMap FMat -> Int
+           -> IML.IntMap Col -> AdjCache -> Int -> Col -> (Col, AdjCache)
 buildVLevel rows a parents yIndex last h yArr spanLength vArr cache level prevV =
-  go base 1 cache
+  go cur0 1 cache (drop 1 prevV)
  where
-  base =
-    let z = replicate spanLength 0
-        z0 = take 0 z ++ [1] ++ drop 1 z
-     in take (spanLength - 1) z0 ++ [1]
-  go cur pos cache
-    | pos >= spanLength - 1 = (cur, cache)
+  cur0 = IML.insert (spanLength - 1) 1 (IML.insert 0 1 IML.empty)
+  target = IML.findWithDefault [] level yArr
+  materialize cur = [ IML.findWithDefault 0 p cur | p <- [0 .. spanLength - 1] ]
+  go cur pos cache prevRest
+    | pos >= spanLength - 1 = (materialize cur, cache)
     | otherwise =
-        let zIndex = yIndex + pos
+        let prevBit = case prevRest of
+              (v : _) -> v
+              [] -> prevV !! pos
+            zIndex = yIndex + pos
          in if not (isAncestor parents level yIndex zIndex) ||
-               (prevV !! pos) == 0
-              then go cur (pos + 1) cache
+               prevBit == 0
+              then go cur (pos + 1) cache (tl prevRest)
               else
                 let zPrime = childAboveAncestor parents level zIndex yIndex
                  in if zPrime == (-1)
-                      then go cur (pos + 1) cache
+                      then go cur (pos + 1) cache (tl prevRest)
                       else
                         let (xMat, cache1) =
                               adjSuffix rows a parents yIndex last h vArr cache zPrime level
-                            target = yArr !! level
                             bit = if matCompare xMat target < 0 then 0 else 1
-                            cur' = take pos cur ++ [bit] ++ drop (pos + 1) cur
-                         in go cur' (pos + 1) cache1
-
+                            cur' = IML.insert pos bit cur
+                         in go cur' (pos + 1) cache1 (tl prevRest)
+  tl (_ : t) = t
+  tl [] = []
 
 firstDifferentColumn :: FMat -> FMat -> Int
-firstDifferentColumn a b = go 0
+firstDifferentColumn a b = go 0 a b
  where
   common = min (length a) (length b)
   rows = max (rowCount a) (rowCount b)
-  go i
-    | i < common && colCompare (a !! i) (b !! i) rows /= 0 = i
-    | i < common = go (i + 1)
-    | otherwise = common
+  go i _ _ | i >= common = common
+  go i (x : xs) (y : ys)
+    | colCompare x y rows /= 0 = i
+    | otherwise = go (i + 1) xs ys
 
 buildLpms2X :: LimitCtx -> UpmsResult -> AdjCache -> GmsM (FMat, AdjCache)
 buildLpms2X ctx upms cache0 =
@@ -300,23 +314,25 @@ buildLpms2X ctx upms cache0 =
       k = lcK ctx
       cLength = length (lcC ctx)
       dMat = urD upms
+      dMap = IML.fromList (zip [0 ..] dMat)
       vArr = urV upms
+      vk = IML.findWithDefault [] k vArr
       h = urH upms
       yArr = urY upms
-      step (xs, cache, sVec) round =
-        if sVec !! round == 1
-          then (xs, cache, sVec)
+      step (xsRev, cache, sVec) round =
+        if IML.member round sVec
+          then (xsRev, cache, sVec)
           else
             let zIndex = yIndex + 1 + round
                 z = a !! zIndex
                 spanPos = round + 1
                 passesK =
                   parentAt parents k zIndex == yIndex &&
-                  spanPos < length (vArr !! k) &&
-                  (vArr !! k) !! spanPos == 1
-                (xs1, cache1, sVec1) =
+                  spanPos < length vk &&
+                  vk !! spanPos == 1
+                (xsRev1, cache1, sVec1) =
                   if not passesK
-                    then (xs, cache, sVec)
+                    then (xsRev, cache, sVec)
                     else
                       let level =
                             headOr (-1)
@@ -325,17 +341,17 @@ buildLpms2X ctx upms cache0 =
                               , parentAt parents cand zIndex == yIndex
                               ]
                        in if level == (-1)
-                            then (xs, cache, sVec)
+                            then (xsRev, cache, sVec)
                             else
                               let (adjusted, cacheA) =
                                     adjSuffix rows a parents yIndex last h vArr cache zIndex level
-                                  diff = firstDifferentColumn adjusted (yArr !! level)
+                                  diff = firstDifferentColumn adjusted (IML.findWithDefault [] level yArr)
                                   wIndex =
                                     if diff < length adjusted
                                       then zIndex + diff
                                       else last + 1
                                in if wIndex == zIndex
-                                    then (xs, cacheA, sVec)
+                                    then (xsRev, cacheA, sVec)
                                     else
                                       let jPrime =
                                             if wIndex == last + 1
@@ -349,20 +365,20 @@ buildLpms2X ctx upms cache0 =
                                             if jPrime == (-1)
                                               then sVec
                                               else
-                                                [ if q >= round + 1 && q <= jPrime - 1 && q < length sVec
-                                                    then 1
-                                                    else sVec !! q
-                                                | q <- [0 .. length sVec - 1]
-                                                ]
-                                       in (xs, cacheA, sVec2)
-                appended =
-                  if round + 1 < length dMat
-                    then [ addCols z (dMat !! (round + 1)) rows ]
-                    else []
-             in (xs1 ++ appended, cache1, sVec1)
-      (xCols, cache1, _) =
-        foldl step ([], cache0, replicate (cLength + 1) 0) [0 .. cLength - 1]
-  in Just (xCols, cache1)
+                                                foldl' (\m q -> IML.insert q 1 m) sVec
+                                                  [ q
+                                                  | q <- [round + 1 .. jPrime - 1]
+                                                  , q < cLength + 1
+                                                  ]
+                                       in (xsRev, cacheA, sVec2)
+                xsRev2 =
+                  case IML.lookup (round + 1) dMap of
+                    Just dcol -> addCols z dcol rows : xsRev1
+                    Nothing -> xsRev1
+             in (xsRev2, cache1, sVec1)
+      (xRev, cache1, _) =
+        foldl' step ([], cache0, IML.empty) [0 .. cLength - 1]
+  in Just (reverse xRev, cache1)
  where
   headOr d xs = case xs of
     (x : _) -> x
@@ -394,7 +410,7 @@ oldFiniteFs a index system
                           if system == SysUPMS
                             then Just (projectionRecurrence ctx (urD upms) index)
                             else do
-                              (xMat, _) <- buildLpms2X ctx upms []
+                              (xMat, _) <- buildLpms2X ctx upms IML.empty
                               let next = clone (lcFs1 ctx) rows ++ xMat
                               oldFiniteFs next (index - 1) system
 
@@ -454,10 +470,12 @@ compareFor proj a b
           rb = rowCount b
        in if ra /= rb then compareI ra rb else matCompare a b
 
-rawAdjustedFs :: FMat -> Int -> System -> Proj -> GmsM FMat
-rawAdjustedFs a index system proj = do
-  old1 <- if index >= 2 then oldFiniteFs a 1 system else Just []
-  old2 <- if index >= 2 then oldFiniteFs a 2 system else Just []
+-- @old1@ and @old2@ depend only on @a@ and @system@; the fixed-point loop in 'fs'
+-- shares one pair across all of its indices instead of recomputing them each step.
+rawAdjustedFs :: GmsM FMat -> GmsM FMat -> FMat -> Int -> System -> Proj -> GmsM FMat
+rawAdjustedFs old1M old2M a index system proj = do
+  old1 <- if index >= 2 then old1M else Just []
+  old2 <- if index >= 2 then old2M else Just []
   let oldIndex = if index >= 2 && length old2 <= length old1 then index + 1 else index
   result <- oldFiniteFs a oldIndex system
   Just (if trimEnabled proj then trimZeroRows result else result)
@@ -466,16 +484,18 @@ fs :: FMat -> Int -> System -> Proj -> GmsM FMat
 fs a index system proj
   | index < 0 = throwGms
   | otherwise = do
-      result0 <- rawAdjustedFs a 0 system proj
+      result0 <- rawAdjustedFs old1 old2 a 0 system proj
       go result0 0 1
  where
+  old1 = oldFiniteFs a 1 system
+  old2 = oldFiniteFs a 2 system
   go result logical rawIndex
     | logical >= index = Just result
     | otherwise =
         if rawIndex > index + 10000
           then throwGms
           else do
-            candidate <- rawAdjustedFs a rawIndex system proj
+            candidate <- rawAdjustedFs old1 old2 a rawIndex system proj
             if compareFor proj candidate result == 0
               then go result logical (rawIndex + 1)
               else go candidate (logical + 1) (rawIndex + 1)

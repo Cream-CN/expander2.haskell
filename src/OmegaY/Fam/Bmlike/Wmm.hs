@@ -3,6 +3,8 @@ module OmegaY.Fam.Bmlike.Wmm
   , expandAlter
   ) where
 
+import qualified Data.IntMap.Strict as IM
+import Data.List (foldl')
 import qualified Data.Map.Strict as Map
 import OmegaY.Matrix
 import OmegaY.Fam.Bmlike.Share
@@ -241,7 +243,7 @@ wmmExpand input fsterm = result
     appendRootSuffix g =
       let rootCol = gCols g !! cx root
           dyMax = length rootCol - cy root
-          newLast = foldl appendY (gCols g !! lnzX) [0 .. dyMax - 1]
+          newLast = foldl' appendY (gCols g !! lnzX) [0 .. dyMax - 1]
            where
             appendY col dy =
               let dst = lnzY + dy
@@ -262,11 +264,11 @@ wmmExpand input fsterm = result
 
     oneIter g vert n =
       let reference = referenceMap g vert n
-       in foldl (addColumn vert n reference) g [1 .. width]
+       in foldl' (addColumn vert n reference) g [1 .. width]
 
     referenceMap g vert n = ref
      where
-      ref = go Map.empty 0 0
+      ref = go IM.empty 0 0
       go refMap y1 y2
         | y2 > cy root + height * n = refMap
         | otherwise =
@@ -274,17 +276,18 @@ wmmExpand input fsterm = result
                         (verticalAt g vert (cx root) (y1 + 1))
                         (verticalAt g vert (cx root + width * n) y2)
              in if cmp > 0 || y1 >= cy root
-                  then go (Map.insert y1 y2 refMap) y1 (y2 + 1)
+                  then go (IM.insert y1 y2 refMap) y1 (y2 + 1)
                   else go refMap (y1 + 1) y2
 
-    refGet ref y = Map.findWithDefault (-1) y ref
+    refGet ref y = IM.findWithDefault (-1) y ref
 
     addColumn vert n reference g dx =
       let x = cx root + dx
           targetX = x + width * n
           g0 = setEmptyColumn targetX g
           src = gCols g !! x
-          (_, col) = foldl (pushRow vert n reference g x) ((-1), []) (zip src [0 ..])
+          (_, colRev) = foldl' (pushRow vert n reference g x) ((-1), []) (zip src [0 ..])
+          col = reverse colRev
        in g0 { gCols = take targetX (gCols g0) ++ [col]
                       ++ drop (targetX + 1) (gCols g0) }
 
@@ -302,7 +305,7 @@ wmmExpand input fsterm = result
                         [ val - gridAt g (cx root) a
                             + gridAt g (cx root + width * n) j
                         | j <- [jlo .. jhi] ]
-                   in (a, acc ++ newVals)
+                   in (a, reverse newVals ++ acc)
                 else
                   let baseY = if lastmagma >= 0 then lastmagma else 0
                       v = if lastmagma >= 0
@@ -311,8 +314,8 @@ wmmExpand input fsterm = result
                                        (refGet reference lastmagma)
                             else val - gridAt g (cx root) 0
                                    + gridAt g (cx root + width * n) 0
-                   in (lastmagma, acc ++ [v])
-            else (lastmagma, acc ++ [val])
+                   in (lastmagma, v : acc)
+            else (lastmagma, val : acc)
 
     ascGet g vert = ascendMemo Map.empty
      where
@@ -354,7 +357,7 @@ markLastNonexistent g =
 
 gridToString :: Grid -> String
 gridToString g0 =
-  let g = foldl (\gg x -> truncateTrailingZeros x gg) g0
+  let g = foldl' (\gg x -> truncateTrailingZeros x gg) g0
             [x | x <- [0 .. length (gExists g0) - 1], gExists g0 !! x]
    in concat
         [ let col = gCols g !! x

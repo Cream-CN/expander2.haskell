@@ -3,10 +3,19 @@ module OmegaY.Fam.Bms.UpmsCore
   ( upmsExpand
   ) where
 
-import qualified Data.Map.Strict as M
-import qualified Data.Set as S
+import Data.List (foldl')
+import qualified Data.IntMap.Strict as IM
+import qualified Data.IntSet as IS
 import OmegaY.Matrix
 import OmegaY.Safe (headDef)
+
+type Cache2 v = IM.IntMap (IM.IntMap v)
+
+lookup2 :: Cache2 v -> Int -> Int -> Maybe v
+lookup2 m a b = IM.lookup a m >>= IM.lookup b
+
+insert2 :: Cache2 v -> Int -> Int -> v -> Cache2 v
+insert2 m a b v = IM.alter (\mi -> Just (IM.insert b v (maybe IM.empty id mi))) a m
 
 
 type Cols = [[Int]]
@@ -20,7 +29,7 @@ rowCount c
   | otherwise = length (headDef [] c)
 
 
-type AncestorCache = M.Map (Int, Int) (S.Set Int)
+type AncestorCache = Cache2 IS.IntSet
 
 getBParent :: Cols -> Int -> Int -> AncestorCache -> (Int, AncestorCache)
 getBParent m colIdx b cache0 =
@@ -31,7 +40,7 @@ getBParent m colIdx b cache0 =
        else
          let cVal = (m !! colIdx) !! rowIdx
              (ancestors, cache1) = getAAncestors m colIdx (b - 1) cache0
-             bestCol = S.foldl (\best anc ->
+             bestCol = IS.foldl' (\best anc ->
                        if anc >= colIdx
                           then best
                           else let v = (m !! anc) !! rowIdx
@@ -39,25 +48,24 @@ getBParent m colIdx b cache0 =
                        (-1) ancestors
          in (bestCol, cache1)
 
-getAAncestors :: Cols -> Int -> Int -> AncestorCache -> (S.Set Int, AncestorCache)
+getAAncestors :: Cols -> Int -> Int -> AncestorCache -> (IS.IntSet, AncestorCache)
 getAAncestors m colIdx a cache0 =
-  let key = (colIdx, a)
-  in case M.lookup key cache0 of
-       Just anc -> (anc, cache0)
-       Nothing ->
-         let (ancestors, cache1) = worklist (S.singleton colIdx) cache0
-         in (ancestors, M.insert key ancestors cache1)
+  case lookup2 cache0 colIdx a of
+    Just anc -> (anc, cache0)
+    Nothing ->
+      let (ancestors, cache1) = worklist (IS.singleton colIdx) cache0
+       in (ancestors, insert2 cache1 colIdx a ancestors)
   where
     worklist curSet cache1 =
-      let current = S.toList curSet
+      let current = IS.toList curSet
           (finalSet, cache2) =
-            foldl (\(s, c) col ->
+            foldl' (\(s, c) col ->
                      let (parent, c') =
                            if a == 0
                              then (if col > 0 then col - 1 else (-1), c)
                              else getBParent m col a c
-                     in if parent >= 0 && not (S.member parent s)
-                          then (S.insert parent s, c')
+                     in if parent >= 0 && not (IS.member parent s)
+                          then (IS.insert parent s, c')
                           else (s, c'))
                    (curSet, cache1) current
       in if finalSet == curSet
@@ -99,13 +107,13 @@ computeDelta m rootCol t =
      ]
 
 
-type VrCache = M.Map (Int, Int) Int
+type VrCache = Cache2 Int
 
 vrGet :: VrCache -> Int -> Int -> Int
-vrGet vr col row = M.findWithDefault (-1) (col, row) vr
+vrGet vr col row = maybe (-1) id (lookup2 vr col row)
 
 vrSet :: VrCache -> Int -> Int -> Int -> VrCache
-vrSet vr col row v = M.insert (col, row) v vr
+vrSet vr col row v = insert2 vr col row v
 
 
 computeVr :: Cols -> Int -> Int -> AncestorCache -> VrCache
@@ -116,11 +124,11 @@ computeVr m rootCol t cache0 =
       nr = rowCount m
       isInBadPart col row = col >= y && col < alpha && row < t - 1
       getVr col row =
-        if not (isInBadPart col row) then -1 else vrGet M.empty col row
-  in fst $ foldl (\(vr, c) row ->
-                      foldl (\(vr2, c2) col -> processCell vr2 c2 row col)
+        if not (isInBadPart col row) then -1 else vrGet IM.empty col row
+  in fst $ foldl' (\(vr, c) row ->
+                      foldl' (\(vr2, c2) col -> processCell vr2 c2 row col)
                              (vr, c) [y .. alpha - 1])
-                  (M.empty, cache0) [0 .. t - 2]
+                  (IM.empty, cache0) [0 .. t - 2]
   where
     processCell vr cache row col =
       let k = row + 1
@@ -131,14 +139,14 @@ computeVr m rootCol t cache0 =
              else
                let (kAnc, cache1) = getAAncestors m col k cache
                    ayk = (m !! y) !! row
-                   containsAyk = S.member y kAnc
+                   containsAyk = IS.member y kAnc
                    ancestorHasVr0 =
                      any (\anc ->
                            let gv = if not (isInBadPart' anc row)
                                       then -1
                                       else vrGet vr anc row
                            in gv == 0)
-                         (S.toList kAnc)
+                         (IS.toList kAnc)
                    (bParent, cache2) = getBParent m col k cache1
                    isInBadPart' c r = c >= y && c < alpha && r < t - 1
                    getVr' c r =
@@ -210,12 +218,12 @@ computeVr m rootCol t cache0 =
                           in if v < bc !! rIdx then (True, cacheU3)
                              else if v > bc !! rIdx then (False, cacheU3)
                              else goR (rIdx + 1) cacheU3
-            findJ kAnc ayk = goJ (S.toList kAnc)
+            findJ kAnc ayk = goJ (IS.toList kAnc)
               where
                 goJ [] = (-1)
                 goJ (anc : rest) =
                   if m !! anc !! row == ayk + 1 then anc + 1 else goJ rest
-            transformX xc xVal row col startX vr sList = foldl applyS xc sList
+            transformX xc xVal row col startX vr sList = foldl' applyS xc sList
               where
                 applyS xcAcc s =
                   let sRow = s - 1
@@ -225,14 +233,14 @@ computeVr m rootCol t cache0 =
                          else colV
                      | (xi, colV) <- zip [0 ..] xcAcc ]
             transformY yc xVal row startY origStartY sList cacheTY =
-              foldl (\(ycAcc, cAcc) s ->
+              foldl' (\(ycAcc, cAcc) s ->
                        let sRow = s - 1
                            dy = xVal - (m !! startY !! sRow)
                            (ycNew, cNew) =
-                             foldl (\(yAcc, cAcc2) yi ->
+                             foldl' (\(yAcc, cAcc2) yi ->
                                       let origCol = startY + yi
                                           (sAnc, cAcc3) = getAAncestors m origCol s cAcc2
-                                      in if origCol == startY || S.member startY sAnc
+                                      in if origCol == startY || IS.member startY sAnc
                                            then (updateAt sRow ((yAcc !! yi) !! sRow + dy) (yAcc !! yi) : take yi yAcc ++ drop (yi+1) yAcc, cAcc3)
                                            else (yAcc, cAcc3))
                                    (ycAcc, cAcc) [0 .. length ycAcc - 1]
@@ -290,7 +298,7 @@ upmsExpand m term
              let cols1 = init cols0
              in colsToMatrix cols1
            else
-             let (bad, cache1) = findBadRoot cols0 M.empty
+             let (bad, cache1) = findBadRoot cols0 IM.empty
              in case bad of
                   Nothing -> emptyMatrix
                   Just (BadRoot root t) ->

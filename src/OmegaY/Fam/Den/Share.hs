@@ -18,7 +18,8 @@ module OmegaY.Fam.Den.Share
   ) where
 
 import Data.Char (isDigit)
-import Data.List (sortOn)
+import qualified Data.IntSet as IS
+import Data.List (foldl', sortOn)
 import Data.Ord (Down (..))
 import OmegaY.Safe (headDef)
 
@@ -50,7 +51,7 @@ parseDigits s0 =
    in if null ds
         then Nothing
         else
-          let v = foldl step 0 ds
+          let v = foldl' step 0 ds
            in Just (v, rest)
  where
   step a d =
@@ -72,24 +73,24 @@ rowAtE rows i = if i >= 0 && i < length rows then [rows !! i] else []
 
 
 indexOfFirstLess :: [Int] -> Int -> Int
-indexOfFirstLess v limit = go 0
+indexOfFirstLess v limit = go 0 v
  where
-  go i
-    | i >= length v = (-1)
-    | v !! i < limit = i
-    | otherwise = go (i + 1)
+  go _ [] = (-1)
+  go i (x : xs)
+    | x < limit = i
+    | otherwise = go (i + 1) xs
 
 indexOfLastGreater :: [Int] -> Int -> Int
-indexOfLastGreater v limit = go (length v - 1)
+indexOfLastGreater v limit = go (length v - 1) (reverse v)
  where
-  go i
-    | i < 0 = (-1)
-    | v !! i > limit = i
-    | otherwise = go (i - 1)
+  go _ [] = (-1)
+  go i (x : xs)
+    | x > limit = i
+    | otherwise = go (i - 1) xs
 
-containsAnyNotIn :: [Int] -> Int -> Int -> [Int] -> Bool
-containsAnyNotIn v i1 i2 tcheck =
-  any (\i -> i < length v && not (v !! i `elem` tcheck)) [i1 .. i2]
+containsAnyNotIn :: [Int] -> Int -> Int -> IS.IntSet -> Bool
+containsAnyNotIn v i1 i2 tset =
+  any (\x -> not (IS.member x tset)) (take (i2 - i1 + 1) (drop i1 v))
 
 pleasantUntil :: [[Int]] -> [Int] -> Int
 pleasantUntil rows tcheck
@@ -98,9 +99,10 @@ pleasantUntil rows tcheck
  where
   tmax = headDef 0 tcheck
   tmin = last tcheck
+  tset = IS.fromList tcheck
   go n
     | n >= length rows = (-1)
-    | i1 >= 0 && i2 >= 0 && i1 <= i2 && containsAnyNotIn scheck i1 i2 tcheck = n
+    | i1 >= 0 && i2 >= 0 && i1 <= i2 && containsAnyNotIn scheck i1 i2 tset = n
     | otherwise = go (n + 1)
    where
     scheck = rows !! n

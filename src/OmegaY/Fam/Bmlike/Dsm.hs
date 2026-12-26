@@ -3,6 +3,9 @@ module OmegaY.Fam.Bmlike.Dsm
   , expandAlter
   ) where
 
+import qualified Data.IntSet as IS
+import Data.List (foldl')
+import qualified Data.Set as S
 import OmegaY.Matrix
 import OmegaY.Fam.Bmlike.Share
 
@@ -110,7 +113,7 @@ generateExpansion pcm badRow badCol times strong = finalCm
   smallExpansion =
     let expanded0 = [ [ parents !! r !! c | c <- [0 .. cols - 1] ]
                     | r <- [0 .. rows - 1] ]
-        expandedF = foldl addIter expanded0 [1 .. times]
+        expandedF = foldl' addIter expanded0 [1 .. times]
         width = maximum (0 : map length expandedF)
         padded = [ take width (expandedF !! r ++ repeat (-1))
                  | r <- [0 .. rows - 1] ]
@@ -119,7 +122,7 @@ generateExpansion pcm badRow badCol times strong = finalCm
    where
     addIter curRows i =
       let shift = i * segDist
-       in [ foldl (setCell r shift) (curRows !! r) [s .. e]
+       in [ foldl' (setCell r shift) (curRows !! r) [s .. e]
           | r <- [0 .. rows - 1] ]
     setCell r shift row c =
       let newC = c + shift
@@ -134,7 +137,7 @@ generateExpansion pcm badRow badCol times strong = finalCm
   fullExpansion =
     let result0 = [ [ parents !! r !! c | c <- [0 .. cols - 1] ]
                   | r <- [0 .. rows - 1] ]
-        result1 = foldl addCols result0 [1 .. times]
+        result1 = foldl' addCols result0 [1 .. times]
         currentCols = if null result1 then 0 else length (result1 !! 0)
 
         rBound = targetRow - badRow
@@ -150,7 +153,7 @@ generateExpansion pcm badRow badCol times strong = finalCm
         risingSet = closureRising
         baseSet = closureBase
 
-        written = foldl (writeIter risingSet baseSet) padded [1 .. times]
+        written = foldl' (writeIter risingSet baseSet) padded [1 .. times]
 
         width = if null written then 0 else length (written !! 0)
      in [ [ written !! r !! c | r <- [0 .. finalRows - 1] ]
@@ -166,7 +169,7 @@ generateExpansion pcm badRow badCol times strong = finalCm
                  | c <- [s + 1 .. e] ]
           | r <- [0 .. rows - 1] ]
 
-    isSet set (r, c) = (r, c) `elem` set
+    isSet set (r, c) = S.member (r, c) set
 
     becomeRising set r c =
       let lp = if strong then lpLc c else (-1)
@@ -180,17 +183,18 @@ generateExpansion pcm badRow badCol times strong = finalCm
      where
       lpLc c = if badRow > 0 then parents !! (badRow - 1) !! c else c - 1
 
-    closureRising = go [(badRow, badCol)]
+    closureRising = go (S.singleton (badRow, badCol))
      where
-      go front =
+      go seen =
         let next =
               [ (r, c)
               | r <- [badRow .. rows - 1]
               , c <- [0 .. cols - 1]
-              , (r, c) `notElem` front
-              , becomeRising front r c
+              , not (S.member (r, c) seen)
+              , becomeRising seen r c
               ]
-         in if null next then front else go (front ++ next)
+            seen' = foldl' (\s rc -> S.insert rc s) seen next
+         in if null next then seen else go seen'
 
     lpOf c = if badRow > 0 then parents !! (badRow - 1) !! c else c - 1
 
@@ -201,19 +205,20 @@ generateExpansion pcm badRow badCol times strong = finalCm
           || (not strong && parents !! badRow !! c == badCol)
       ]
 
-    closureBase = go baseInitial
+    closureBase = go (foldl' (flip IS.insert) IS.empty baseInitial)
      where
-      go queue =
+      go seen =
         let next =
               [ c
               | c <- [0 .. cols - 1]
-              , c `notElem` queue
-              , any (\cp -> hit c cp) queue
+              , not (IS.member c seen)
+              , hit c seen
               ]
-         in if null next then queue else go (queue ++ next)
-      hit c cp
-        | strong = lpOf c == cp
-        | otherwise = parents !! badRow !! c == cp
+            seen' = foldl' (\s c -> IS.insert c s) seen next
+         in if null next then seen else go seen'
+      hit c seen
+        | strong = IS.member (lpOf c) seen
+        | otherwise = IS.member (parents !! badRow !! c) seen
 
     updateCell rowsMap r c v =
       [ if rr == r
@@ -224,16 +229,16 @@ generateExpansion pcm badRow badCol times strong = finalCm
     writeIter risingSet baseSet rowsMap i =
       let rowShift = (targetRow - badRow) * i
           colShift = (lastCol - badCol) * i
-          rows1 = foldl (writeRising rowShift colShift) rowsMap
+          rows1 = foldl' (writeRising rowShift colShift) rowsMap
                     [ (r, c)
                     | r <- [0 .. rows - 1]
                     , c <- [0 .. cols - 1]
                     ]
-          rows2 = foldl (writeBase rowShift colShift) rows1 baseSet
+          rows2 = foldl' (writeBase rowShift colShift) rows1 (IS.toAscList baseSet)
        in rows2
      where
       writeRising rowShift colShift rowsMap (r, c) =
-        if (r, c) `elem` risingSet
+        if S.member (r, c) risingSet
           then
             let nr = r + rowShift
                 nc = c + colShift
@@ -248,7 +253,7 @@ generateExpansion pcm badRow badCol times strong = finalCm
                 then lpOf c
                 else parents !! badRow !! c
             nbp = if baseParent /= (-1) then baseParent + colShift else (-1)
-         in foldl (\rs k -> updateCell rs (badRow + k) nc nbp)
+         in foldl' (\rs k -> updateCell rs (badRow + k) nc nbp)
                   rowsMap [0 .. rowShift - 1]
 
 
@@ -349,7 +354,7 @@ getBadItemInfo matrix
       ins p (q : qs) =
         if prC p >= prC q then p : q : qs else q : ins p qs
 
-    (options, _) = foldl step ([curr0], curr0) pool
+    (options, _) = foldl' step ([curr0], curr0) pool
      where
       step (opts, prev) item =
         if prR item < prR prev

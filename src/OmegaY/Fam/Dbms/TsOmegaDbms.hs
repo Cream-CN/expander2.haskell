@@ -2,7 +2,7 @@
 module OmegaY.Fam.Dbms.TsOmegaDbms (expandText, expandAlter) where
 
 import OmegaY.Fam.Dbms.Common
-import Data.List (sortBy)
+import Data.List (foldl', sortBy)
 import OmegaY.Safe (headDef, tailDef)
 
 data HeightEntry = HE !Int Expr deriving (Show)
@@ -93,7 +93,7 @@ ordMul a b
   | ordIsZero a || ordIsZero b = ordZero
   | otherwise =
       let left = ordTerms a
-       in foldl ordAdd ordZero
+       in foldl' ordAdd ordZero
             [ let tExp = fst t
                   tCoeff = snd t
                in if ordIsZero tExp
@@ -124,7 +124,7 @@ ordTailAfter a b =
 
 maxEpsilonAtom :: OrdO -> Maybe OrdO
 maxEpsilonAtom (OrEpsilon e) = Just (OrEpsilon e)
-maxEpsilonAtom (OrCnf ts) = foldl step Nothing ts
+maxEpsilonAtom (OrCnf ts) = foldl' step Nothing ts
   where
     step acc t = case maxEpsilonAtom (fst t) of
       Just atom -> case acc of
@@ -236,7 +236,7 @@ sliceComponent expr start end =
   [ shiftCol (expr !! i) (-start) | i <- [start .. end - 1] ]
 
 concatenate :: [Expr] -> Expr
-concatenate = foldl step []
+concatenate = foldl' step []
   where
     step result part =
       let offset = length result
@@ -259,7 +259,7 @@ tailTemplate expr cut =
 
 rootSubstitute :: Expr -> Expr -> Expr
 rootSubstitute head tmpl =
-  snd (foldl step ([0], []) [0 .. length tmpl - 1])
+  snd (foldl' step ([0], []) [0 .. length tmpl - 1])
   where
     step (mapping, result) i =
       let mi = length result
@@ -354,7 +354,7 @@ convertMatrix expr toRel = do
       let end = if i + 1 < length roots then roots !! (i + 1) else length expr
        in convertMatrixOne (sliceComponent expr (roots !! i) end) toRel)
       [0 .. length roots - 1]
-  Right (concatenate (sortBy (\a b -> if cmpExpr a b > 0 then LT else if cmpExpr a b < 0 then GT else EQ) parts))
+  Right (concatenate (sortBy (\a b -> let c = cmpExpr a b in if c > 0 then LT else if c < 0 then GT else EQ) parts))
 
 suspend :: Expr -> Expr -> Expr
 suspend head tmpl =
@@ -382,7 +382,7 @@ relativeToCnf expr
               let end = if j + 1 < length roots then roots !! (j + 1) else length expr
                in relativeToCnf (sliceComponent expr (roots !! j) end))
               [0 .. length roots - 1]
-          Right (foldl ordAdd ordZero parts)
+          Right (foldl' ordAdd ordZero parts)
         else
           if not (lowCol (expr !! 1) 0) then Left "invalid prefix"
           else
@@ -410,11 +410,11 @@ relativePower exponent
   | null (ordTerms exponent) = Right [[]]
   | length (ordTerms exponent) > 1 || snd (headDef (ordZero, 0) (ordTerms exponent)) > 1 = do
       let init0 = [[]]
-      foldl (\acc t -> do
+      foldl' (\acc t -> do
                 r <- acc
                 factor <- relativePower (ordPowOmega (fst t))
                 let count = snd t
-                Right (foldl (\r _ -> rootSubstitute r factor) r [1 .. count]))
+                Right (foldl' (\r _ -> rootSubstitute r factor) r [1 .. count]))
               (Right init0) (ordTerms exponent)
   | otherwise =
       case maxEpsilonAtom exponent of
@@ -546,8 +546,8 @@ expandF expr index shorter alter =
                           Nothing -> replacement0
                         replacement2 = mergeCol replacement1 (expr !! root)
                         result0 = take (length expr - 1) expr ++ [replacement2]
-                        result1 = foldl addCopy result0 [1 .. index]
-                        addCopy rs w = foldl (addOne w) rs [root + 1 .. right]
+                        result1 = foldl' addCopy result0 [1 .. index]
+                        addCopy rs w = foldl' (addOne w) rs [root + 1 .. right]
                         addOne w rs i = rs ++ [copyCol (rs !! i) root ((right - root) * w)]
                      in Right (if shorter then take (length result1 - 1) result1 else result1)
   where
@@ -667,7 +667,7 @@ parseOrdinal raw =
       else do
         sum <- splitTop source '+'
         if length sum > 1
-          then foldl (\acc t -> do
+          then foldl' (\acc t -> do
                         a <- acc
                         o <- parseOrdinal t
                         Right (ordAdd a o)) (Right ordZero) sum
@@ -743,7 +743,7 @@ fromDisplay text =
             col <- if content /= "" && content /= "0"
                      then do
                        entries <- splitTop content ','
-                       colE <- foldl (parseEntry result) (Right []) entries
+                       colE <- foldl' (parseEntry result) (Right []) entries
                        Right colE
                      else Right []
             go (drop (end + 1) s) (result ++ [col])

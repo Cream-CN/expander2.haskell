@@ -23,6 +23,7 @@ module OmegaY.Fam.Bmlike.Share
 
 import Data.Char (isDigit, isSpace)
 import Data.IntMap.Strict (IntMap)
+import Data.List (foldl')
 import qualified Data.IntMap.Strict as IM
 import OmegaY.Matrix
 
@@ -66,7 +67,7 @@ standardizeMatrix :: Int -> Matrix -> Matrix
 standardizeMatrix minRows m
   | matCols m == 0 = m
   | rows == matRows m = m
-  | otherwise = Matrix rows (matCols m) (matData m)
+  | otherwise = m { matRows = rows }
  where
   rows = max (matRows m) minRows
 
@@ -249,11 +250,11 @@ parseBm text0 =
        in case s1 of
             (ch : _) | isDigit ch ->
               let (ds, rest) = span isDigit s1
-                  v = foldl (\a d -> a * 10 + digit d) 0 ds
+                  v = foldl' (\a d -> a * 10 + digit d) 0 ds
                   rest1 = dropWhile (== ' ') rest
                in case rest1 of
-                    (',' : rest2) -> go rest2 (acc ++ [v])
-                    (')' : rest2) -> Just (acc ++ [v], rest2)
+                    (',' : rest2) -> go rest2 (v : acc)
+                    (')' : rest2) -> Just (reverse (v : acc), rest2)
                     _ -> Nothing
             _ -> Nothing
     digit d = fromEnum d - fromEnum '0'

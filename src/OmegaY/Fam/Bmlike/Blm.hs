@@ -212,16 +212,12 @@ blmExpand input a = runST $ do
 
   cArr <- readSTRef cRef
   d7 <- readSTRef d7Ref
-  let cArr2 = foldl step cArr [0 .. d2]
+  let cArr2 = [ newVal d20 x | (d20, x) <- zip [0 ..] cArr ]
        where
-        step arr d20 =
-          if gv d3 (d20 + 1) > 0
-            then take d20 arr
-                   ++ [b !! d3 !! d20 - gv (d3 - d7) d20]
-                   ++ drop (d20 + 1) arr
-            else take d20 arr
-                   ++ [b !! d3 !! d20 - gv (d3 - d7) d20 - 1]
-                   ++ drop (d20 + 1) arr
+        newVal d20 x
+          | d20 > d2 = x
+          | gv d3 (d20 + 1) > 0 = b !! d3 !! d20 - gv (d3 - d7) d20
+          | otherwise = b !! d3 !! d20 - gv (d3 - d7) d20 - 1
   writeSTRef cRef cArr2
 
   resultRef <- newSTRef (take d3 b)

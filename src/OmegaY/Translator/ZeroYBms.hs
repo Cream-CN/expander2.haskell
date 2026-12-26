@@ -7,7 +7,7 @@ module OmegaY.Translator.ZeroYBms
 import Control.Monad (guard)
 import Data.Char (digitToInt, isDigit)
 import Data.List (foldl', intercalate)
-import qualified Data.Map.Strict as Map
+import qualified Data.IntMap.Strict as Map
 
 import OmegaY.Translator.Types (kNotSupported, kParseError, kRangeError)
 
